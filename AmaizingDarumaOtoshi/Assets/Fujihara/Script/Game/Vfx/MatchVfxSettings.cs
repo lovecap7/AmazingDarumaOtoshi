@@ -158,8 +158,8 @@ public class MatchVfxSettings : ScriptableObject
     [Range(0.2f, 4f)] public float akadaruHammerSpin = 1.8f;
     [Tooltip("あおだるの必殺技「疾風連撃」で、新しいカットインを使う。オフで前のカットイン")]
     public bool aodaruHeroCutIn = true;
-    [Tooltip("疾風連撃の「連撃」で薙ぎ払う回数（多いほど速い）")]
-    [Range(3, 10)] public int aodaruSlashCount = 6;
+    [Tooltip("疾風連撃のカットインで、雷をまとったハンマーを振りまくる回数（多いほど速い）")]
+    [Range(3, 10)] public int aodaruSlashCount = 7;
     [Tooltip("技名の文字（筆文字。Font/YujiSyuku-Regular）")]
     public Font cutInFont;
     [Tooltip("技名が1文字ずつ出る間隔（秒）")]

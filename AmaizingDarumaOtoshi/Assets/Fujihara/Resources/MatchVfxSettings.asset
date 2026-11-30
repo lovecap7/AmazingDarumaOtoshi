@@ -88,6 +88,8 @@ MonoBehaviour:
   akadaruChargeTurns: 6
   akadaruSweepTurns: 5
   akadaruHammerSpin: 3
+  aodaruHeroCutIn: 1
+  aodaruSlashCount: 7
   cutInFont: {fileID: 12800000, guid: 45737137357463648abe8a3f0f100e51, type: 3}
   cutInLetterInterval: 0.1
   cutInLetterSe: {fileID: 0}

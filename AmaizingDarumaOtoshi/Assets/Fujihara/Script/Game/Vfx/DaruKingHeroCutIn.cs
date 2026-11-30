@@ -773,6 +773,8 @@ public class DaruKingHeroCutIn : MonoBehaviour
     }
 
     // 縁取りした文字。outer の縁、（あれば）inner の縁、文字（topColor があれば上半分をその色に）
+    internal static bool IsFlatGlyph(string text) => text == "ー" || text == "－" || text == "-" || text == "一" || text == "～" || text == "~";
+
     void DrawOutlined(Rect r, string text, GUIStyle style, Color fill, Color outer, float outerWidth, float alpha,
         Color? inner = null, float innerWidth = 0f, Color? topColor = null)
     {
@@ -801,13 +803,16 @@ public class DaruKingHeroCutIn : MonoBehaviour
         {
             var c = topColor.Value;
             // 上を明るい色、間をその中間色にして、なめらかに見えるグラデーション
+            // 「ー」のような平たい字は、字が真ん中の細い所にしかないので、ふつうの位置で切ると全部明るい色になって白く飛んで見える。
+            // 平たい字は、その細い所の中で上・中・下に分かれるように切る位置を変える
+            bool flat = IsFlatGlyph(text);
             var midC = Color.Lerp(c, fill, 0.5f);
             style.normal.textColor = new Color(midC.r, midC.g, midC.b, alpha);
-            GUI.BeginGroup(new Rect(r.x, r.y, r.width, r.height * 0.58f));
+            GUI.BeginGroup(new Rect(r.x, r.y, r.width, r.height * (flat ? 0.515f : 0.58f)));
             GUI.Label(new Rect(0f, 0f, r.width, r.height), text, style);
             GUI.EndGroup();
             style.normal.textColor = new Color(c.r, c.g, c.b, alpha);
-            GUI.BeginGroup(new Rect(r.x, r.y, r.width, r.height * 0.49f));
+            GUI.BeginGroup(new Rect(r.x, r.y, r.width, r.height * (flat ? 0.485f : 0.49f)));
             GUI.Label(new Rect(0f, 0f, r.width, r.height), text, style);
             GUI.EndGroup();
         }

@@ -477,9 +477,10 @@ public class AkadaruHeroCutIn : MonoBehaviour
         {
             float u = age / ShotB;
             float follow = m_hero != null ? m_hero.localPosition.y * 0.8f : 0f;
-            pos = Vector3.Lerp(new Vector3(-1.9f, 0.12f, -3.9f), new Vector3(-1.4f, 0.18f, -3.3f), Ease(u)) + Vector3.up * follow * 0.5f;
-            look = new Vector3(-0.2f, 0.95f + follow, 0f);
-            fov = 54f;
+            // 顔のアップ：近くから少しあおって、寄りながら跳ねるのを追いかける
+            pos = Vector3.Lerp(new Vector3(-0.9f, 0.2f, -2.0f), new Vector3(-0.6f, 0.28f, -1.5f), Ease(u)) + Vector3.up * follow * 0.6f;
+            look = new Vector3(-0.05f, 0.55f + follow, 0f);
+            fov = 46f;
         }
         else if (age < ShotC)
         {
@@ -834,13 +835,15 @@ public class AkadaruHeroCutIn : MonoBehaviour
         if (topColor.HasValue)
         {
             var c = topColor.Value;
+            // 「ー」のような平たい字は、切る位置を字の細い所に合わせる（全部明るい色になって白く飛ばないように）
+            bool flat = DaruKingHeroCutIn.IsFlatGlyph(text);
             var midC = Color.Lerp(c, fill, 0.5f);
             style.normal.textColor = new Color(midC.r, midC.g, midC.b, alpha);
-            GUI.BeginGroup(new Rect(r.x, r.y, r.width, r.height * 0.58f));
+            GUI.BeginGroup(new Rect(r.x, r.y, r.width, r.height * (flat ? 0.515f : 0.58f)));
             GUI.Label(new Rect(0f, 0f, r.width, r.height), text, style);
             GUI.EndGroup();
             style.normal.textColor = new Color(c.r, c.g, c.b, alpha);
-            GUI.BeginGroup(new Rect(r.x, r.y, r.width, r.height * 0.49f));
+            GUI.BeginGroup(new Rect(r.x, r.y, r.width, r.height * (flat ? 0.485f : 0.49f)));
             GUI.Label(new Rect(0f, 0f, r.width, r.height), text, style);
             GUI.EndGroup();
         }
