@@ -19,7 +19,7 @@ public class MenuSounds : ScriptableObject
     [Tooltip("聞き比べ用の候補の音。Inspector の「候補の音」で ▶ 試聴し、1〜3 のボタンでその場面に入れる")]
     public System.Collections.Generic.List<AudioClip> candidates = new System.Collections.Generic.List<AudioClip>();
 
-    // ---- BGM（まだ各画面では鳴らしていない。曲を決めてからつなぐ） ----
+    // ---- BGM（BgmPlayer が、シーンに合わせて鳴らす。実行中に F7 / F8 で候補を切り替え、エディタでは F9 でここに保存） ----
     [Tooltip("タイトル画面の BGM")]
     public AudioClip titleBgm;
     [Tooltip("メニュー画面の BGM")]
@@ -28,6 +28,8 @@ public class MenuSounds : ScriptableObject
     public AudioClip selectBgm;
     [Tooltip("試合（実際に遊んでいる画面）の BGM。入れると試合で鳴る（空欄なら仮の合成 BGM）")]
     public AudioClip matchBgm;
+    [Tooltip("リザルト画面の BGM（勝者のファンファーレが鳴り終わってから流れる）")]
+    public AudioClip resultBgm;
 
     [Tooltip("聞き比べ用の BGM 候補。Inspector の「BGM の候補」で ▶ 試聴し、T / M / S / G のボタンでその画面に入れる")]
     public System.Collections.Generic.List<AudioClip> bgmCandidates = new System.Collections.Generic.List<AudioClip>();

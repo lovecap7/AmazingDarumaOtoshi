@@ -68,7 +68,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
     readonly List<Transform> m_rings = new List<Transform>();
     readonly List<float> m_ringStart = new List<float>();
     ParticleSystem m_flames, m_embers, m_sparks;
-    AudioSource m_audio;
+    AudioSource m_audio, m_letterAudio;
     readonly List<Object> m_owned = new List<Object>();
 
     static AudioClip s_letterSe, s_nameSe, s_chargeSe, s_slashSe, s_whooshSe;
@@ -237,6 +237,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
             m_audio.spatialBlend = 0f;
             m_audio.ignoreListenerPause = true;
         }
+        m_letterAudio = DaruKingHeroCutIn.LetterSource(gameObject, m_letterAudio);
     }
 
     internal static Transform Clone(Transform source, string name, Transform parent)
@@ -266,7 +267,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
             for (int i = stack.childCount - 1; i >= 0; i--)
                 if (stack.GetChild(i).name != "Head") DestroyImmediate(stack.GetChild(i).gameObject);
 
-        foreach (var mb in go.GetComponentsInChildren<MonoBehaviour>(true)) DestroyImmediate(mb);
+        DaruKingHeroCutIn.StripScripts(go);
         foreach (var b in go.GetComponentsInChildren<Behaviour>(true)) if (!(b is Animator)) b.enabled = false;
         foreach (var tr in go.GetComponentsInChildren<TrailRenderer>(true)) tr.enabled = false;
         go.transform.SetParent(parent, false);
@@ -362,8 +363,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
         {
             m_lettersShown++;
             if (char.IsWhiteSpace(m_name[m_lettersShown - 1])) continue;
-            m_audio.pitch = 1f + 0.03f * m_lettersShown;
-            PlaySe(DaruKingHeroCutIn.Clip(s.cutInLetterSe, ref s_letterSe, DaruKingHeroCutIn.MakeLetter), 0.9f);
+            DaruKingHeroCutIn.PlayLetter(m_letterAudio, DaruKingHeroCutIn.Clip(s.cutInLetterSe, ref s_letterSe, DaruKingHeroCutIn.MakeLetter));
             m_shake = Mathf.Max(m_shake, 0.22f);
         }
         if (!m_nameSe && m_lettersShown >= m_name.Length && age >= LetterStart + interval * m_name.Length)
@@ -784,12 +784,11 @@ public class AkadaruHeroCutIn : MonoBehaviour
         bool flashWhite = age >= HitTimes[2] && age < HitTimes[2] + 0.12f;
         for (int i = 0; i < m_name.Length; i++)
         {
-            float e = age - (LetterStart + i * interval);
+            float e = age - (LetterStart + i * interval - DaruKingHeroCutIn.LetterLand);   // 音より少し早く出はじめ、音の瞬間に着地する
             if (e < 0f) break;
             // 叩きつける：大きく出て、行きすぎて戻る
-            float u = Mathf.Clamp01(e / 0.12f);
-            float pop = u < 1f ? Mathf.Lerp(2.6f, 0.92f, Ease(u)) : Mathf.Lerp(0.92f, 1f, Mathf.Clamp01((e - 0.12f) / 0.06f));
-            float alpha = Mathf.Clamp01(e / 0.04f);
+            float pop = DaruKingHeroCutIn.LetterPop(e, 2.6f);
+            float alpha = Mathf.Clamp01(e / 0.025f);
             float jy = Mathf.Sin(i * 2.7f) * 12f;
             float rot = Mathf.Sin(i * 1.9f + 0.5f) * 6f;
             var center = new Vector2(x + widths[i] * 0.5f, baseY + letterH * 0.5f + jy);

@@ -48,11 +48,13 @@ public class MenuSoundsEditor : Editor
         Field("titleBgm", "T. タイトル", () => s.titleBgm);
         Field("menuBgm", "M. メニュー", () => s.menuBgm);
         Field("selectBgm", "S. セレクト", () => s.selectBgm);
-        Field("matchBgm", "G. 試合", () => s.matchBgm);
+        Field("matchBgm", "G. 試合（空欄なら仮の合成 BGM）", () => s.matchBgm);
+        Field("resultBgm", "R. リザルト", () => s.resultBgm);
         serializedObject.ApplyModifiedProperties();
+        EditorGUILayout.HelpBox("実行中は F7 / F8 で、今の画面の BGM を候補の中から切り替えられます。F9 でその曲をこの画面の BGM に保存します。", MessageType.Info);
 
         EditorGUILayout.Space(10);
-        EditorGUILayout.LabelField("BGM の候補（▶ で試聴、T / M / S / G でその画面に入れる）", EditorStyles.boldLabel);
+        EditorGUILayout.LabelField("BGM の候補（▶ で試聴、T / M / S / G / R でその画面に入れる）", EditorStyles.boldLabel);
         for (int i = 0; i < s.bgmCandidates.Count; i++)
         {
             var clip = s.bgmCandidates[i];
@@ -61,12 +63,13 @@ public class MenuSoundsEditor : Editor
                 using (new EditorGUI.DisabledScope(clip == null))
                 {
                     if (GUILayout.Button("▶", GUILayout.Width(28))) Preview(clip);
-                    bool used = clip != null && (s.titleBgm == clip || s.menuBgm == clip || s.selectBgm == clip || s.matchBgm == clip);
+                    bool used = clip != null && (s.titleBgm == clip || s.menuBgm == clip || s.selectBgm == clip || s.matchBgm == clip || s.resultBgm == clip);
                     EditorGUILayout.LabelField(clip != null ? clip.name : "（空欄）", used ? EditorStyles.boldLabel : EditorStyles.label);
                     if (Slot("T", clip != null && s.titleBgm == clip)) Assign(s, ref s.titleBgm, clip);
                     if (Slot("M", clip != null && s.menuBgm == clip)) Assign(s, ref s.menuBgm, clip);
                     if (Slot("S", clip != null && s.selectBgm == clip)) Assign(s, ref s.selectBgm, clip);
                     if (Slot("G", clip != null && s.matchBgm == clip)) Assign(s, ref s.matchBgm, clip);
+                    if (Slot("R", clip != null && s.resultBgm == clip)) Assign(s, ref s.resultBgm, clip);
                 }
             }
         }

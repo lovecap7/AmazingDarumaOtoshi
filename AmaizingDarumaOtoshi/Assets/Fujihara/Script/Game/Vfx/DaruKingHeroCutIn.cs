@@ -69,7 +69,7 @@ public class DaruKingHeroCutIn : MonoBehaviour
     readonly List<float> m_ringStart = new List<float>();
     ParticleSystem m_motes, m_wind, m_sparks;
     Volume m_volume;
-    AudioSource m_audio;
+    AudioSource m_audio, m_letterAudio;
     readonly List<Object> m_owned = new List<Object>();
 
     static Texture2D s_rays, s_gradient;
@@ -224,6 +224,7 @@ public class DaruKingHeroCutIn : MonoBehaviour
             m_audio.spatialBlend = 0f;
             m_audio.ignoreListenerPause = true;
         }
+        m_letterAudio = LetterSource(gameObject, m_letterAudio);
     }
 
     Transform Clone(Transform source, string name)
@@ -233,7 +234,7 @@ public class DaruKingHeroCutIn : MonoBehaviour
         holder.SetActive(false);
         var go = Instantiate(source.gameObject, holder.transform, false);
         go.name = name;
-        foreach (var mb in go.GetComponentsInChildren<MonoBehaviour>(true)) DestroyImmediate(mb);
+        StripScripts(go);
         foreach (var b in go.GetComponentsInChildren<Behaviour>(true)) if (!(b is Animator)) b.enabled = false;
         go.transform.SetParent(m_stage.transform, false);
         Destroy(holder);
@@ -298,6 +299,19 @@ public class DaruKingHeroCutIn : MonoBehaviour
         l.shadows = LightShadows.None;
     }
 
+    // 複製したキャラからスクリプトを全部外す。
+    //  RequireComponent で頼られているもの（TumikiBlock など）は先に外せずエラーになるので、
+    //  1つの GameObject の中では後から付いたもの（頼っている側）から順に外す
+    internal static void StripScripts(GameObject go)
+    {
+        foreach (var t in go.GetComponentsInChildren<Transform>(true))
+        {
+            var list = t.GetComponents<MonoBehaviour>();
+            for (int i = list.Length - 1; i >= 0; i--)
+                if (list[i] != null) DestroyImmediate(list[i]);
+        }
+    }
+
     GameObject MakeQuad(string name, Material mat, Transform parent)
     {
         var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -351,8 +365,7 @@ public class DaruKingHeroCutIn : MonoBehaviour
         {
             m_lettersShown++;
             if (char.IsWhiteSpace(m_name[m_lettersShown - 1])) continue;
-            m_audio.pitch = 1f + 0.03f * m_lettersShown;
-            PlaySe(Clip(s.cutInLetterSe, ref s_letterSe, MakeLetter), 0.9f);
+            PlayLetter(m_letterAudio, Clip(s.cutInLetterSe, ref s_letterSe, MakeLetter));
             m_shake = Mathf.Max(m_shake, 0.22f);
         }
         if (!m_nameSe && m_lettersShown >= m_name.Length && age >= LetterStart + interval * m_name.Length)
@@ -747,12 +760,11 @@ public class DaruKingHeroCutIn : MonoBehaviour
         for (int i = 0; i < m_name.Length; i++)
         {
             float t0 = LetterStart + i * interval;
-            float e = age - t0;
+            float e = age - (t0 - LetterLand);   // 音（t0）より少し早く出はじめ、t0 で着地する
             if (e < 0f) break;
             // 叩きつける：大きく出て、行きすぎて戻る
-            float u = Mathf.Clamp01(e / 0.12f);
-            float pop = u < 1f ? Mathf.Lerp(2.6f, 0.92f, Ease(u)) : Mathf.Lerp(0.92f, 1f, Mathf.Clamp01((e - 0.12f) / 0.06f));
-            float alpha = Mathf.Clamp01(e / 0.04f);
+            float pop = LetterPop(e, 2.6f);
+            float alpha = Mathf.Clamp01(e / 0.025f);
             // 文字ごとに少しずつ高さ・角度をずらす（筆で書いたような勢い）
             float jy = Mathf.Sin(i * 2.7f) * 10f;
             float rot = Mathf.Sin(i * 1.9f + 0.5f) * 5f;
@@ -877,6 +889,37 @@ public class DaruKingHeroCutIn : MonoBehaviour
         m_audio.PlayOneShot(clip, volume * GameSettings.SeVolume);
     }
 
+    // 1文字の音は専用の AudioSource で鳴らす（他の音の pitch の影響を受けず、いつも同じ大きさ・高さで鳴る）
+    internal static AudioSource LetterSource(GameObject host, AudioSource current)
+    {
+        if (current != null) return current;
+        var a = host.AddComponent<AudioSource>();
+        a.playOnAwake = false;
+        a.spatialBlend = 0f;
+        a.ignoreListenerPause = true;
+        a.priority = 0;          // 他の音が多くても消されない
+        a.pitch = 1f;
+        a.volume = 1f;
+        return a;
+    }
+
+    internal static void PlayLetter(AudioSource source, AudioClip clip)
+    {
+        if (source == null || clip == null) return;
+        source.pitch = 1f;
+        source.PlayOneShot(clip, GameSettings.SeVolume);
+    }
+
+    // 文字を叩きつける大きさ。e は「文字が出はじめてから」の秒数。
+    //  0〜0.05 秒：大きい状態から一気に縮んで着地（行きすぎて 0.9）→ 0.05〜0.11 秒：1 へ戻る。
+    //  文字は音より LetterLand 秒だけ早く出はじめ、着地した瞬間に音が鳴る（音と見た目がぴったりそろう）
+    internal const float LetterLand = 0.05f;
+    internal static float LetterPop(float e, float from)
+    {
+        if (e < LetterLand) { float u = e / LetterLand; return Mathf.Lerp(from, 0.9f, u * u); }
+        return Mathf.Lerp(0.9f, 1f, Mathf.Clamp01((e - LetterLand) / 0.06f));
+    }
+
     internal static AudioClip Clip(AudioClip custom, ref AudioClip cache, System.Func<AudioClip> make)
     {
         if (custom != null) return custom;
@@ -899,20 +942,49 @@ public class DaruKingHeroCutIn : MonoBehaviour
 
     static float Noise(System.Random r) => (float)r.NextDouble() * 2f - 1f;
 
-    // 1文字：太鼓のような「ドンッ」＋ 筆を叩きつける「バシッ」
+    // 1文字：低く重い「ドンッ」（大太鼓）。
+    //  ノートPC・テレビの小さいスピーカーは 100Hz より下がほとんど鳴らないので、
+    //  胴鳴り（95Hz）を歪ませて 200〜400Hz の倍音を足し、叩いた瞬間の「ガッ」（中音の打撃）も入れて、
+    //  低い音のまま、どのスピーカーでもはっきり聞こえるようにする。最後に音量を目いっぱいにそろえる
     internal static AudioClip MakeLetter()
     {
-        float lp = 0f;
-        return Synth("cutin_letter", 0.32f, (t, r) =>
+        float phase = 0f, subPhase = 0f;
+        float hi = 0f, lo = 0f;
+        var clip = Synth("cutin_letter_drum", 0.5f, (t, r) =>
         {
-            float f = 95f + 140f * Mathf.Exp(-t * 35f);
-            float body = Mathf.Sin(2f * Mathf.PI * f * t) * Mathf.Exp(-t * 14f) * 0.9f;
+            // 胴鳴り：叩いた瞬間に高く、すぐ 95Hz 付近へ落ちる。強く歪ませて倍音を出す
+            float f = 95f + 120f * Mathf.Exp(-t * 32f);
+            phase += 2f * Mathf.PI * f / Rate;
+            float body = (float)System.Math.Tanh(Mathf.Sin(phase) * 3.2f) * Mathf.Exp(-t * 8.5f) * 0.85f;
+            // 腹に響く低音（50Hz 付近。大きいスピーカー・イヤホン用）
+            float sf = 50f + 25f * Mathf.Exp(-t * 22f);
+            subPhase += 2f * Mathf.PI * sf / Rate;
+            float sub = Mathf.Sin(subPhase) * Mathf.Exp(-t * 6f) * 0.45f;
+            // 叩いた瞬間の「ガッ」：300〜1800Hz あたりだけを残した雑音を、ごく短く
             float n = Noise(r);
-            lp += 0.35f * (n - lp);
-            float slap = (n - lp) * Mathf.Exp(-t * 55f) * 0.55f;
-            float click = Mathf.Sin(2f * Mathf.PI * 1800f * t) * Mathf.Exp(-t * 120f) * 0.25f;
-            return body + slap + click;
+            hi += 0.25f * (n - hi);
+            lo += 0.045f * (n - lo);
+            float knock = (hi - lo) * Mathf.Exp(-t * 55f) * 2.4f;
+            // 打った最初の 3ms のアタック（輪郭）
+            float click = t < 0.003f ? n * (1f - t / 0.003f) * 0.6f : 0f;
+            float s = body + sub + knock + click;
+            return (float)System.Math.Tanh(s * 1.4f);
         });
+        Normalize(clip, 0.98f);
+        return clip;
+    }
+
+    // 波のいちばん大きいところが peak になるように、音量をそろえる
+    static void Normalize(AudioClip clip, float peak)
+    {
+        var data = new float[clip.samples * clip.channels];
+        clip.GetData(data, 0);
+        float max = 0f;
+        for (int i = 0; i < data.Length; i++) max = Mathf.Max(max, Mathf.Abs(data[i]));
+        if (max < 1e-4f) return;
+        float k = peak / max;
+        for (int i = 0; i < data.Length; i++) data[i] *= k;
+        clip.SetData(data, 0);
     }
 
     // 技名がそろった：「ジャーン！」（明るい和音 ＋ シンバルのきらめき）

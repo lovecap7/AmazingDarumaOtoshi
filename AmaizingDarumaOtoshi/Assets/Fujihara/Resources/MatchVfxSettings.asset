@@ -91,7 +91,7 @@ MonoBehaviour:
   aodaruHeroCutIn: 1
   aodaruSlashCount: 7
   cutInFont: {fileID: 12800000, guid: 45737137357463648abe8a3f0f100e51, type: 3}
-  cutInLetterInterval: 0.1
+  cutInLetterInterval: 0.17
   cutInLetterSe: {fileID: 0}
   cutInNameSe: {fileID: 0}
   cutInChargeSe: {fileID: 0}

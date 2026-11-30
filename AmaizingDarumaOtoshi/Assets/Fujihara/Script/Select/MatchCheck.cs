@@ -102,7 +102,7 @@ public class MatchCheck : MonoBehaviour
         foreach (var r in rows)
         {
             if (r.entry.isCpu) continue;
-            if (PressedA(r.entry.Device)) r.flash = Time.unscaledTime;
+            if (PressedA(r.entry.Device)) { r.flash = Time.unscaledTime; MenuSounds.Decide(); }
             float f = Mathf.Clamp01(1f - (Time.unscaledTime - r.flash) / 0.8f);
             r.pressed.alpha = f;
             r.rect.localScale = Vector3.one * (1f + 0.04f * f);
@@ -113,6 +113,7 @@ public class MatchCheck : MonoBehaviour
             || AnyStart())
         {
             leaving = true;
+            MenuSounds.Cancel();
             Fader.Load(selectSceneName);
         }
     }
