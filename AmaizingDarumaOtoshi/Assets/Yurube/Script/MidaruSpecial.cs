@@ -56,12 +56,23 @@ namespace Yurube
         [Tooltip("オン: 一定時間、歩いた跡に線を引き、時間になると線が閉じて囲いの中の敵が即死する(線を引く間はダッシュでスタミナを使わない)")]
         [SerializeField] bool m_useBoard = true;
         [Tooltip("技名(カットインに出す)")]
-        [SerializeField] string m_boardName = "作戦ボード";
+        [SerializeField] string m_boardName = "包囲殲滅";
         [Tooltip("線を引く時間(秒)。この時間がたつと囲いが閉じる")]
         [SerializeField] float m_boardDrawTime = 4.0f;
         [SerializeField] Color m_boardCutInColor = new Color(0.3f, 0.85f, 0.4f);
 
+        [Header("分身三角形(suehara・お試し)。オンなら作戦ボード・マシンガン・ファンネルの代わりにこちらを出す")]
+        [Tooltip("オン: 開始点から分身と一緒に動き、開始点・自分・分身(軸で鏡写し)の三角形の中の敵を、ダッシュ以外のボタンで即死させる / オフ: 作戦ボード")]
+        [SerializeField] bool m_useMirror = true;
+        [Tooltip("技名(カットインに出す)")]
+        [SerializeField] string m_mirrorName = "包囲殲滅";
+        [Tooltip("三角形の頂点が開始点から伸びる長さの上限(m)")]
+        [SerializeField] float m_mirrorMaxReach = 16.0f;
+        [Tooltip("ボタンを押さなくても発動するまでの時間(秒)")]
+        [SerializeField] float m_mirrorMaxTime = 6.0f;
+
         DarumaCharacter m_character;
+        MidaruMirrorTriangle m_mirror;
         SpecialGauge m_gauge;
         MidaruMachineGun m_gun;
         float m_gunActiveUntil = -1.0f;
@@ -69,23 +80,29 @@ namespace Yurube
 
         // 必殺技ゲージ用(中平): 発動してから分裂弾が追いかけ終わるまで(この間はゲージが溜まらない)
         float m_activeUntil = -1.0f;
-        public bool IsActive => Time.time < m_activeUntil || (m_gun != null && m_gun.IsFiring) || IsDrawingBoard;
+        public bool IsActive => Time.time < m_activeUntil || (m_gun != null && m_gun.IsFiring) || IsDrawingBoard || IsMirrorActive;
         // CPU 用(suehara): マシンガンを使うか / 撃った弾が届く目安の距離
-        public bool UsesMachineGun => !m_useBoard && m_useMachineGun;
+        public bool UsesMachineGun => !m_useMirror && !m_useBoard && m_useMachineGun;
         public float MachineGunRange => 10.0f;
         // CPU 用(suehara): 作戦ボードを使うか / 線を引いている最中か
-        public bool UsesBoard => m_useBoard;
+        public bool UsesBoard => !m_useMirror && m_useBoard;
         public bool IsDrawingBoard => m_board != null && m_board.IsDrawing;
+        // CPU 用(suehara): 分身三角形を使うか / 三角形を出している最中か / 今の三角形
+        public bool UsesMirror => m_useMirror;
+        public bool IsMirrorActive => m_mirror != null && m_mirror.IsActive;
+        public MidaruMirrorTriangle ActiveMirror => m_mirror;
+        public float MirrorMaxReach => m_mirrorMaxReach;
         // ラボ表示用
-        public float RemainingSeconds => IsDrawingBoard ? m_board.RemainingSeconds
+        public float RemainingSeconds => IsMirrorActive ? m_mirror.RemainingSeconds
+            : IsDrawingBoard ? m_board.RemainingSeconds
             : (m_gun != null && m_gun.IsFiring)
             ? Mathf.Max(0.0f, m_gunActiveUntil - Time.time)
             : (Time.time < m_activeUntil ? Mathf.Max(0.0f, m_activeUntil - Time.time) : 0.0f);
         public float MachineGunDuration => m_machineGunDuration;
         public MidaruMachineGun ActiveGun => m_gun;
         // ラボ表示用(suehara): 今の必殺技の名前と、効いている時間
-        public string ActiveSpecialName => m_useBoard ? m_boardName : m_useMachineGun ? m_machineGunName : m_cutInName;
-        public float ActiveSpecialDuration => m_useBoard ? m_boardDrawTime : m_machineGunDuration + 0.25f;
+        public string ActiveSpecialName => m_useMirror ? m_mirrorName : m_useBoard ? m_boardName : m_useMachineGun ? m_machineGunName : m_cutInName;
+        public float ActiveSpecialDuration => m_useMirror ? m_mirrorMaxTime : m_useBoard ? m_boardDrawTime : m_machineGunDuration + 0.25f;
         public MidaruTacticsBoard ActiveBoard => m_board;
 
         private void Awake()
@@ -116,6 +133,7 @@ namespace Yurube
         // ラボのボタンからも呼べる。発動できたら true
         public bool TryActivate()
         {
+            if (m_useMirror) return TryActivateMirror();   // 分身三角形(suehara)
             if (m_useBoard) return TryActivateBoard();   // 作戦ボード(suehara)
             if (m_useMachineGun) return TryActivateMachineGun();
             if (m_gauge == null || !m_gauge.IsFull) return false;
@@ -154,6 +172,34 @@ namespace Yurube
 
             if (m_logSpecial) Debug.Log($"[みだる] 必殺技：{Mathf.Max(1, count)}発のファンネルに分裂", this);
             return true;
+        }
+
+        //========================================
+        // 分身三角形(suehara・お試し)
+        //========================================
+
+        bool TryActivateMirror()
+        {
+            if (m_gauge == null || !m_gauge.IsFull) return false;
+            if (m_character == null || !m_character.CanBeAffected) return false;
+            if (IsActive) return false;
+
+            m_gauge.Consume();
+            Vector3 start = m_character.transform.position;
+            Vector3 axis = m_character.transform.forward;
+            // ネット対戦用(suehara): クライアントでも三角形と分身の見た目を出す(即死はホストだけ)
+            SpecialNet.Send(m_character, this, kNetMirror, new[] { start.x, start.y, start.z, axis.x, axis.z });
+            PlayMirror(start, axis, false);
+
+            if (m_logSpecial) Debug.Log($"[みだる] 必殺技『{m_mirrorName}』発動", this);
+            return true;
+        }
+
+        void PlayMirror(Vector3 start, Vector3 axis, bool netView)
+        {
+            m_mirror = MidaruMirrorTriangle.Begin(m_character, start, axis, m_mirrorMaxReach, m_mirrorMaxTime, netView,
+                killed => SpecialNet.Send(m_character, this, kNetMirrorClose, null));
+            SpecialCutIn.Show(m_mirrorName, m_boardCutInColor, null, m_character, null, m_character.Stack != null ? m_character.Stack.Count : 0);
         }
 
         //========================================
@@ -219,9 +265,21 @@ namespace Yurube
         const int kNetActivate = 0;
         const int kNetMachineGun = 1;
         const int kNetBoard = 2;   // 作戦ボード(suehara)
+        const int kNetMirror = 3;   // 分身三角形(suehara): 出した
+        const int kNetMirrorClose = 4;   // 分身三角形(suehara): 即死を発動した
 
         public void NetReceive(int ev, float[] v, TumikiBlock[] blocks)
         {
+            if (ev == kNetMirror)
+            {
+                if (v.Length >= 5 && !IsMirrorActive) PlayMirror(new Vector3(v[0], v[1], v[2]), new Vector3(v[3], 0.0f, v[4]), true);
+                return;
+            }
+            if (ev == kNetMirrorClose)
+            {
+                if (m_mirror != null) m_mirror.NetClose();
+                return;
+            }
             if (ev == kNetBoard)
             {
                 if (!IsDrawingBoard) PlayBoard();

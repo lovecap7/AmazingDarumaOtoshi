@@ -130,6 +130,8 @@ namespace Nakahira
                 && c.Self.IsGrounded && EnemyWithin(c, quake.QuakeRadius);
             // みだる(作戦ボード。suehara): 線を引いている間は、敵の周りを走って囲む
             SteerBoard(c);
+            // みだる(分身三角形。suehara): 三角形を出している間は、敵が三角形に入る所へ走り、入ったら発動する
+            SteerMirror(c);
 
             // 暗転返しは時間が止まっている間に撃つので、下の「時間が止まっている間は撃たない」より先に見る
             // (疾風連撃のあおだるは暗転返し・とっさの六腕をしない。suehara)
@@ -270,7 +272,7 @@ namespace Nakahira
                 case AkadaruSpecial aka: return aka.UsesHammerStorm ? StormChance(c, aka) : TronChance(c);   // ハンマーの嵐(suehara) / トロン(ビーム)
                 case AodaruSpecial aoda: return GaleChance(c, aoda);   // 疾風連撃(suehara)
                 case DaruKingSpecial king: return ExcaliburChance(c, king, KingSoloReady(c));   // エクスカリバー
-                case MidaruSpecial mid: return mid.UsesBoard ? BoardChance(c) : mid.UsesMachineGun ? MachineGunChance(c, mid) : FunnelChance(c);   // 作戦ボード・マシンガン(suehara) / ファンネル
+                case MidaruSpecial mid: return mid.UsesMirror ? MirrorChance(c, mid) : mid.UsesBoard ? BoardChance(c) : mid.UsesMachineGun ? MachineGunChance(c, mid) : FunnelChance(c);   // 作戦ボード・マシンガン(suehara) / ファンネル
                 case KidaruSpecial kid: return kid.UsesQuake ? EnemyWithin(c, kid.QuakeRadius) : KidaruChance(c, current);   // 震脚(suehara) / 黄金化
                 default:                return true;
             }
@@ -683,6 +685,45 @@ namespace Nakahira
             Vector3 move = tangent + radial * Mathf.Clamp((kBoardCircleRadius - d) / kBoardCircleRadius, -1.0f, 1.0f) * 1.5f;
             move.y = 0.0f;
             if (move.sqrMagnitude < 0.0001f) return;
+            m_boardMove = move.normalized;
+            m_boardSteer = true;
+        }
+
+        // みだる(分身三角形。suehara):一番近い敵(幽霊・無敵でない)が三角形の届く長さの半分以内で、間に壁がないとき。
+        // その敵の方へ向き直ってから出す(軸が敵の方を向くので、斜め前へ走れば敵が三角形に入る)
+        private bool MirrorChance(CpuContext c, MidaruSpecial mid)
+        {
+            m_boardTarget = null;
+            m_funnelTarget = null;
+            CpuOpponent nearest = NearestOpponent(c);
+            if (nearest == null || nearest.IsInvincible) return false;
+            if (nearest.FlatDistance > mid.MirrorMaxReach * 0.5f) return false;
+            if (CpuShotState.HasWall(c.Position, nearest.Position)) return false;
+            m_boardTarget = nearest.Player;
+            m_funnelTarget = nearest.Player;
+            return true;
+        }
+
+        // みだる(分身三角形。suehara):三角形を出している間、敵が三角形に入る頂点へ走る。敵が入ったら発動する
+        private void SteerMirror(CpuContext c)
+        {
+            if (!(m_ability is MidaruSpecial mid) || !mid.IsMirrorActive) return;
+            MidaruMirrorTriangle tri = mid.ActiveMirror;
+            CpuOpponent o = m_boardTarget != null ? c.Perception.Find(m_boardTarget) : null;
+            if (o == null || o.IsGhost || o.Character == null)
+            {
+                o = NearestOpponent(c);
+                m_boardTarget = o != null ? o.Player : null;
+            }
+            if (o == null) return;
+            if (!o.IsInvincible && tri.Contains(o.Position))
+            {
+                tri.CpuConfirm = true;
+                return;
+            }
+            Vector3 move = tri.SuggestVertexFor(o.Position, tri.OwnerSide()) - c.Position;
+            move.y = 0.0f;
+            if (move.sqrMagnitude < 0.09f) return;
             m_boardMove = move.normalized;
             m_boardSteer = true;
         }

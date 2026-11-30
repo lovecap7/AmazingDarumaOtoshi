@@ -110,6 +110,17 @@ namespace Yurube
         // 詠唱完了用。移動スティック／移動キーは除外し、行動ボタンだけを見る。
         public static bool WasAnyActionPressed(DarumaCharacter character)
         {
+            return WasAnyActionPressedInternal(character, exceptDash: false);
+        }
+
+        // みだるの分身三角形用(suehara): ダッシュ(ゲームパッド R / キーボード左Shift)と Start(ポーズ)以外の行動ボタン
+        public static bool WasAnyActionPressedExceptDash(DarumaCharacter character)
+        {
+            return WasAnyActionPressedInternal(character, exceptDash: true);
+        }
+
+        static bool WasAnyActionPressedInternal(DarumaCharacter character, bool exceptDash)
+        {
             if (character == null) return false;
             if (Suspended || StoryLocked) return false;
             if (DarumaMatch.Current != null && DarumaMatch.Current.IsPaused) return false;
@@ -137,7 +148,7 @@ namespace Yurube
                         if (device is Gamepad pad)
                         {
                             hasGamepad = true;
-                            if (AnyGamepadAction(pad)) return true;
+                            if (AnyGamepadAction(pad, exceptDash)) return true;
                         }
                     }
 
@@ -166,12 +177,24 @@ namespace Yurube
 
             // ラボなど試合外
             if (AnyKeyboardAction(Keyboard.current)) return true;
-            return AnyGamepadAction(Gamepad.current);
+            return AnyGamepadAction(Gamepad.current, exceptDash);
         }
 
-        static bool AnyGamepadAction(Gamepad pad)
+        static bool AnyGamepadAction(Gamepad pad, bool exceptDash = false)
         {
             if (pad == null) return false;
+            // みだるの分身三角形用(suehara): ダッシュ(R)と Start(ポーズ)は数えない
+            if (exceptDash)
+            {
+                return pad.buttonSouth.wasPressedThisFrame
+                    || pad.buttonEast.wasPressedThisFrame
+                    || pad.buttonWest.wasPressedThisFrame
+                    || pad.buttonNorth.wasPressedThisFrame
+                    || pad.leftShoulder.wasPressedThisFrame
+                    || pad.leftTrigger.wasPressedThisFrame
+                    || pad.rightTrigger.wasPressedThisFrame
+                    || pad.selectButton.wasPressedThisFrame;
+            }
             return pad.buttonSouth.wasPressedThisFrame
                 || pad.buttonEast.wasPressedThisFrame
                 || pad.buttonWest.wasPressedThisFrame

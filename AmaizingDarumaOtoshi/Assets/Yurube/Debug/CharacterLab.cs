@@ -493,6 +493,7 @@ namespace Yurube.Lab
             DestroyAllOf<AodaruGaleSlash>();
             DestroyAllOf<MidaruMachineGun>();
             DestroyAllOf<MidaruTacticsBoard>();   // 作戦ボード(suehara)
+            DestroyAllOf<MidaruMirrorTriangle>();   // 分身三角形(suehara)
             DestroyAllOf<MidaruBullet>();
             DestroyAllOf<KidaruQuake>();
             DestroyAllOf<HebiPoisonSwamp>();
