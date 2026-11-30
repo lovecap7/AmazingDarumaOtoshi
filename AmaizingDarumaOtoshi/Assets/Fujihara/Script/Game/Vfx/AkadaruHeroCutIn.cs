@@ -34,6 +34,17 @@ public class AkadaruHeroCutIn : MonoBehaviour
 
     internal static bool IsPlaying => s_instance != null && s_instance.m_active;
 
+    // 名札に出すキャラの名前（キャラのデータの displayName。見つからなければ fallback）
+    internal static string CharacterName(Nakahira.DarumaCharacter character, string fallback)
+    {
+        var match = Nakahira.DarumaMatch.Current;
+        if (match != null)
+            foreach (var p in match.Players)
+                if (p != null && p.Character == character && p.CharacterData != null && !string.IsNullOrEmpty(p.CharacterData.displayName))
+                    return p.CharacterData.displayName;
+        return fallback;
+    }
+
     // SpecialCutIn はほかの技でも使うので、あかだるの「紅蓮乱舞」のときだけ受け持つ
     internal static bool TryShow(string specialName, Nakahira.DarumaCharacter character)
     {
@@ -52,6 +63,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
     // ---------------- 状態 ----------------
     bool m_active;
     string m_name = "";
+    string m_charaName = "";
     int m_lettersShown, m_hitsDone, m_hammersShown;
     bool m_nameSe, m_chargeSe, m_cutB, m_cutC, m_cutD;
     float m_shake, m_age, m_fireCarry;
@@ -92,6 +104,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
         m_active = true;
         m_age = 0f;
         m_name = string.IsNullOrEmpty(specialName) ? "紅蓮乱舞" : specialName;
+        m_charaName = CharacterName(character, "あつだる");
         m_lettersShown = m_hitsDone = m_hammersShown = 0;
         m_nameSe = m_chargeSe = m_cutB = m_cutC = m_cutD = false;
         m_shake = 0.6f;
@@ -716,7 +729,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
             GUI.DrawTexture(new Rect(px - 20f, bar + 18f, 380f, 64f), Texture2D.whiteTexture);
             GUI.color = Fire;
             GUI.DrawTexture(new Rect(px - 20f, bar + 18f, 10f, 64f), Texture2D.whiteTexture);
-            DrawOutlined(new Rect(px + 6f, bar + 18f, 360f, 64f), "あかだる", m_plateStyle, Color.white, new Color(0.15f, 0f, 0f), 3f, 1f);
+            DrawOutlined(new Rect(px + 6f, bar + 18f, 360f, 64f), m_charaName, m_plateStyle, Color.white, new Color(0.15f, 0f, 0f), 3f, 1f);
         }
 
         // 乱舞の閃光：横なぎの光の線（ハンマーを横に振るので、ほぼ水平）

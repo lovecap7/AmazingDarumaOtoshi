@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: kidaru
   m_EditorClassIdentifier: Assembly-CSharp::CharacterData
   id: kidaru
-  displayName: "\u304D\u3060\u308B"
+  displayName: "\u3052\u3093\u304D\u3060\u308B"
   color: {r: 0.95, g: 0.85, b: 0.2, a: 1}
   portrait: {fileID: -1180001305099005471, guid: b89e2af523fb11f4f93470427241b32c, type: 3}
   colorPortraits:

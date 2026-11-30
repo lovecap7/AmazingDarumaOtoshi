@@ -55,6 +55,7 @@ public class AodaruHeroCutIn : MonoBehaviour
     // ---------------- 状態 ----------------
     bool m_active;
     string m_name = "";
+    string m_charaName = "";
     int m_lettersShown, m_swingCount, m_swingsDone;
     bool m_nameSe, m_chargeSe, m_struck, m_finishDone, m_cutB, m_cutD;
     float m_shake, m_age, m_flicker;
@@ -99,6 +100,7 @@ public class AodaruHeroCutIn : MonoBehaviour
         m_active = true;
         m_age = 0f;
         m_name = string.IsNullOrEmpty(specialName) ? "疾風連撃" : specialName;
+        m_charaName = AkadaruHeroCutIn.CharacterName(character, "クールだる");
         m_lettersShown = m_swingsDone = 0;
         m_swingCount = Mathf.Clamp(MatchVfxSettings.Current.aodaruSlashCount, 3, CutFrom.Length);
         m_nameSe = m_chargeSe = m_struck = m_finishDone = m_cutB = m_cutD = m_hitDone = false;
@@ -942,7 +944,7 @@ public class AodaruHeroCutIn : MonoBehaviour
             GUI.DrawTexture(new Rect(px - 20f, bar + 18f, 380f, 64f), Texture2D.whiteTexture);
             GUI.color = m_color;
             GUI.DrawTexture(new Rect(px - 20f, bar + 18f, 10f, 64f), Texture2D.whiteTexture);
-            AkadaruHeroCutIn.DrawOutlined(new Rect(px + 6f, bar + 18f, 360f, 64f), "あおだる", m_plateStyle, Color.white, new Color(0f, 0.04f, 0.15f), 3f, 1f);
+            AkadaruHeroCutIn.DrawOutlined(new Rect(px + 6f, bar + 18f, 360f, 64f), m_charaName, m_plateStyle, Color.white, new Color(0f, 0.04f, 0.15f), 3f, 1f);
         }
 
         // 決めの一閃（真上から真下へ、縦に）
