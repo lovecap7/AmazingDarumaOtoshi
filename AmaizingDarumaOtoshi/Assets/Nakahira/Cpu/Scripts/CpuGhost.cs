@@ -24,10 +24,6 @@ namespace Nakahira
         // 弾く位置からこの距離(m)以内なら、弾く向きへ入力 kBatCreepInput でゆっくり進んで向きをそろえる
         const float kBatCreepDistance = 0.5f;
         const float kBatCreepInput = 0.2f;
-        // 弾いた積み木の速さが、この速さ(m/秒)を下回ると当たらなくなる(TumikiParams.HarmlessSpeed)
-        const float kHarmlessSpeed = 10.0f;
-        // 弾いた積み木の減速(m/秒²。TumikiParams.Deceleration)
-        const float kBlockDeceleration = 5.0f;
         // 積み木の通り道に床があるか確かめる間隔(m)と、積み木の高さから下に探す深さ(m)
         const float kGroundCheckStep = 1.0f;
         const float kGroundCheckDepth = 1.5f;
@@ -432,7 +428,7 @@ namespace Nakahira
             Vector3 aim = sp;
             for (int i = 0; i < 2; i++)
             {
-                if (!TryFlightTime(CpuContext.FlatDistance(b, aim), launch, p, out flight)) return false;
+                if (!TryFlightTime(CpuContext.FlatDistance(b, aim), launch, p, block.Params, out flight)) return false;
                 aim = sp + v * Mathf.Min(flight, p.GhostMaxLeadTime) * 0.5f;
             }
             Vector3 dir = aim - b;
@@ -447,15 +443,11 @@ namespace Nakahira
         }
 
         // 弾いた積み木が distance m 飛ぶ時間(秒)。当たらなくなる速さに落ちるまでに届かなければ false
-        private static bool TryFlightTime(float distance, float launch, CpuParams p, out float time)
+        private static bool TryFlightTime(float distance, float launch, CpuParams p, TumikiParams tumiki, out float time)
         {
             time = 0.0f;
             if (distance > p.GhostBatRange) return false;
-            // distance = launch・t - decel・t² / 2
-            float disc = launch * launch - 2.0f * kBlockDeceleration * distance;
-            if (disc < 0.0f) return false;
-            time = (launch - Mathf.Sqrt(disc)) / kBlockDeceleration;
-            return launch - kBlockDeceleration * time >= kHarmlessSpeed;
+            return tumiki != null && tumiki.TryTimeToDistance(launch, distance, out time);
         }
 
         // 積み木の通り道に床があるか(床がないと積み木が奈落へ落ちる)

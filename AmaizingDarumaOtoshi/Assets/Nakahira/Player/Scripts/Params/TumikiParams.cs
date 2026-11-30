@@ -7,8 +7,10 @@ namespace Nakahira
     [CreateAssetMenu(fileName = "TumikiParams", menuName = "Nakahira/Tumiki Params")]
     public class TumikiParams : ScriptableObject
     {
-        [Tooltip("飛んでいるときの減速度(1秒あたりに落ちる速さ)。弾速10・減速度5なら約10m進んで止まる")]
+        [Tooltip("飛んでいるときの、速さによらない減速度(1秒あたりに落ちる速さ。床との摩擦)")]
         [Min(0.0f)] public float Deceleration = 5.0f;
+        [Tooltip("速い積み木ほど強くかかる減速(空気抵抗。1秒あたり この値 × 速さ×速さ だけ遅くなる)。0 なら一定の減速だけ。\n0.012 で、弾速30の弾が攻撃判定を持ったまま約39m・2.1秒進む(減速度5・HarmlessSpeed 10 のとき)")]
+        [Min(0.0f)] public float AirDrag = 0.012f;
         [Tooltip("これ未満の速さになったら攻撃判定がなくなる(連鎖・ダメージなし。壁での反射や減速は続く)")]
         [Min(0.0f)] public float HarmlessSpeed = 3.0f;
         [Tooltip("これ未満の速さになったら止まって落ちている積み木に戻る")]
@@ -40,6 +42,50 @@ namespace Nakahira
         public Gradient FlameRed = MakeFlame(new Color(1.0f, 0.85f, 0.6f), new Color(1.0f, 0.15f, 0.05f), new Color(0.6f, 0.0f, 0.0f));
         [Tooltip("FlameBlueReturns 回打ち返したときの炎の色。その間は赤と青を混ぜる")]
         public Gradient FlameBlue = MakeFlame(new Color(0.75f, 0.9f, 1.0f), new Color(0.1f, 0.35f, 1.0f), new Color(0.0f, 0.05f, 0.6f));
+
+        // この速さのときの減速度(1秒あたりに落ちる速さ)
+        public float DecelerationAt(float speed) => Deceleration + AirDrag * speed * speed;
+
+        // from の速さから to の速さに落ちるまでの時間(秒)。落ちないなら無限
+        public float TimeToSpeed(float from, float to)
+        {
+            if (from <= to) return 0.0f;
+            float c = Deceleration;
+            float k = AirDrag;
+            if (k < 1e-6f) return c > 0.0f ? (from - to) / c : float.PositiveInfinity;
+            if (c < 1e-6f) return to > 0.0f ? (1.0f / to - 1.0f / from) / k : float.PositiveInfinity;
+            float s = Mathf.Sqrt(k / c);
+            return (Mathf.Atan(from * s) - Mathf.Atan(to * s)) / Mathf.Sqrt(c * k);
+        }
+
+        // from の速さから seconds 秒で進む距離(m)。止まる速さ(StopSpeed)まで落ちたら、そこまで
+        public float TravelDistance(float from, float seconds)
+        {
+            float t = Mathf.Min(seconds, TimeToSpeed(from, StopSpeed));
+            if (t <= 0.0f) return 0.0f;
+            float c = Deceleration;
+            float k = AirDrag;
+            if (k < 1e-6f) return from * t - 0.5f * c * t * t;
+            if (c < 1e-6f) return Mathf.Log(1.0f + k * from * t) / k;
+            float angle = Mathf.Atan(from * Mathf.Sqrt(k / c));
+            return Mathf.Log(Mathf.Cos(angle - Mathf.Sqrt(c * k) * t) / Mathf.Cos(angle)) / k;
+        }
+
+        // from の速さから distance m 進むまでの時間(秒)。攻撃判定がなくなる速さ(HarmlessSpeed)に落ちるまでに届かなければ false
+        public bool TryTimeToDistance(float from, float distance, out float time)
+        {
+            time = 0.0f;
+            if (from < HarmlessSpeed) return false;
+            float c = Deceleration;
+            float k = AirDrag;
+            float sqr = k < 1e-6f
+                ? from * from - 2.0f * c * distance
+                : (from * from + c / k) * Mathf.Exp(-2.0f * k * distance) - c / k;
+            if (sqr < HarmlessSpeed * HarmlessSpeed) return false;
+            float to = Mathf.Sqrt(sqr);
+            time = from - to > 1e-4f ? TimeToSpeed(from, to) : distance / from;
+            return true;
+        }
 
         private static Gradient MakeFlame(Color start, Color middle, Color end)
         {

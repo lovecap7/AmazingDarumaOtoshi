@@ -137,6 +137,12 @@ namespace Nakahira
         readonly List<Collider> m_ignored = new List<Collider>();
         float m_ignoreTimer;
 
+        // 打ち返しのヒットストップで止まっている間、近くのキャラクター・積み木と当たらないようにする
+        const float kFreezeIgnoreRadius = 4.0f;
+        static readonly Collider[] s_freezeOverlaps = new Collider[64];
+        readonly List<Collider> m_freezeIgnored = new List<Collider>();
+        bool m_returnFrozen;
+
         public State CurrentState
         {
             get => m_state;
@@ -250,6 +256,7 @@ namespace Nakahira
             float dt = Time.fixedDeltaTime * timeScale;
 
             UpdateIgnore(dt);
+            UpdateReturnFreeze();
             if (CurrentState == State.Flying) UpdateFlying(dt, timeScale);
             UpdateGimmickEffects();
         }
@@ -257,7 +264,8 @@ namespace Nakahira
         private void UpdateFlying(float dt, float timeScale)
         {
             // 次第に減速し(HarmlessSpeedを下回ると攻撃判定がなくなる)、ほぼ止まったら落ちている積み木に戻る
-            Speed = Mathf.Max(0.0f, Speed - m_params.Deceleration * dt);
+            // 速い積み木ほど強く減速する
+            Speed = Mathf.Max(0.0f, Speed - m_params.DecelerationAt(Speed) * dt);
             if (Speed < m_params.StopSpeed)
             {
                 SetLoose();
@@ -455,6 +463,47 @@ namespace Nakahira
         // ヒットストップ中か
         public bool IsInHitStop => m_hitStop != null && m_hitStop.IsActive;
 
+        // 打ち返しのヒットストップで止まっているか(その間は誰にも当たらず、打つ・拾う・飛ばし直すこともできない。壁では跳ね返る)
+        public bool IsReturnFrozen => m_returnFrozen && CurrentState == State.Flying && !m_isConsumed && IsInHitStop;
+
+        // 打ち返された(ハンマーから、ヒットストップを始めたあとに呼ぶ)
+        public void BeginReturnFreeze()
+        {
+            m_returnFrozen = true;
+            UpdateReturnFreeze();
+        }
+
+        // 止まっている間は、近くのキャラクター・積み木との衝突を切る(触れて押したり、相手の弾を止めたりしないように)
+        private void UpdateReturnFreeze()
+        {
+            if (!m_returnFrozen) return;
+            if (!IsReturnFrozen)
+            {
+                EndReturnFreeze();
+                return;
+            }
+            int count = Physics.OverlapSphereNonAlloc(transform.position, kFreezeIgnoreRadius, s_freezeOverlaps, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider col = s_freezeOverlaps[i];
+                if (col == m_collider) continue;
+                if (col.GetComponentInParent<TumikiBlock>() == null && col.GetComponentInParent<DarumaCharacter>() == null) continue;
+                Physics.IgnoreCollision(m_collider, col, true);
+                if (!m_freezeIgnored.Contains(col)) m_freezeIgnored.Add(col);
+            }
+        }
+
+        // 衝突を戻す(打ち返した本人など、別に当たらないようにしている相手は除く)
+        private void EndReturnFreeze()
+        {
+            m_returnFrozen = false;
+            foreach (var col in m_freezeIgnored)
+            {
+                if (col != null && !m_ignored.Contains(col)) Physics.IgnoreCollision(m_collider, col, false);
+            }
+            m_freezeIgnored.Clear();
+        }
+
         // 飛んでいる速度を、今のヒットストップの倍率にすぐ合わせる(高さ方向はそのまま)
         // Launch は全速の速度を入れるので、そのままだと弾いたステップだけ全速で進んでしまう(ハンマーから離れて止まって見える)
         public void SyncFlyingVelocity()
@@ -475,6 +524,7 @@ namespace Nakahira
         public void SetStacked(Transform parent)
         {
             RestoreIgnore();
+            EndReturnFreeze();
             CurrentState = State.Stacked;
             if (!m_rb.isKinematic)
             {
@@ -499,7 +549,7 @@ namespace Nakahira
         // ぶつかられて押し出される。速さに応じて攻撃判定の有無が決まる。ほとんど動かないなら落ちている積み木のまま
         public void Push(Vector3 dir, float speed, IDarumaAttacker owner, int returnCount, DarumaCharacter alsoIgnore = null)
         {
-            if (m_isConsumed) return;
+            if (m_isConsumed || IsReturnFrozen) return;
 
             if (speed >= m_params.StopSpeed)
             {
@@ -617,10 +667,7 @@ namespace Nakahira
             Vector3 pos = transform.position;
             if (CurrentState != State.Flying || m_isBreaking || seconds <= 0.0f) return pos;
 
-            float decel = m_params.Deceleration;
-            float t = seconds;
-            if (decel > 0.0f) t = Mathf.Min(t, Mathf.Max(0.0f, Speed - m_params.StopSpeed) / decel);
-            return pos + Direction * (Speed * t - 0.5f * decel * t * t);
+            return pos + Direction * m_params.TravelDistance(Speed, seconds);
         }
 
         // 攻撃判定のない積み木同士が弾き合う(同じ重さの弾性衝突。どちらも壊れない)
@@ -687,7 +734,8 @@ namespace Nakahira
         // alsoIgnore: 撃った本人以外に一時的に当たらないようにしたい相手(弾き出された元のキャラクター等)
         public void Launch(Vector3 dir, float speed, IDarumaAttacker owner, DarumaCharacter alsoIgnore = null, int returnCount = 0)
         {
-            if (m_isConsumed) return;
+            // 打ち返しのヒットストップで止まっている間は、必殺技・ギミックでも飛ばし直せない
+            if (m_isConsumed || IsReturnFrozen) return;
 
             dir.y = 0.0f;
             if (dir.sqrMagnitude < 0.0001f)
@@ -703,6 +751,7 @@ namespace Nakahira
             ReturnCount = returnCount;
 
             RestoreIgnore();
+            EndReturnFreeze();
             if (DarumaAttackerUtil.IsAlive(owner)) IgnoreTemporarily(owner.Body);
             if (alsoIgnore != null) IgnoreTemporarily(alsoIgnore.Body);
 
@@ -729,10 +778,14 @@ namespace Nakahira
             // 壁で反射
             if (TryReflect(collision)) return;
 
+            // 打ち返しのヒットストップで止まっている間は、キャラクターにも積み木にも当たらない
+            if (IsReturnFrozen) return;
+
             // 他の積み木に当たった
             var other = collision.collider.GetComponentInParent<TumikiBlock>();
             if (other != null && other != this)
             {
+                if (other.IsReturnFrozen) return;
                 if (other.m_isConsumed || other.CurrentState == State.Stacked) return;
 
                 if (!IsHarmful)
@@ -855,6 +908,7 @@ namespace Nakahira
             m_isConsumed = true;
 
             RestoreIgnore();
+            EndReturnFreeze();
             m_collider.enabled = false;
             if (!m_rb.isKinematic) m_rb.linearVelocity = Vector3.zero;
             m_rb.isKinematic = true;
@@ -1019,8 +1073,7 @@ namespace Nakahira
             get
             {
                 if (!IsHarmful) return 0.0f;
-                if (m_params.Deceleration <= 0.0f) return float.PositiveInfinity;
-                return (Speed - m_params.HarmlessSpeed) / m_params.Deceleration;
+                return m_params.TimeToSpeed(Speed, m_params.HarmlessSpeed);
             }
         }
 

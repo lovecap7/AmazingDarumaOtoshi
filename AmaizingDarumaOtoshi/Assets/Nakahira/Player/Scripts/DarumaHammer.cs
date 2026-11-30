@@ -432,6 +432,8 @@ namespace Nakahira
                 if (block != null)
                 {
                     if (block.CurrentState == TumikiBlock.State.Stacked || m_hitThisSwing.Contains(block)) continue;
+                    // 打ち返しのヒットストップで止まっている積み木は、横取りできない
+                    if (block.IsReturnFrozen) continue;
                     // 攻撃判定のある積み木は、軌道のどこに入ってもはじき返す(アシストがオンのとき)
                     if (UseDeflectAssist && block.IsHarmful)
                     {
@@ -619,6 +621,8 @@ namespace Nakahira
             if (returnCount > 0) block.ExtendIgnore(m_params.ReturnImmunityTime);
             if (returnCount > 0) BeginReturnHoming(block, shooter);
             BeginHitStop(block, null, returnCount);
+            // 打ち返した積み木は、ヒットストップの間は誰にも当たらず、横取りもできない
+            if (returnCount > 0) block.BeginReturnFreeze();
             // 弾いたステップから、すぐにスローの速さにする(ハンマーに触れた位置で止まって見えるように)
             block.SyncFlyingVelocity();
             Hit?.Invoke(new HammerHitInfo(this, m_owner, block, block.transform.position, false, returnCount));
@@ -697,6 +701,8 @@ namespace Nakahira
             }
             float scale = duration > 0.0f ? m_params.HitStopTimeScale * baseDuration / duration : m_params.HitStopTimeScale;
             m_owner.StartHitStop(duration, scale, m_params.SelfShake);
+            // 打ち返した人は、止まっている間と明けてから少しの間は無敵
+            if (returnCount > 0 && m_character != null) m_character.SetReturnInvincible(duration + m_params.ReturnInvincibleExtra);
             if (block != null) block.StartHitStop(duration, scale, m_params.TargetShake);
             if (victim != null) victim.StartHitStop(duration, scale, m_params.TargetShake);
         }

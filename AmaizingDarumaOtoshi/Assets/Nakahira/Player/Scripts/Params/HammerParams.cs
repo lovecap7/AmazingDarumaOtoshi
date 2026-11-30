@@ -50,8 +50,10 @@ namespace Nakahira
         [Min(1.0f)] public float ReturnHitStopGrowth = 1.6f;
         [Tooltip("打ち返しのヒットストップの上限(秒)")]
         [Min(0.0f)] public float ReturnHitStopMax = 2.0f;
-        [Tooltip("打ち返した積み木が、打ってきた相手を追いかけて1秒あたりに曲がれる角度(度/秒)。0 なら追いかけない(suehara)")]
-        [Min(0.0f)] public float ReturnHomingTurnSpeed = 270.0f;
+        [Tooltip("打ち返した人が、打ち返しのヒットストップが明けてからも無敵でいる時間(秒)。ヒットストップの間も無敵(奈落以外すべて防ぐ。幽霊には関係ない)")]
+        [Min(0.0f)] public float ReturnInvincibleExtra = 0.2f;
+        [Tooltip("打ち返した積み木が、打ってきた相手を追いかけて1秒あたりに曲がれる角度(度/秒)。0 なら追いかけない(suehara)。\n2026-11-30: 必ず返ってくるのをやめるため 0 にした(中平)")]
+        [Min(0.0f)] public float ReturnHomingTurnSpeed = 0.0f;
         [Tooltip("打ち返した積み木が、打ってきた相手を追いかける時間(秒)(suehara)")]
         [Min(0.0f)] public float ReturnHomingDuration = 1.5f;
 
