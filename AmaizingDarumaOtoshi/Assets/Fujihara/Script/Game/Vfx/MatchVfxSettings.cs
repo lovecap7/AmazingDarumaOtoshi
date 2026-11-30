@@ -148,6 +148,18 @@ public class MatchVfxSettings : ScriptableObject
     [Header("7. 必殺技カットイン（イメージ：イナズマイレブンの必殺技）")]
     [Tooltip("だるきんぐの必殺技で、新しいカットイン（だるきんぐが動く・背景が変わる・技名が1文字ずつ出る）を使う。オフで前のカットイン")]
     public bool heroCutIn = true;
+    [Tooltip("あかだるの必殺技「紅蓮乱舞」で、新しいカットインを使う。オフで前のカットイン")]
+    public bool akadaruHeroCutIn = true;
+    [Tooltip("紅蓮乱舞「炎の解放」で、あかだるが体ごと回る回数（多いほど速い）")]
+    [Range(1, 12)] public int akadaruChargeTurns = 6;
+    [Tooltip("紅蓮乱舞「乱舞」の薙ぎ払いで、あかだるが回る回数（多いほど速い）")]
+    [Range(1, 10)] public int akadaruSweepTurns = 5;
+    [Tooltip("紅蓮乱舞の5本の炎のハンマーが回る速さ（倍率。1 = 最初に作ったときの速さ）")]
+    [Range(0.2f, 4f)] public float akadaruHammerSpin = 1.8f;
+    [Tooltip("あおだるの必殺技「疾風連撃」で、新しいカットインを使う。オフで前のカットイン")]
+    public bool aodaruHeroCutIn = true;
+    [Tooltip("疾風連撃の「連撃」で薙ぎ払う回数（多いほど速い）")]
+    [Range(3, 10)] public int aodaruSlashCount = 6;
     [Tooltip("技名の文字（筆文字。Font/YujiSyuku-Regular）")]
     public Font cutInFont;
     [Tooltip("技名が1文字ずつ出る間隔（秒）")]

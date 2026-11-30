@@ -84,6 +84,10 @@ MonoBehaviour:
   aodaruSparkRate: 120
   aodaruDark: 0.8
   heroCutIn: 1
+  akadaruHeroCutIn: 1
+  akadaruChargeTurns: 6
+  akadaruSweepTurns: 5
+  akadaruHammerSpin: 3
   cutInFont: {fileID: 12800000, guid: 45737137357463648abe8a3f0f100e51, type: 3}
   cutInLetterInterval: 0.1
   cutInLetterSe: {fileID: 0}

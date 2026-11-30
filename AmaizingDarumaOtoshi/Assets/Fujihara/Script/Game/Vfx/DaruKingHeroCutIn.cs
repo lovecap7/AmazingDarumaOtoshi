@@ -825,7 +825,7 @@ public class DaruKingHeroCutIn : MonoBehaviour
     }
 
     // ---------------- 画像 ----------------
-    static Texture2D Rays()
+    internal static Texture2D Rays()
     {
         if (s_rays != null) return s_rays;
         const int n = 512;
@@ -848,7 +848,7 @@ public class DaruKingHeroCutIn : MonoBehaviour
     }
 
     // 縦のグラデーション（上が明るく、下が暗い）
-    static Texture2D Gradient()
+    internal static Texture2D Gradient()
     {
         if (s_gradient != null) return s_gradient;
         const int n = 64;
@@ -872,7 +872,7 @@ public class DaruKingHeroCutIn : MonoBehaviour
         m_audio.PlayOneShot(clip, volume * GameSettings.SeVolume);
     }
 
-    static AudioClip Clip(AudioClip custom, ref AudioClip cache, System.Func<AudioClip> make)
+    internal static AudioClip Clip(AudioClip custom, ref AudioClip cache, System.Func<AudioClip> make)
     {
         if (custom != null) return custom;
         if (cache == null) cache = make();
@@ -895,7 +895,7 @@ public class DaruKingHeroCutIn : MonoBehaviour
     static float Noise(System.Random r) => (float)r.NextDouble() * 2f - 1f;
 
     // 1文字：太鼓のような「ドンッ」＋ 筆を叩きつける「バシッ」
-    static AudioClip MakeLetter()
+    internal static AudioClip MakeLetter()
     {
         float lp = 0f;
         return Synth("cutin_letter", 0.32f, (t, r) =>
@@ -911,7 +911,7 @@ public class DaruKingHeroCutIn : MonoBehaviour
     }
 
     // 技名がそろった：「ジャーン！」（明るい和音 ＋ シンバルのきらめき）
-    static AudioClip MakeName()
+    internal static AudioClip MakeName()
     {
         float hp = 0f, prev = 0f;
         return Synth("cutin_name", 1.5f, (t, r) =>
@@ -927,7 +927,7 @@ public class DaruKingHeroCutIn : MonoBehaviour
     }
 
     // 力をためる：「キュイイイン」と上がっていく音
-    static AudioClip MakeCharge()
+    internal static AudioClip MakeCharge()
     {
         float phase = 0f;
         return Synth("cutin_charge", 1.2f, (t, r) =>
@@ -942,7 +942,7 @@ public class DaruKingHeroCutIn : MonoBehaviour
     }
 
     // カットインに入る：「シュバッ」
-    static AudioClip MakeWhoosh()
+    internal static AudioClip MakeWhoosh()
     {
         float lp = 0f;
         return Synth("cutin_whoosh", 0.4f, (t, r) =>
@@ -955,7 +955,7 @@ public class DaruKingHeroCutIn : MonoBehaviour
     }
 
     // 斬る：「ズバァン！」（鋭い裂ける音 ＋ 重い衝撃 ＋ 金属の響き）
-    static AudioClip MakeSlash()
+    internal static AudioClip MakeSlash()
     {
         float lp = 0f;
         return Synth("cutin_slash", 1.3f, (t, r) =>
