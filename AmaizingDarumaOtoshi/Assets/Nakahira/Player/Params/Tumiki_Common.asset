@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Tumiki_Common
   m_EditorClassIdentifier: Assembly-CSharp::Nakahira.TumikiParams
   Deceleration: 5
+  AirDrag: 0.012
   HarmlessSpeed: 10
   StopSpeed: 0.5
   FallGravityScale: 5

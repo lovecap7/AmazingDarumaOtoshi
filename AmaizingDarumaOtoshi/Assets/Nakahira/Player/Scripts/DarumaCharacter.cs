@@ -91,6 +91,8 @@ namespace Nakahira
         [SerializeField] float m_killY = -5.0f;
         // 無敵中の点滅間隔
         [SerializeField] float m_blinkInterval = 0.1f;
+        // 段を崩されてから、飛んでくる積み木だけを受けない時間(秒。当たった積み木は砕ける)。ハンマーの直殴り・必殺技は受ける
+        [SerializeField, Min(0.0f)] float m_hurtProjectileInvincibleTime = 0.8f;
 
         [Header("ギミック")]
         // はじかれた・力で押された速度が減衰する速さ(大きいほどすぐ止まる。一定の力を受け続けると 力/この値 の速さで流される)
@@ -122,6 +124,8 @@ namespace Nakahira
         bool m_isFallingInAir;
         bool m_isEliminated;
         float m_invincibleTimer;
+        float m_returnInvincibleTimer;      // 打ち返したあとの無敵(点滅しない)
+        float m_projectileInvincibleTimer;  // 飛んでくる積み木だけを受けない残り時間
         readonly RaycastHit[] m_groundHits = new RaycastHit[8];
         readonly RaycastHit[] m_wallHits = new RaycastHit[8];
 
@@ -161,7 +165,9 @@ namespace Nakahira
         public float MoveSpeedMultiplier { get; set; } = 1.0f;
         // 股抜きショットを始められるか。地上にいて、先に押されたジャンプが実行待ちでないこと
         public bool CanStartShot => m_isGrounded && !m_jumpRequested;
-        public bool IsInvincible => m_invincibleTimer > 0.0f;
+        public bool IsInvincible => m_invincibleTimer > 0.0f || m_returnInvincibleTimer > 0.0f;
+        // 飛んでくる積み木を受けないか(無敵中・段を崩された直後)
+        public bool IsProjectileInvincible => IsInvincible || m_projectileInvincibleTimer > 0.0f;
         public float MoveSpeed => m_baseMoveSpeed;
         // ダッシュ(suehara): 走っているか / 残りのスタミナ(0〜1)
         public bool IsDashing => m_dashStamina.IsDashing;
@@ -202,6 +208,7 @@ namespace Nakahira
 
         private void RaiseDamaged()
         {
+            m_projectileInvincibleTimer = Mathf.Max(m_projectileInvincibleTimer, m_hurtProjectileInvincibleTime);
             Damaged?.Invoke(this);
             AnyDamaged?.Invoke(this);
         }
@@ -496,6 +503,8 @@ namespace Nakahira
         public bool TryPickupFromAbove(TumikiBlock block)
         {
             if (m_isEliminated || !m_isFallingInAir) return false;
+            // 打ち返しのヒットストップで止まっている積み木は拾えない
+            if (block.IsReturnFrozen) return false;
             if (block.CurrentState == TumikiBlock.State.Stacked) return false;
 
             bool wasHarmful = block.IsHarmful;
@@ -616,8 +625,8 @@ namespace Nakahira
         {
             damaged = false;
             if (m_isEliminated) return false;
-            // 無敵中は当たった積み木が崩れるだけ
-            if (IsInvincible) return true;
+            // 無敵中・段を崩された直後は、当たった積み木が崩れるだけ
+            if (IsProjectileInvincible) return true;
 
             damaged = true;
             int index = m_stack.IndexFromHeight(hitPoint.y - m_rb.position.y);
@@ -700,6 +709,8 @@ namespace Nakahira
         public void Eliminate(EliminationCause cause, Vector3 direction, Vector3 position)
         {
             if (m_isEliminated) return;
+            // 打ち返したあとの無敵は、奈落以外を防ぐ(無敵かどうかを見ない必殺技・ギミックからも)
+            if (m_returnInvincibleTimer > 0.0f && cause != EliminationCause.Fall) return;
             m_isEliminated = true;
             EliminationCause = cause;
             EliminationDirection = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.up;
@@ -798,8 +809,16 @@ namespace Nakahira
             m_invincibleTimer = seconds;
         }
 
+        // 打ち返したあとの無敵(奈落以外すべて防ぐ)。点滅はしない。SetInvincible とは別に数える(短い方で上書きしない)
+        public void SetReturnInvincible(float seconds)
+        {
+            m_returnInvincibleTimer = Mathf.Max(m_returnInvincibleTimer, seconds);
+        }
+
         private void UpdateInvincible()
         {
+            if (m_returnInvincibleTimer > 0.0f) m_returnInvincibleTimer -= Time.deltaTime;
+            if (m_projectileInvincibleTimer > 0.0f) m_projectileInvincibleTimer -= Time.deltaTime;
             if (m_invincibleTimer <= 0.0f) return;
 
             m_invincibleTimer -= Time.deltaTime;

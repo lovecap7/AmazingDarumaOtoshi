@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: midaru
   m_EditorClassIdentifier: Assembly-CSharp::CharacterData
   id: midaru
-  displayName: "\u307F\u3060\u308B"
+  displayName: "\u3061\u3048\u3060\u308B"
   color: {r: 0.25, g: 0.8, b: 0.3, a: 1}
   portrait: {fileID: -1556079471358704375, guid: de4a5424307f06943857776f3ee4dde4, type: 3}
   colorPortraits:

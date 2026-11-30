@@ -55,7 +55,16 @@ public class MatchSounds : ScriptableObject
     public float BgmVolume => 0.45f;
     public float SeVolume => 0.9f;
     public float HurryPitch => 1.06f;   // 残り10秒で BGM を少し速く・高くする倍率
-    public AudioClip Bgm => MenuSounds.Instance != null && MenuSounds.Instance.matchBgm != null ? MenuSounds.Instance.matchBgm : SoundSynth.Bgm;
+    // 試合の BGM：実行中に F7 / F8 で選んだ候補 → MenuSounds の試合の BGM → 仮の合成 BGM の順
+    public AudioClip Bgm
+    {
+        get
+        {
+            var picked = BgmPlayer.Picked(BgmPlayer.Slot.Match);
+            if (picked != null) return picked;
+            return MenuSounds.Instance != null && MenuSounds.Instance.matchBgm != null ? MenuSounds.Instance.matchBgm : SoundSynth.Bgm;
+        }
+    }
     public AudioClip BlockHitBlock => SoundSynth.BlockHitBlock;
     public AudioClip Pickup => SoundSynth.Pickup;
     public AudioClip Jump => SoundSynth.Jump;

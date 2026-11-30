@@ -26,7 +26,8 @@ MonoBehaviour:
   ReturnImmunityTime: 0.5
   ReturnHitStopGrowth: 1.6
   ReturnHitStopMax: 2
-  ReturnHomingTurnSpeed: 270
+  ReturnInvincibleExtra: 0.2
+  ReturnHomingTurnSpeed: 0
   ReturnHomingDuration: 1.5
   ShotSpeed: 30
   SweepLaunchSpeed: 30

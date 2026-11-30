@@ -16,11 +16,18 @@ MonoBehaviour:
   decide: {fileID: 8300000, guid: b6d0769405a1e46469803ee036a0542f, type: 3}
   cancel: {fileID: 8300000, guid: ba07f28fcf1dbed4cb7767d93647f7e2, type: 3}
   candidates: []
-  titleBgm: {fileID: 0}
-  menuBgm: {fileID: 0}
+  titleBgm: {fileID: 8300000, guid: adad8c5dd64a53a418027f3c46c7cad5, type: 3}
+  menuBgm: {fileID: 8300000, guid: 63e19ed6f2396984d86cc47a5b5b1cd0, type: 3}
   selectBgm: {fileID: 8300000, guid: 92737cad00720604c91c97df3edb4e0d, type: 3}
-  matchBgm: {fileID: 0}
+  matchBgm: {fileID: 8300000, guid: bcc2f58a72b8bdc4f9965527933c17df, type: 3}
+  resultBgm: {fileID: 8300000, guid: 7505648df79a58f438edd01ab7a82436, type: 3}
   bgmCandidates:
+  - {fileID: 8300000, guid: bcc2f58a72b8bdc4f9965527933c17df, type: 3}
+  - {fileID: 8300000, guid: 80301a18f531b354b88a2801ab148913, type: 3}
+  - {fileID: 8300000, guid: a5713d6f4d10b54449a2768bf356580e, type: 3}
+  - {fileID: 8300000, guid: 7750db0ef851fa04bb49a4227be38896, type: 3}
+  - {fileID: 8300000, guid: 74b9892d1caf21c42bb74a199747e47e, type: 3}
+  - {fileID: 8300000, guid: 7fbee11112f2e8447a49dedb516985c7, type: 3}
   - {fileID: 8300000, guid: 7505648df79a58f438edd01ab7a82436, type: 3}
   - {fileID: 8300000, guid: fffbb1c199fa60644b39aa171062f619, type: 3}
   - {fileID: 8300000, guid: 3404fa33c85391848962255484b127ea, type: 3}

@@ -75,11 +75,6 @@ MonoBehaviour:
     target: {x: 0, y: 0, z: -0.0000038146973}
     distance: 32.499996
     pitch: 55.000008
-  - id: Stage22
-    model: {fileID: 1412808147968009912, guid: 3520499137a3028469a2e8f146e3d538, type: 3}
-    target: {x: 0, y: 0.0000019073486, z: -0.0000038146973}
-    distance: 38.499992
-    pitch: 55.000008
   - id: Stage23
     model: {fileID: 6946899680450154390, guid: 3cd96b5d0eae32f4b9d38de02459c2a6, type: 3}
     target: {x: 0, y: 0, z: -0.0000038146973}
@@ -99,4 +94,9 @@ MonoBehaviour:
     model: {fileID: 1579081886939539422, guid: 67f76c3ca20005849ac1aa7fd382f4d8, type: 3}
     target: {x: 0, y: 0, z: 0.4999981}
     distance: 29.499996
+    pitch: 55.000008
+  - id: Stage22
+    model: {fileID: 1412808147968009912, guid: 3520499137a3028469a2e8f146e3d538, type: 3}
+    target: {x: 0, y: 0.0000019073486, z: -0.0000038146973}
+    distance: 38.499992
     pitch: 55.000008

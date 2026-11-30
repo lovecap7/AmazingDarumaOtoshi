@@ -55,6 +55,7 @@ public class AodaruHeroCutIn : MonoBehaviour
     // ---------------- 状態 ----------------
     bool m_active;
     string m_name = "";
+    string m_charaName = "";
     int m_lettersShown, m_swingCount, m_swingsDone;
     bool m_nameSe, m_chargeSe, m_struck, m_finishDone, m_cutB, m_cutD;
     float m_shake, m_age, m_flicker;
@@ -70,7 +71,7 @@ public class AodaruHeroCutIn : MonoBehaviour
     LineRenderer[] m_aura;                        // ハンマーにまとわりつく稲妻（ハンマーの子）
     LineRenderer m_trail, m_trailCore;            // 振ったハンマーの稲妻の軌跡
     ParticleSystem m_sparks, m_motes;
-    AudioSource m_audio;
+    AudioSource m_audio, m_letterAudio;
     readonly List<Object> m_owned = new List<Object>();
     Color m_color = new Color(0.3f, 0.75f, 1f), m_core = new Color(0.85f, 0.95f, 1f);
 
@@ -99,6 +100,7 @@ public class AodaruHeroCutIn : MonoBehaviour
         m_active = true;
         m_age = 0f;
         m_name = string.IsNullOrEmpty(specialName) ? "疾風連撃" : specialName;
+        m_charaName = AkadaruHeroCutIn.CharacterName(character, "クールだる");
         m_lettersShown = m_swingsDone = 0;
         m_swingCount = Mathf.Clamp(MatchVfxSettings.Current.aodaruSlashCount, 3, CutFrom.Length);
         m_nameSe = m_chargeSe = m_struck = m_finishDone = m_cutB = m_cutD = m_hitDone = false;
@@ -254,6 +256,7 @@ public class AodaruHeroCutIn : MonoBehaviour
             m_audio.spatialBlend = 0f;
             m_audio.ignoreListenerPause = true;
         }
+        m_letterAudio = DaruKingHeroCutIn.LetterSource(gameObject, m_letterAudio);
     }
 
     static float HammerLength(Transform pivot)
@@ -428,8 +431,7 @@ public class AodaruHeroCutIn : MonoBehaviour
         {
             m_lettersShown++;
             if (char.IsWhiteSpace(m_name[m_lettersShown - 1])) continue;
-            m_audio.pitch = 1.08f + 0.03f * m_lettersShown;
-            PlaySe(DaruKingHeroCutIn.Clip(s.cutInLetterSe, ref s_letterSe, DaruKingHeroCutIn.MakeLetter), 0.9f);
+            DaruKingHeroCutIn.PlayLetter(m_letterAudio, DaruKingHeroCutIn.Clip(s.cutInLetterSe, ref s_letterSe, DaruKingHeroCutIn.MakeLetter));
             m_shake = Mathf.Max(m_shake, 0.2f);
         }
         if (!m_nameSe && m_lettersShown >= m_name.Length && age >= LetterStart + interval * m_name.Length)
@@ -942,7 +944,7 @@ public class AodaruHeroCutIn : MonoBehaviour
             GUI.DrawTexture(new Rect(px - 20f, bar + 18f, 380f, 64f), Texture2D.whiteTexture);
             GUI.color = m_color;
             GUI.DrawTexture(new Rect(px - 20f, bar + 18f, 10f, 64f), Texture2D.whiteTexture);
-            AkadaruHeroCutIn.DrawOutlined(new Rect(px + 6f, bar + 18f, 360f, 64f), "あおだる", m_plateStyle, Color.white, new Color(0f, 0.04f, 0.15f), 3f, 1f);
+            AkadaruHeroCutIn.DrawOutlined(new Rect(px + 6f, bar + 18f, 360f, 64f), m_charaName, m_plateStyle, Color.white, new Color(0f, 0.04f, 0.15f), 3f, 1f);
         }
 
         // 決めの一閃（真上から真下へ、縦に）
@@ -1013,11 +1015,10 @@ public class AodaruHeroCutIn : MonoBehaviour
         bool flashWhite = (age >= FinishAt && age < FinishAt + 0.12f) || (age >= LightningAt && age < LightningAt + 0.1f);
         for (int i = 0; i < m_name.Length; i++)
         {
-            float e = age - (LetterStart + i * interval);
+            float e = age - (LetterStart + i * interval - DaruKingHeroCutIn.LetterLand);   // 音より少し早く出はじめ、音の瞬間に着地する
             if (e < 0f) break;
-            float u = Mathf.Clamp01(e / 0.12f);
-            float pop = u < 1f ? Mathf.Lerp(2.4f, 0.92f, AkEase(u)) : Mathf.Lerp(0.92f, 1f, Mathf.Clamp01((e - 0.12f) / 0.06f));
-            float alpha = Mathf.Clamp01(e / 0.04f);
+            float pop = DaruKingHeroCutIn.LetterPop(e, 2.4f);
+            float alpha = Mathf.Clamp01(e / 0.025f);
             // 雷が落ちたあとは、文字もビリビリ震える
             float buzz = age >= LightningAt ? 3f : 0f;
             float jy = Mathf.Sin(i * 2.7f) * 12f + Random.Range(-buzz, buzz);
