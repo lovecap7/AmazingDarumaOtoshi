@@ -163,7 +163,7 @@ public class MatchVfxSettings : ScriptableObject
     [Tooltip("技名の文字（筆文字。Font/YujiSyuku-Regular）")]
     public Font cutInFont;
     [Tooltip("技名が1文字ずつ出る間隔（秒）")]
-    public float cutInLetterInterval = 0.1f;
+    public float cutInLetterInterval = 0.17f;
     [Tooltip("効果音（空ならプログラムで作った仮の音）：1文字ごと・技名がそろったとき・力をためる・斬る")]
     public AudioClip cutInLetterSe, cutInNameSe, cutInChargeSe, cutInSlashSe;
 

@@ -34,6 +34,7 @@ public class MatchAudio : MonoBehaviour
     readonly Dictionary<AudioClip, float> m_lastPlayed = new Dictionary<AudioClip, float>();
     readonly List<Watch> m_watches = new List<Watch>();
     float m_bgmFade = 1f;
+    float m_bgmDuck = 1f;   // 必殺技カットインの間は下げる
     int m_lastTick = -1;
     bool m_finished;
 
@@ -83,10 +84,20 @@ public class MatchAudio : MonoBehaviour
         DarumaCharacter.AnyEliminated += OnEliminated;
         DarumaCharacter.AnyPickedUp += OnPickedUp;
         GameSettings.AudioChanged += ApplyBgmVolume;
+        BgmPlayer.Changed += OnBgmChanged;
+    }
+
+    // 実行中に F7 / F8 で試合の BGM を切り替えた：鳴っていればすぐ差し替える
+    void OnBgmChanged(BgmPlayer.Slot slot)
+    {
+        if (slot != BgmPlayer.Slot.Match || m_bgm == null || !m_bgm.isPlaying) return;
+        m_bgm.clip = m_sounds.Bgm;
+        m_bgm.Play();
     }
 
     void OnDestroy()
     {
+        BgmPlayer.Changed -= OnBgmChanged;
         DarumaHammer.Hit -= OnHammerHit;
         TumikiBlock.Hit -= OnBlockHit;
         DarumaCharacter.AnyEliminated -= OnEliminated;
@@ -172,6 +183,11 @@ public class MatchAudio : MonoBehaviour
     {
         if (m_finished) return;
         UpdateWatches();
+
+        // 必殺技カットインの間は BGM を下げて、技名の1文字ずつの音・斬る音をはっきり聞かせる
+        float duckTarget = Yurube.DaruKingCutIn.IsPlaying ? 0.35f : 1f;
+        float duck = Mathf.MoveTowards(m_bgmDuck, duckTarget, Time.unscaledDeltaTime * (duckTarget < m_bgmDuck ? 6f : 1.5f));
+        if (!Mathf.Approximately(duck, m_bgmDuck)) { m_bgmDuck = duck; ApplyBgmVolume(); }
 
         // 残り10秒から1秒ごとにカウント（3秒からは高い音）。BGM も少し急がせる
         if (m_match.HasTimeLimit)
@@ -331,6 +347,6 @@ public class MatchAudio : MonoBehaviour
 
     void ApplyBgmVolume()
     {
-        if (m_bgm != null) m_bgm.volume = m_sounds.BgmVolume * GameSettings.BgmVolume * m_bgmFade;
+        if (m_bgm != null) m_bgm.volume = m_sounds.BgmVolume * GameSettings.BgmVolume * m_bgmFade * m_bgmDuck;
     }
 }
