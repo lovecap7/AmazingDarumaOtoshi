@@ -77,6 +77,16 @@ namespace Nakahira
         [Tooltip("スロー中に弾いた積み木・叩いた相手が震える幅(m)")]
         [Min(0.0f)] public float TargetShake = 0.1f;
 
+        [Header("相殺(薙ぎ払い同士のかち合い)")]
+        [Tooltip("かち合った瞬間に2人が止まる時間(秒)。このあとノックバックする")]
+        [Min(0.0f)] public float ClashHitStop = 0.1f;
+        [Tooltip("かち合ったあと、それぞれが下がる距離(m)。奈落・壁の手前で止まるので、短くなることがある")]
+        [Min(0.0f)] public float ClashKnockbackDistance = 2.5f;
+        [Tooltip("ノックバックにかける時間(秒)。止まっている間とこの間は操作できない。0 なら相殺しない")]
+        [Min(0.0f)] public float ClashKnockbackTime = 0.3f;
+        [Tooltip("かち合った位置に出すエフェクトのプレハブ(Assets/Nakahira/Player/Effects/HammerClash.prefab)。空なら出さない。\n見た目はプレハブの ParticleSystem で編集する")]
+        public GameObject ClashEffectPrefab;
+
         [Header("トレイル(振っている間、ハンマーの頭から出る線)")]
         [Tooltip("使うトレイルのプレハブ(Assets/Nakahira/Player/Effects/HammerTrail*.prefab)。空ならトレイルを出さない。\n太さ・残る時間・色はプレハブの TrailRenderer で編集する")]
         public HammerTrail TrailPrefab;

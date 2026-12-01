@@ -36,6 +36,8 @@ namespace Yurube
         {
             if (character == null) return false;
             if (StoryLocked) return false;
+            // 打ち返しのヒットストップ中・ハンマーの相殺の間は撃てない(中平)
+            if (character.IsSpecialLocked) return false;
             if (!ignorePause && Suspended) return false;
             // ポーズ中は必殺技を出さない（ポーズ画面の後ろで発動してしまうため）
             if (!ignorePause && DarumaMatch.Current != null && DarumaMatch.Current.IsPaused) return false;

@@ -28,6 +28,22 @@ namespace Nakahira
         }
     }
 
+    // ハンマー同士がかち合った(相殺)ときの情報(DarumaHammer.Clashed)
+    public readonly struct HammerClashInfo
+    {
+        public readonly DarumaCharacter A;
+        public readonly DarumaCharacter B;
+        // かち合った位置(2人の間)
+        public readonly Vector3 Point;
+
+        public HammerClashInfo(DarumaCharacter a, DarumaCharacter b, Vector3 point)
+        {
+            A = a;
+            B = b;
+            Point = point;
+        }
+    }
+
     // ハンマーの薙ぎ払いが終わったときの情報(DarumaHammer.SweepFinished)
     public readonly struct HammerSweepInfo
     {
@@ -54,6 +70,7 @@ namespace Nakahira
     //                   すぐにはじき返し、ハンマーをその角度へ移してそこから振り抜く(幽霊のハンマーはオフ)
     //                   飛んできた積み木は、既定では向いている向きへ打ち返す(HammerParams.ReturnAimMode で
     //                   「先端で捉える(早振り)と左へ、根元で捉える(振り遅れ)と右へずれる」従来の打ち方に切り替えられる)
+    //                   相殺: 生存者同士が互いに届く距離で、互いを正面側に見て同時に薙ぎ払ったら、2人の振りを中断してノックバックする
     //  ・股抜きショット: 後ろから振り下ろし、自分の最下段を向いている方向へ打ち出す(生存キャラクターのみ)
     // 持ち主(IDarumaAttacker)は親から自動で取得する
     // 振る速さ・弾速は HammerParams(キャラクターごとのScriptableObject)から毎回読む
@@ -89,7 +106,8 @@ namespace Nakahira
         [SerializeField] float m_shotHitPitch = 90.0f;    // 真下(最下段に当たる角度)
 
         // SweepHold: 振り終わりの位置で切り返しを待つ / SweepReturn: 待機の位置へ戻る(どちらも動作中ではない)
-        enum Action { None, Sweep, Shot, SweepHold, SweepReturn }
+        // Clash: 相殺でノックバックしている間(かち合った角度で止まる。次の動作はできない)
+        enum Action { None, Sweep, Shot, SweepHold, SweepReturn, Clash }
 
         IDarumaAttacker m_owner;
         Transform m_root;              // 持ち主のTransform
@@ -102,6 +120,7 @@ namespace Nakahira
         bool m_reverse;                // 今の(最後の)薙ぎ払いが左から右への切り返しか
         bool m_comboQueued;            // 振っている間に次の横振りが押された
         float m_returnTime;            // 待機の位置へ戻り始めてからの時間
+        float m_restYaw;               // 振り終わった(相殺では かち合った)ハンマーの角度。待つ・戻る間の見た目に使う
         int m_sweepCount;
         // はじき返しアシストでハンマーを移したとき: 移した角度と、そのときの進み具合(このあとはここから振り終わりへ振る)
         bool m_snapped;
@@ -116,7 +135,9 @@ namespace Nakahira
 
         // 薙ぎ払いが積み木・キャラクターに当たった(カメラの揺れ・効果音など演出用)
         public static event System.Action<HammerHitInfo> Hit;
-        // 薙ぎ払いが終わった(当たらなかった=空振りの判定用)
+        // 薙ぎ払い同士がかち合った(相殺。効果音・カメラの揺れなど演出用)
+        public static event System.Action<HammerClashInfo> Clashed;
+        // 薙ぎ払いが終わった(当たらなかった=空振りの判定用。相殺で中断したときは来ない)
         public static event System.Action<HammerSweepInfo> SweepFinished;
         // 股抜きショットで積み木を打ち出した(演出用。Target は打ち出した積み木、Point は打ち出した位置)
         public static event System.Action<HammerHitInfo> ShotFired;
@@ -162,7 +183,7 @@ namespace Nakahira
         // 薙ぎ払いを始めた回数(切り返しも 1 回と数える。新しい振りを見分ける用)
         public int SweepCount => m_sweepCount;
         // 今のハンマーの角度(度。持ち主の正面から、右が +。薙ぎ払い中・切り返しを待っている間)
-        public float SweepYaw => m_action == Action.SweepHold || m_action == Action.SweepReturn ? SweepToYaw : CurrentSweepYaw();
+        public float SweepYaw => m_action == Action.SweepHold || m_action == Action.SweepReturn || m_action == Action.Clash ? m_restYaw : CurrentSweepYaw();
         // 薙ぎ払いを振り始めてから、ハンマーがこの角度を通るまでの時間(秒)。reverse は切り返し(左から右)
         public float SweepTimeAtYaw(float yaw, bool reverse = false)
         {
@@ -181,6 +202,19 @@ namespace Nakahira
             m_owner = GetComponentInParent<IDarumaAttacker>();
             m_root = m_owner.transform;
             m_character = m_owner as DarumaCharacter;
+        }
+
+        // 相殺の相手を探すための、今あるハンマーの一覧
+        static readonly List<DarumaHammer> s_hammers = new List<DarumaHammer>();
+
+        private void OnEnable()
+        {
+            s_hammers.Add(this);
+        }
+
+        private void OnDisable()
+        {
+            s_hammers.Remove(this);
         }
 
         // ネット対戦のクライアント用: 振る見た目だけ動かし、当たり判定・弾の発射はしない(結果はホストから届く)
@@ -209,6 +243,7 @@ namespace Nakahira
             switch (m_action)
             {
                 case Action.Shot:
+                case Action.Clash:
                     return false;
                 case Action.Sweep:
                     if (m_time > m_params.SweepComboWindow) return false;
@@ -238,7 +273,7 @@ namespace Nakahira
 
         public bool TryShot()
         {
-            if (IsBusy || m_character == null || m_character.Stack.Count == 0) return false;
+            if (IsBusy || m_action == Action.Clash || m_character == null || m_character.Stack.Count == 0) return false;
             // ジャンプ中(空中)・ジャンプの実行待ちの間は撃てない
             if (!m_character.CanStartShot) return false;
             m_action = Action.Shot;
@@ -258,6 +293,7 @@ namespace Nakahira
             if (m_action == Action.Sweep)
             {
                 FollowSnapBlock();
+                if (TryClash()) return;
                 if (!ViewOnly) DetectSweepHits();
                 if (m_time >= m_params.SweepDuration)
                 {
@@ -266,7 +302,14 @@ namespace Nakahira
                     // 振り終わりの位置で切り返しを待つ(押してあった分は次のステップで切り返す。
                     // 1 ステップだけ動作中でなくなるので、振り始めを見ている効果音などが 2 回目以降も気づける)
                     m_action = Action.SweepHold;
+                    m_restYaw = SweepToYaw;
                 }
+            }
+            else if (m_action == Action.Clash)
+            {
+                if (m_character != null && m_character.IsClashing) return;
+                m_action = Action.SweepReturn;
+                m_returnTime = 0.0f;
             }
             else if (m_action == Action.SweepHold)
             {
@@ -343,12 +386,13 @@ namespace Nakahira
                     SweepPose(CurrentSweepYaw(), out pos, out rot);
                     break;
                 case Action.SweepHold:
-                    SweepPose(SweepToYaw, out pos, out rot);
+                case Action.Clash:
+                    SweepPose(m_restYaw, out pos, out rot);
                     break;
                 case Action.SweepReturn:
                 {
                     // 振り終わりの位置から待機の位置へ、なめらかに戻す
-                    SweepPose(SweepToYaw, out Vector3 from, out Quaternion fromRot);
+                    SweepPose(m_restYaw, out Vector3 from, out Quaternion fromRot);
                     float t = m_params.SweepReturnTime > 0.0f ? Mathf.SmoothStep(0.0f, 1.0f, m_returnTime / m_params.SweepReturnTime) : 1.0f;
                     pos = Vector3.Lerp(from, m_idlePosition, t);
                     rot = Quaternion.Slerp(fromRot, Quaternion.Euler(m_idleEuler), t);
@@ -458,6 +502,82 @@ namespace Nakahira
                 }
             }
         }
+
+        //========================================
+        // 相殺(薙ぎ払い同士のかち合い)
+        //========================================
+
+        // 2人とも薙ぎ払いの最中で、互いに相手が届く所(距離・高さ・正面側)にいたら、先に当たる方を待たずにかち合う
+        // 横や背後からの攻撃、幽霊、味方同士、必殺技の最中は対象外。かち合ったら true
+        private bool TryClash()
+        {
+            if (!CanClash) return false;
+            foreach (DarumaHammer other in s_hammers)
+            {
+                if (other == this || !other.CanClash) continue;
+                if (!CanClashWith(other) || !other.CanClashWith(this)) continue;
+                Clash(other);
+                return true;
+            }
+            return false;
+        }
+
+        private bool CanClash => !ViewOnly && m_action == Action.Sweep && m_params.ClashKnockbackTime > 0.0f
+            && m_character != null && m_character.CanBeAffected && !m_character.MovementOnly && !m_character.IsClashing;
+
+        // 自分の薙ぎ払いが、この相手に届く所にあるか
+        private bool CanClashWith(DarumaHammer other)
+        {
+            DarumaCharacter target = other.m_character;
+            // この振りでもう当てた相手とは、かち合わない(当てた後の振り抜きで相手の反撃を消さない)
+            if (m_hitThisSwing.Contains(target) || !CanHitCharacter(target)) return false;
+            DarumaMatch match = DarumaMatch.Current;
+            if (match != null && match.IsFriendly(m_owner, target)) return false;
+
+            Vector3 local = m_root.InverseTransformPoint(target.transform.position);
+            if (Mathf.Abs(local.y) > m_hitHeightRange) return false;
+            if (new Vector2(local.x, local.z).magnitude > CharacterHitDistance) return false;
+            float bearing = Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg;
+            return bearing >= Mathf.Min(m_sweepStartYaw, m_sweepEndYaw) && bearing <= Mathf.Max(m_sweepStartYaw, m_sweepEndYaw);
+        }
+
+        private void Clash(DarumaHammer other)
+        {
+            Vector3 toOther = other.m_root.position - m_root.position;
+            toOther.y = 0.0f;
+            toOther = toOther.sqrMagnitude > 0.0001f ? toOther.normalized : m_root.forward;
+            Vector3 point = (m_root.position + other.m_root.position) * 0.5f + Vector3.up * m_sweepHeight;
+
+            BeginClash(toOther);
+            other.BeginClash(-toOther);
+
+            // 相殺のエフェクト(見た目は HammerParams の ClashEffectPrefab のプレハブで編集する。終わったら自分で消える)
+            if (m_params.ClashEffectPrefab != null)
+            {
+                Instantiate(m_params.ClashEffectPrefab, point, Quaternion.LookRotation(toOther));
+            }
+            Clashed?.Invoke(new HammerClashInfo(m_character, other.m_character, point));
+        }
+
+        // 振りを中断し、相手の手前でハンマーを止めて(かち合って見えるように)、少し止まってからノックバックする
+        private void BeginClash(Vector3 toOther)
+        {
+            Vector3 local = m_root.InverseTransformDirection(toOther);
+            float bearing = Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg;
+            float side = Mathf.Sign(SweepToYaw - SweepFromYaw);
+            float lo = Mathf.Min(m_sweepStartYaw, m_sweepEndYaw);
+            float hi = Mathf.Max(m_sweepStartYaw, m_sweepEndYaw);
+            m_restYaw = Mathf.Clamp(bearing - side * kClashYawBack, lo, hi);
+            m_action = Action.Clash;
+            m_comboQueued = false;
+            m_snapped = false;
+            m_snapBlock = null;
+            m_owner.StartHitStop(m_params.ClashHitStop, m_params.HitStopTimeScale, m_params.TargetShake);
+            m_character.BeginClash(-toOther, m_params.ClashKnockbackDistance, m_params.ClashHitStop, m_params.ClashKnockbackTime);
+        }
+
+        // かち合ったとき、ハンマーを相手の真正面より手前(振ってきた側)で止める角度(度。見た目だけ)
+        const float kClashYawBack = 12.0f;
 
         // 持ち主と相手の状態から、この相手に薙ぎ払いが当たるか
         //  空中で振ったとき: 積み木を1個も積んでいない相手には当たらない
@@ -601,6 +721,8 @@ namespace Nakahira
             float speed = m_params.SweepLaunchSpeed;
             int returnCount = 0;
             int power = 1;
+            // 自分の弾(自分が撃った・打ち返した・殴って飛び出させた積み木)を打ち返したか
+            bool ownBall = false;
             // 打ち返す前の持ち主(=打ってきた相手)。打ち返した積み木はこの相手を追いかける(suehara)
             IDarumaAttacker shooter = block.Owner;
 
@@ -608,24 +730,38 @@ namespace Nakahira
             if (block.IsHarmful)
             {
                 angle = ReturnAngle(bearing, dist);
-                // 打ち返すほど速くなる
-                returnCount = block.ReturnCount + 1;
-                // 打ち返すたびに攻撃力が 1 上がる(当たった相手の段がその数だけ飛ぶ)
-                power = block.AttackPower + 1;
-                speed = Mathf.Min(m_params.SweepLaunchSpeed * Mathf.Pow(m_params.ReturnSpeedRate, returnCount), m_params.MaxProjectileSpeed);
+                ownBall = shooter != null && ReferenceEquals(shooter, m_owner);
+                if (ownBall)
+                {
+                    // 自分の弾は、今の強さのまま打ち返す(1人の壁打ち・殴り合いで強くならないように)
+                    // 遅くなっていたら基本の弾速に戻す
+                    returnCount = block.ReturnCount;
+                    power = block.AttackPower;
+                    speed = Mathf.Min(Mathf.Max(block.Speed, m_params.SweepLaunchSpeed), m_params.MaxProjectileSpeed);
+                }
+                else
+                {
+                    // 打ち返すほど速くなる
+                    returnCount = block.ReturnCount + 1;
+                    // 打ち返すたびに攻撃力が 1 上がる(当たった相手の段がその数だけ飛ぶ)
+                    power = block.AttackPower + 1;
+                    speed = Mathf.Min(m_params.SweepLaunchSpeed * Mathf.Pow(m_params.ReturnSpeedRate, returnCount), m_params.MaxProjectileSpeed);
+                }
             }
+            // 打ち返しの得(無敵・長いヒットストップ・必殺技ゲージ・ラリーの演出)に数える回数。自分の弾は数えない
+            int rewardCount = ownBall ? 0 : returnCount;
 
             block.Launch(ToWorldDirection(angle), speed, m_owner, null, returnCount);
             block.SetAttackPower(power);
             // 打ち返した積み木はしばらく自分に当たらない(壁や連鎖で跳ね返ってきても安全)
-            if (returnCount > 0) block.ExtendIgnore(m_params.ReturnImmunityTime);
-            if (returnCount > 0) BeginReturnHoming(block, shooter);
-            BeginHitStop(block, null, returnCount);
+            if (ownBall || returnCount > 0) block.ExtendIgnore(m_params.ReturnImmunityTime);
+            if (rewardCount > 0) BeginReturnHoming(block, shooter);
+            BeginHitStop(block, null, rewardCount);
             // 打ち返した積み木は、ヒットストップの間は誰にも当たらず、横取りもできない
-            if (returnCount > 0) block.BeginReturnFreeze();
+            if (rewardCount > 0) block.BeginReturnFreeze();
             // 弾いたステップから、すぐにスローの速さにする(ハンマーに触れた位置で止まって見えるように)
             block.SyncFlyingVelocity();
-            Hit?.Invoke(new HammerHitInfo(this, m_owner, block, block.transform.position, false, returnCount));
+            Hit?.Invoke(new HammerHitInfo(this, m_owner, block, block.transform.position, false, rewardCount));
         }
 
         // 打ち返した積み木を、打ってきた相手へ追いかけさせる(suehara)
@@ -702,7 +838,12 @@ namespace Nakahira
             float scale = duration > 0.0f ? m_params.HitStopTimeScale * baseDuration / duration : m_params.HitStopTimeScale;
             m_owner.StartHitStop(duration, scale, m_params.SelfShake);
             // 打ち返した人は、止まっている間と明けてから少しの間は無敵
-            if (returnCount > 0 && m_character != null) m_character.SetReturnInvincible(duration + m_params.ReturnInvincibleExtra);
+            if (returnCount > 0 && m_character != null)
+            {
+                m_character.SetReturnInvincible(duration + m_params.ReturnInvincibleExtra);
+                // 止まっている間は必殺技を撃てない
+                m_character.BeginReturnStop(duration);
+            }
             if (block != null) block.StartHitStop(duration, scale, m_params.TargetShake);
             if (victim != null) victim.StartHitStop(duration, scale, m_params.TargetShake);
         }

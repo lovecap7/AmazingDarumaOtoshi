@@ -126,6 +126,13 @@ namespace Nakahira
         float m_invincibleTimer;
         float m_returnInvincibleTimer;      // 打ち返したあとの無敵(点滅しない)
         float m_projectileInvincibleTimer;  // 飛んでくる積み木だけを受けない残り時間
+        float m_returnStopTimer;            // 打ち返しのヒットストップの残り時間(必殺技を撃てない)
+        // 相殺のノックバック
+        float m_clashDelay;                 // 下がり始めるまでの残り時間(ヒットストップ)
+        float m_clashTimer;                 // 下がり終わるまでの残り時間
+        float m_clashTime;                  // 下がるのにかける時間
+        float m_clashDistance;
+        Vector3 m_clashDirection;
         readonly RaycastHit[] m_groundHits = new RaycastHit[8];
         readonly RaycastHit[] m_wallHits = new RaycastHit[8];
 
@@ -168,6 +175,10 @@ namespace Nakahira
         public bool IsInvincible => m_invincibleTimer > 0.0f || m_returnInvincibleTimer > 0.0f;
         // 飛んでくる積み木を受けないか(無敵中・段を崩された直後)
         public bool IsProjectileInvincible => IsInvincible || m_projectileInvincibleTimer > 0.0f;
+        // ハンマーの相殺で止まっている・ノックバックしている間(操作できない)
+        public bool IsClashing => m_clashDelay > 0.0f || m_clashTimer > 0.0f;
+        // 必殺技を撃てないか(打ち返しのヒットストップ中・相殺の間)。必殺技の入力・CPU が見る
+        public bool IsSpecialLocked => m_returnStopTimer > 0.0f || IsClashing;
         public float MoveSpeed => m_baseMoveSpeed;
         // ダッシュ(suehara): 走っているか / 残りのスタミナ(0〜1)
         public bool IsDashing => m_dashStamina.IsDashing;
@@ -269,6 +280,9 @@ namespace Nakahira
             // ストーリー用(Yurube): チュートリアルの「移動・ジャンプ・攻撃をした」判定に使う。
             // 受け取った命令をそのまま流すだけで、動きは変えない。
             CommandReceived?.Invoke(command);
+
+            // 相殺の間は操作できない(BeginClash で移動の入力も消してある)
+            if (IsClashing) return;
 
             Vector2 move = Vector2.ClampMagnitude(command.Move, 1.0f);
             if (MovementInverted) move = -move;
@@ -387,6 +401,7 @@ namespace Nakahira
                 ? Vector3.zero
                 : moveDir * MoveSpeed * Mathf.Max(0.0f, MoveSpeedMultiplier);
             horizontal *= UpdateDash(moveDir, dt); // ダッシュ(suehara)
+            if (IsClashing) horizontal = UpdateClash(dt);
             v.x = horizontal.x;
             v.z = horizontal.z;
 
@@ -402,6 +417,71 @@ namespace Nakahira
                 m_rb.MoveRotation(next);
             }
         }
+
+        //========================================
+        // 相殺(ハンマー同士のかち合い)のノックバック
+        //========================================
+
+        // away: 下がる向き / distance: 下がる距離(m) / delay: 下がり始めるまで止まる時間 / time: 下がるのにかける時間(秒)
+        public void BeginClash(Vector3 away, float distance, float delay, float time)
+        {
+            if (m_isEliminated) return;
+            // 奈落の上を跳んでいるときは、動きを奪うと落ちてしまうのでノックバックしない(振りの中断とヒットストップだけ)
+            if (!HasFloorBelow(m_rb.position)) return;
+            away.y = 0.0f;
+            m_clashDirection = away.normalized;
+            m_clashDistance = distance;
+            m_clashDelay = delay;
+            m_clashTime = time;
+            m_clashTimer = time;
+            // 前の入力・はじかれた勢いを残さない
+            m_moveDirection = Vector3.zero;
+            m_jumpRequested = false;
+            m_blinkRequested = false;
+            m_dashHeld = false;
+            m_knockback = Vector3.zero;
+        }
+
+        // このステップの水平の速度。出だしが速く、だんだん遅くなって止まる。この先に足場がなければ、その手前で止まる
+        private Vector3 UpdateClash(float dt)
+        {
+            if (m_clashDelay > 0.0f)
+            {
+                m_clashDelay -= Time.fixedDeltaTime;
+                return Vector3.zero;
+            }
+            float step = Mathf.Min(dt, m_clashTimer);
+            // 残り時間の割合の平均(ステップの真ん中)。全部足すとちょうど m_clashDistance になる
+            float rate = (m_clashTimer - step * 0.5f) / m_clashTime;
+            m_clashTimer -= dt;
+            if (dt <= 0.0f) return Vector3.zero;
+
+            float speed = 2.0f * m_clashDistance / m_clashTime * rate * (step / dt);
+            Vector3 next = m_rb.position + m_clashDirection * (speed * dt * Mathf.Max(1.0f, m_speedScale));
+            if (!HasFloorBelow(next) || !HasFloorBelow(next + m_clashDirection * kClashEdgeMargin)) return Vector3.zero;
+            return m_clashDirection * speed;
+        }
+
+        // 相殺で下がるとき、足場の端から残す幅(m)
+        const float kClashEdgeMargin = 0.35f;
+
+        // この位置の真下に足場があるか(積み木・キャラクターは足場に数えない。場外判定より下は見ない)
+        private bool HasFloorBelow(Vector3 position)
+        {
+            const float kStartHeight = 0.5f;
+            float length = position.y + kStartHeight - m_killY;
+            if (length <= 0.0f) return false;
+            int count = Physics.RaycastNonAlloc(position + Vector3.up * kStartHeight, Vector3.down, s_floorHits, length, m_groundMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider col = s_floorHits[i].collider;
+                if (col.GetComponentInParent<TumikiBlock>() != null || col.GetComponentInParent<DarumaCharacter>() != null) continue;
+                return true;
+            }
+            return false;
+        }
+
+        static readonly RaycastHit[] s_floorHits = new RaycastHit[32];
 
         // ダッシュ(suehara): スタミナを更新し、このステップの移動速度の倍率を返す
         private float UpdateDash(Vector3 moveDir, float dt)
@@ -778,6 +858,7 @@ namespace Nakahira
             m_rb.rotation = rotation;
             transform.rotation = rotation;
             m_knockback = turn * m_knockback;
+            m_clashDirection = turn * m_clashDirection;
             if (m_isSuspended) m_suspendedVelocity = turn * m_suspendedVelocity;
             else m_rb.linearVelocity = turn * m_rb.linearVelocity;
         }
@@ -815,8 +896,15 @@ namespace Nakahira
             m_returnInvincibleTimer = Mathf.Max(m_returnInvincibleTimer, seconds);
         }
 
+        // 打ち返しのヒットストップが始まった(この間は必殺技を撃てない)
+        public void BeginReturnStop(float seconds)
+        {
+            m_returnStopTimer = Mathf.Max(m_returnStopTimer, seconds);
+        }
+
         private void UpdateInvincible()
         {
+            if (m_returnStopTimer > 0.0f) m_returnStopTimer -= Time.deltaTime;
             if (m_returnInvincibleTimer > 0.0f) m_returnInvincibleTimer -= Time.deltaTime;
             if (m_projectileInvincibleTimer > 0.0f) m_projectileInvincibleTimer -= Time.deltaTime;
             if (m_invincibleTimer <= 0.0f) return;

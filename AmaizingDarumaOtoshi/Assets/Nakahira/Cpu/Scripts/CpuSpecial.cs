@@ -174,8 +174,8 @@ namespace Nakahira
             // (マシンガンは砲台が勝手に敵を狙うので向き直らない。suehara)
             // (作戦ボードも向きに関係ないので向き直らない。suehara)
             if (!m_rash && m_ability is MidaruSpecial midaru && !midaru.UsesMachineGun && !midaru.UsesBoard && !FacingFunnelTarget(c)) return false;
-            // 撃てない間(ハンマーを振っているなど)は、撃ちどころが続く間 毎フレーム試す
-            if (!m_ability.TryActivate()) return false;
+            // 撃てない間(ハンマーを振っている・打ち返しのヒットストップ中・相殺の間など)は、撃ちどころが続く間 毎フレーム試す
+            if (c.Self.IsSpecialLocked || !m_ability.TryActivate()) return false;
             m_wasFull = false;
             // だるきんぐ:2 人狙いをあきらめて撃ったなら、ため中も 1 人入れば確定する
             m_kingSolo = KingSoloReady(c);
@@ -817,7 +817,7 @@ namespace Nakahira
             if (!m_blackoutCounter) return false;
             if (Time.unscaledTime < m_blackoutStart + p.BlackoutCounterDelay) return false;
             // 撃てない間(ハンマーを振っているなど)は、暗転が終わるまで試し続ける
-            if (!m_ability.TryActivate()) return false;
+            if (c.Self.IsSpecialLocked || !m_ability.TryActivate()) return false;
             m_blackoutCounter = false;
             BlackoutCounterCount++;
             return true;
@@ -878,7 +878,7 @@ namespace Nakahira
             if (m_armsPending)
             {
                 if (Time.time < m_armsFireAt) return false;
-                if (m_ability.TryActivate())
+                if (!c.Self.IsSpecialLocked && m_ability.TryActivate())
                 {
                     m_armsPending = false;
                     return true;

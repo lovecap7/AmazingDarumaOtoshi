@@ -37,4 +37,8 @@ MonoBehaviour:
   HitStopTimeScale: 0.1
   SelfShake: 0.04
   TargetShake: 0.1
+  ClashHitStop: 0.1
+  ClashKnockbackDistance: 2.5
+  ClashKnockbackTime: 0.3
+  ClashEffectPrefab: {fileID: 7001570219921068449, guid: 69a6d5f7bf6a4fa49b9e4de0129ec677, type: 3}
   TrailPrefab: {fileID: 1103304370888079927, guid: 5bcf816d7b173214f8cafedde223b2e5, type: 3}
