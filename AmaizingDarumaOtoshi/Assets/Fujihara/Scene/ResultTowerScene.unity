@@ -153,9 +153,12 @@ MonoBehaviour:
   firstInterval: 0.45
   lastInterval: 0.16
   towerSpacing: 3
+  podium: 0
+  podiumHeights: 04000000030000000200000001000000i
+  podiumSpacing: 2.4
+  podiumTitle: "\u3051\u3063\u304B\u306F\u3063\u3074\u3087\u3046\uFF01"
   winText: "\u306E\u304B\u3061\uFF01"
   drawText: "\u3072\u304D\u308F\u3051\uFF01"
-  showOnomatopoeia: 1
   skipSpeed: 4
   autoReturnDelay: 30
   previewRoster: {fileID: 11400000, guid: 0aaf3a65396bc1940a8bcd03c495c9f0, type: 2}
