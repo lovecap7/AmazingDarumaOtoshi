@@ -222,6 +222,7 @@ namespace Yurube.Story
             SpecialGaugeHUD.Suppressed = false;
             SpecialGaugeHUD.Visible = true;
             CpuSpecial.Disabled = false;
+            LevelHud.Suppress = false;
             AchievementManager.StoryMode = false;
             // リトライ中は、次のシーンの Awake より前に名前表示を消さない
             // （消すと HUD が「1P」「CPU」で作られてしまう）
@@ -288,7 +289,7 @@ namespace Yurube.Story
             string speaker = m_chapter != null && !string.IsNullOrEmpty(m_chapter.playerCharacter)
                 ? m_chapter.playerCharacter
                 : "akadaru";
-            m_dialogue.ShowObjective(m_chapter, speaker, "[Y]で必殺技！");
+            m_dialogue.ShowObjective(m_chapter, speaker, "{btn:Special}で必殺技！");
 
             bool used = false;
             System.Action<SpecialGauge> onConsumed = g =>
@@ -383,7 +384,7 @@ namespace Yurube.Story
             float promptSeconds = ev.promptSeconds > 0f
                 ? ev.promptSeconds
                 : settings != null ? settings.SpecialPromptSeconds : 10f;
-            string prompt = string.IsNullOrEmpty(ev.prompt) ? "[L／Y]で必殺技！" : ev.prompt;
+            string prompt = string.IsNullOrEmpty(ev.prompt) ? "{btn:Special}で必殺技！" : ev.prompt;
             m_dialogue.ShowObjective(m_chapter, "", prompt);
 
             bool used = false;
@@ -413,8 +414,8 @@ namespace Yurube.Story
             m_lastStandRunning = false;
         }
 
-        // 必殺技・連鎖の補助用。積み木が0個なら1個渡す
-        void EnsurePlayerHasBlock(string reason)
+        // 必殺技・連鎖・チュートリアルの補助用。積み木が0個なら1個渡す
+        public void EnsurePlayerHasBlock(string reason)
         {
             if (m_player == null || m_player.Character == null || m_player.Character.Stack == null) return;
             if (m_player.Character.Stack.Count > 0) return;
@@ -425,6 +426,35 @@ namespace Yurube.Story
             if (block == null) return;
             m_player.Character.Stack.AddBottom(block);
             Debug.Log("[Story] " + reason + "：積み木を1個渡しました");
+        }
+
+        // チュートリアル用：プレイヤー付近に落ちている積み木が少なければ周囲に補充する
+        public void SpawnTutorialBlocksNearPlayer(int desiredCount)
+        {
+            if (m_player == null || m_player.Character == null || desiredCount <= 0) return;
+            Vector3 center = m_player.Character.transform.position;
+            int nearby = 0;
+            var blocks = UnityEngine.Object.FindObjectsByType<TumikiBlock>();
+            foreach (var b in blocks)
+            {
+                if (b == null || b.CurrentState != TumikiBlock.State.Loose) continue;
+                Vector3 d = b.transform.position - center;
+                d.y = 0f;
+                if (d.sqrMagnitude <= 36f) nearby++;
+            }
+
+            Vector3 forward = m_player.Character.transform.forward;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
+            forward.Normalize();
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+
+            for (int i = nearby; i < desiredCount; i++)
+            {
+                float side = (i % 2 == 0 ? 1f : -1f) * (1.5f + 0.6f * i);
+                Vector3 candidate = center + forward * 2.4f + right * side;
+                SpawnAssistBlock(candidate);
+            }
         }
 
         // 「あっ、ぼくの積み木、増えました！」：黄色の追加分が積まれたとき（チュートリアル後・初回だけ）
@@ -597,17 +627,23 @@ namespace Yurube.Story
                 }
                 StorySession.MarkIntroPlayed();
                 m_dialogue.SetDimAlpha(0.62f);
-                yield return m_movie.FadeToBlack(0.4f);
-                // 暗転のあと、すぐにステージとカウントダウンを見せず、少し間を置く
-                yield return new WaitForSecondsRealtime(0.45f);
+                bool isPrologue = m_chapter.id == StoryLauncher.PrologueId;
+                yield return m_movie.FadeToBlack(isPrologue ? 0.30f : 0.4f);
                 // ここで映像画面を消すと、黒幕も一緒に消えてステージが一瞬映る。
-                // 黒い画面だけ残し、最後にフェードでステージを見せる
+                // 黒い画面だけ残し、序章なら短い試合タイトルカードを出してからフェードでステージを見せる
                 m_movie.HideViewKeepBlack();
                 // GO! の瞬間に会話の操作ヒントが残らないようにする
                 m_dialogue.HideHint();
                 m_movie.HideHint();
-                yield return new WaitForSecondsRealtime(1.0f);
-                yield return m_movie.FadeOutBlack(0.35f);
+                if (isPrologue && !skipBefore)
+                {
+                    yield return m_dialogue.PlayMatchCard("七転高校 練習試合", m_chapter.subtitle, 1.5f);
+                }
+                else
+                {
+                    yield return new WaitForSecondsRealtime(1.45f);
+                }
+                yield return m_movie.FadeOutBlack(0.30f);
                 SpecialGaugeHUD.Suppressed = false;
                 SetCountdownHidden(false);
                 SetStoryPaused(false);
@@ -724,7 +760,7 @@ namespace Yurube.Story
             if (m_dialogue != null)
             {
                 m_dialogue.CloseSmallWindow();
-                m_dialogue.ShowObjective(m_chapter, "midaru", "[Y]で必殺技！");
+                m_dialogue.ShowObjective(m_chapter, "midaru", "{btn:Special}で必殺技！");
             }
             SpecialInput.StoryLocked = false;
 
@@ -1368,10 +1404,13 @@ namespace Yurube.Story
         // 勝敗
         //========================================
 
+        DarumaMatch.MatchResult m_lastResult;
+
         void OnFinished(DarumaMatch.MatchResult result)
         {
             if (m_finishedHandled) return;
             m_finishedHandled = true;
+            m_lastResult = result;
             // 出しかけの小窓の台詞は止める（リザルトに重ねない）
             StopEventLines();
             UnhookPrologueGauge();
@@ -1384,25 +1423,50 @@ namespace Yurube.Story
                 SpecialInput.Suspended = false;
                 m_match.Resume();
             }
-            Time.timeScale = 1f;   // 試合終了で止まっている時間を戻す
-            // 試合が終わったらゲージは出さない（リザルト・新聞・黒画面の上に出ないように）
+            // ストーリー勝利時は最後の一撃をスローで見せるため一時的にスロー倍率にする
+            Time.timeScale = won ? 0.22f : 1f;
+            // 試合が終わったらゲージとひらがなデバッグ終了表示は出さない
             SpecialGaugeHUD.Suppressed = true;
             SpecialInput.StoryLocked = true;
-            if (m_dialogue != null) m_dialogue.HideObjective();
+            LevelHud.Suppress = true;
+            var debugView = m_match != null ? m_match.GetComponent<MatchDebugView>() : null;
+            if (debugView != null) debugView.SetResultVisible(false);
+            if (m_dialogue != null)
+            {
+                m_dialogue.HideObjective();
+                m_dialogue.HideGaugeHint();
+            }
             StartCoroutine(won ? Victory() : Defeat());
         }
 
         IEnumerator Victory()
         {
-            // リザルトの文字を少し見せてから消す（実績カードと重ならないように）
-            var debugView = m_match != null ? m_match.GetComponent<MatchDebugView>() : null;
-            if (debugView != null)
+            // 1. 最後の一撃をスローで見せる（約0.8秒）
+            float slowDur = 0.8f;
+            float elapsed = 0f;
+            while (elapsed < slowDur)
             {
-                // 「しあいしゅうりょう！」を少し長めに見せてから実績へ
-                yield return new WaitForSecondsRealtime(2.0f);
-                debugView.SetResultVisible(false);
-                yield return new WaitForSecondsRealtime(0.2f);
+                elapsed += Time.unscaledDeltaTime;
+                Time.timeScale = Mathf.Lerp(0.24f, 0.12f, Mathf.Clamp01(elapsed / slowDur));
+                yield return null;
             }
+            Time.timeScale = 1f;
+
+            // 2. 勝者名を大きく出す短い演出（約1.4秒）
+            var winner = m_lastResult != null ? m_lastResult.Winner : m_player;
+            string winnerName = winner != null && winner.CharacterData != null && !string.IsNullOrEmpty(winner.CharacterData.displayName)
+                ? winner.CharacterData.displayName
+                : StoryData.SpeakerName(m_chapter, m_chapter != null ? m_chapter.playerCharacter : "akadaru");
+            Color winnerColor = winner != null ? winner.Color : ToyKit.Palette[0];
+            if (m_dialogue != null)
+            {
+                yield return m_dialogue.PlayVictoryBanner(winnerName, winnerColor, 1.35f);
+            }
+            else
+            {
+                yield return new WaitForSecondsRealtime(1.35f);
+            }
+            LevelHud.Suppress = false;
 
             // 実績カード（解除が無ければ何も出ない）
             var canvas = ToyKit.CreateOverlayCanvas("StoryAchievements", 45);
@@ -1418,11 +1482,16 @@ namespace Yurube.Story
             else if (m_venueMode) m_movie.ShowVenueConversation(true);
             else if (m_nightRoomMode) m_movie.ShowVenueConversation(true, sunset: true, hideHebidaru: true);
             else m_movie.ShowConversation(true);
-            yield return m_movie.FadeIn(0.6f);
+            bool isPrologueAfter = m_chapter.id == StoryLauncher.PrologueId;
+            yield return m_movie.FadeIn(isPrologueAfter ? 0.32f : 0.6f);
             m_finalEndingBranch = null;
             m_darukingUnlockBannerShown = false;
             yield return m_dialogue.PlayBig(m_chapter, m_chapter.after, OnAfterLine, OnAfterChoice, OnBeforeAfterLine);
             PreludeSfx.StopAll();
+            if (isPrologueAfter && !m_dialogue.WasSkipped)
+            {
+                yield return m_movie.PlayEveningEndingHold(1.8f);
+            }
             m_movie.EndConversation(true);
 
             bool isFinalChapter = m_chapter.id == StoryLauncher.FinalId;

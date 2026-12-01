@@ -564,6 +564,9 @@ public class ResultTowerScreen : MonoBehaviour
         // ---- 2. 積み木が1個ずつ床から積み上がる（カメラは下から上へ） ----
         int max = 0;
         foreach (var t in builders) max = Mathf.Max(max, t.blocks.Count);
+        foreach (var t in builders)
+            Debug.Log($"[Tower] {t.entry.label} 個人={t.entry.score} チーム={t.entry.teamScore} 積む数={t.blocks.Count}");
+        Debug.Log($"[Tower] 積み上げ回数 max={max}");
         for (int b = 0; b < max; b++)
         {
             float top = (b + 1) * BlockH;
@@ -574,6 +577,8 @@ public class ResultTowerScreen : MonoBehaviour
             yield return Wait(interval);
         }
         yield return Wait(0.35f);
+        foreach (var t in builders)
+            Debug.Log($"[Tower] {t.entry.label} 積み上がった数={t.stacked}");
 
         // ---- 3. 顔がてっぺんへ跳び乗る ----
         float maxTop = 0f;
@@ -684,12 +689,7 @@ public class ResultTowerScreen : MonoBehaviour
         Play(SoundSynth.ScoreUp, 0.6f, 1f);
 
         yield return Wait(0.5f);
-        // チーム戦のタイムは、積み木が積み終わったあとで、右の数字をチーム合計にする(積み木は個人の点数)
-        if (isTeam && mode == MatchSetup.MatchMode.Time && towers.Count > 0)
-        {
-            countText.text = towers[0].entry.teamScore + CountUnit;
-            countPunch = 1f;
-        }
+        
         resultGroup.alpha = 1f;
         StartCoroutine(PunchUI(resultText.rectTransform));
         shake = 0.25f;
@@ -701,6 +701,22 @@ public class ResultTowerScreen : MonoBehaviour
 
         done = true;
         doneTime = Time.unscaledTime;
+    }
+
+    // 1位(チーム戦は勝ったチーム全員)の、積み上がった積み木の数の合計
+    int StackedTotal()
+    {
+        int sum = 0;
+        foreach (var tw in towers) sum += tw.stacked;
+        return sum;
+    }
+
+    // 1位(チーム戦は勝ったチーム全員)の、積み木の数の合計(最終的に積み上がる数)
+    int BlocksTotal()
+    {
+        int sum = 0;
+        foreach (var tw in towers) sum += tw.blocks.Count;
+        return sum;
     }
 
     // 積み木が上から落ちてきて、てっぺんに乗る
@@ -726,10 +742,20 @@ public class ResultTowerScreen : MonoBehaviour
         ToyKit.Emit(puff, at, Quaternion.Euler(-90f, 0f, 0f), 4);
         shake = Mathf.Max(shake, 0.05f);
         Play(SoundSynth.Pickup, 0.7f, Mathf.Min(0.85f + 0.06f * index, 1.7f));
-        if (t == towers[0])
+        // チーム戦のタイムは、勝ったチーム全員の積み木の合計を数える。それ以外は今までどおり
+        bool teamTime = isTeam && mode == MatchSetup.MatchMode.Time;
+        if (teamTime || t == towers[0])
         {
-            // タイムは最後の1個で本当の点数を出す（上限より多く取っていたとき）
-            int shown = mode == MatchSetup.MatchMode.Time && t.stacked == t.blocks.Count ? t.entry.score : t.stacked;
+            int shown;
+            if (teamTime)
+            {
+                // 全員が積み終わったら、本当の合計点を出す(上限より多く取っていたとき用)
+                shown = StackedTotal() >= BlocksTotal() ? t.entry.teamScore : StackedTotal();
+            }
+            else
+            {
+                shown = mode == MatchSetup.MatchMode.Time && t.stacked == t.blocks.Count ? t.entry.score : t.stacked;
+            }
             countText.text = shown + CountUnit;
             countPunch = 1f;
         }

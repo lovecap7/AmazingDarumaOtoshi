@@ -697,8 +697,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Nakahira.DarumaPlayer
   m_baseMoveSpeed: 6
-  m_speedLossPerBlock: 0.3
-  m_minMoveSpeed: 2.5
   m_turnSpeed: 15
   m_jumpParams: {fileID: 11400000, guid: 2ece5d83d9bb2e84290afd00e96b4e55, type: 2}
   m_groundMask:
@@ -706,6 +704,7 @@ MonoBehaviour:
     m_Bits: 4294967295
   m_killY: -5
   m_blinkInterval: 0.1
+  m_hurtProjectileInvincibleTime: 0.8
   m_knockbackDamping: 5
   m_stack: {fileID: 2571967404481166860}
   m_hammer: {fileID: 8881484477479271174}
@@ -749,6 +748,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Yurube.SpecialGauge
   m_params: {fileID: 11400000, guid: cc01662c2c2c43e418a7b7aa4d0b4c00, type: 2}
+  m_prologueGainScale: 1
 --- !u!114 &5182239471364050852
 MonoBehaviour:
   m_ObjectHideFlags: 0

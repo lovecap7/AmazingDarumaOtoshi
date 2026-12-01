@@ -17,7 +17,7 @@ namespace Yurube.Story
     public class DialogueRunner : MonoBehaviour
     {
         const string HintText = StoryText.Hint;
-        const string ChoiceHintText = "↑↓：えらぶ　A：けってい";
+        const string ChoiceHintText = "{btn:NavigateUpDown}：えらぶ　{btn:Submit}：けってい";
 
         static readonly Color ChoiceSelectedBg = new Color(1f, 0.95f, 0.78f, 1f);
         static readonly Color ChoiceNormalBg = new Color(0.95f, 0.92f, 0.87f, 0.94f);
@@ -34,19 +34,44 @@ namespace Yurube.Story
         static readonly Color Ink = ToyKit.Ink;
 
         TMP_FontAsset m_font;
-        RectTransform m_root, m_bigPanel, m_bigPlate, m_smallPanel, m_newsPanel, m_objectivePanel, m_koPanel;
+        RectTransform m_root, m_bigPanel, m_bigPlate, m_smallPanel, m_smallPlate, m_newsPanel, m_objectivePanel, m_koPanel;
         Image m_dim, m_portrait, m_koDim, m_portraitFace;
-        Image m_smallPortrait, m_smallFace;
+        Image m_speakerLine, m_smallSpeakerLine;
+        RectTransform m_speakerLineRect, m_smallSpeakerLineRect;
+        Texture2D m_bandGradTex;
+        Sprite m_bandGradSprite;
         TextMeshProUGUI m_bigName, m_bigText, m_smallName, m_smallText, m_hint;
         RectTransform m_hintPlate;
+        RectTransform m_gaugeHintPanel;
+        CanvasGroup m_gaugeHintGroup;
+        TextMeshProUGUI m_gaugeHintText;
+        MatchPlayer m_gaugeHintPlayer;
+        RectTransform m_victoryPanel;
+        CanvasGroup m_victoryGroup;
+        Image m_victoryAccent;
+        TextMeshProUGUI m_victoryMain, m_victorySub;
         TextMeshProUGUI m_newsHeader, m_newsHeadline, m_newsBody;
-        TextMeshProUGUI m_objectiveName, m_objectiveText, m_koMain, m_koSub;
+        TextMeshProUGUI m_objectiveText, m_koMain, m_koSub;
         Image m_newsImage;
         TextMeshProUGUI m_newsCaption;
         GameObject m_newsCaptionBg;
         RectTransform m_newsSubBg;
         TextMeshProUGUI m_newsSubHeader, m_newsSubBody;
         CanvasGroup m_bigGroup, m_smallGroup, m_newsGroup, m_objectiveGroup, m_koGroup, m_hintGroup;
+        CanvasGroup m_newsHeadlineGroup, m_newsImageGroup, m_newsCaptionBgGroup, m_newsCaptionGroup, m_newsBodyGroup;
+
+        // 全場面共通の会話帯スタイル（StorySettings から読み込み）
+        float m_bandHeightRatio = 0.18f;
+        Color m_bandColor = StorySettings.DefaultBandColor;
+        float m_bandTopGradRatio = 0.20f;
+        Color m_bandTextColor = StorySettings.DefaultBandTextColor;
+        float m_bandBodyFontSize = 48f;
+        float m_bandOutlineWidth = 0.15f;
+        float m_bandSideMarginRatio = 0.10f;
+        float m_bandSpeakerLineHeight = 3f;
+        float m_bandFadeSeconds = 0.15f;
+        bool m_bandShowPortrait;
+        Color m_narrationTextColor = StorySettings.DefaultNarrationColor;
         class ChoiceButton
         {
             public RectTransform Rect;
@@ -67,11 +92,13 @@ namespace Yurube.Story
         CanvasGroup m_darkCardGroup;
         CanvasGroup m_darkCardTextGroup;
         TextMeshProUGUI m_darkCardText;
+        RectTransform m_matchCardPanel;
+        CanvasGroup m_matchCardGroup;
+        TextMeshProUGUI m_matchCardTitle, m_matchCardSub;
         bool m_skipped;
         bool m_smallShowing;
         bool m_bigShowing;
         bool m_choiceShowing;
-        bool m_compactLayout;
         // いま出している小窓のコルーチン。新しい小窓が来たら止めて、すぐ切り替える
         Coroutine m_smallRoutine;
 
@@ -137,6 +164,47 @@ namespace Yurube.Story
             return runner;
         }
 
+        void OnDestroy()
+        {
+            if (m_root != null)
+            {
+                m_root.gameObject.SetActive(false);
+                Destroy(m_root.gameObject);
+                m_root = null;
+            }
+            if (m_bandGradSprite != null) { Destroy(m_bandGradSprite); m_bandGradSprite = null; }
+            if (m_bandGradTex != null) { Destroy(m_bandGradTex); m_bandGradTex = null; }
+        }
+
+        // 進行中のUI（新聞・会話・暗幕）を即座に非表示にする（シーンを跨がない終了時用）
+        public void HideAllImmediate()
+        {
+            m_bigShowing = false;
+            m_smallShowing = false;
+            m_choiceShowing = false;
+            if (m_newsPanel != null) m_newsPanel.gameObject.SetActive(false);
+            if (m_newsGroup != null) m_newsGroup.alpha = 0f;
+            if (m_bigPanel != null) m_bigPanel.gameObject.SetActive(false);
+            if (m_bigGroup != null) m_bigGroup.alpha = 0f;
+            if (m_smallPanel != null) m_smallPanel.gameObject.SetActive(false);
+            if (m_gaugeHintPanel != null) m_gaugeHintPanel.gameObject.SetActive(false);
+            if (m_gaugeHintGroup != null) m_gaugeHintGroup.alpha = 0f;
+            if (m_victoryPanel != null) m_victoryPanel.gameObject.SetActive(false);
+            if (m_victoryGroup != null) m_victoryGroup.alpha = 0f;
+            if (m_hintGroup != null)
+            {
+                m_hintGroup.alpha = 0f;
+                m_hintGroup.gameObject.SetActive(false);
+            }
+            if (m_dim != null)
+            {
+                var c = m_dim.color;
+                c.a = 0f;
+                m_dim.color = c;
+            }
+            if (m_root != null) m_root.gameObject.SetActive(false);
+        }
+
         void Build()
         {
             if (m_root != null) return;
@@ -149,12 +217,23 @@ namespace Yurube.Story
                 m_charsPerSecond = settings.CharsPerSecond;
                 m_smallSeconds = settings.SmallSeconds;
                 m_dimAlpha = settings.DimAlpha;
+                m_bandHeightRatio = settings.BandHeightRatio;
+                m_bandColor = settings.BandColor;
+                m_bandTopGradRatio = settings.BandTopGradientRatio;
+                m_bandTextColor = settings.BandTextColor;
+                m_bandBodyFontSize = settings.BandBodyFontSize;
+                m_bandOutlineWidth = settings.BandOutlineWidth;
+                m_bandSideMarginRatio = settings.BandSideMarginRatio;
+                m_bandSpeakerLineHeight = settings.BandSpeakerLineHeight;
+                m_bandFadeSeconds = settings.BandFadeSeconds;
+                m_bandShowPortrait = settings.BandShowPortrait;
+                m_narrationTextColor = settings.DefaultSpeakerColor;
             }
 
             var canvas = ToyKit.CreateOverlayCanvas("StoryUI", 60);
             m_root = canvas;
 
-            // 背景を暗くする膜（大きいウィンドウのときだけ）
+            // 背景を暗くする膜（新聞表示時などに使用。通常の帯会話では背景を見せるため使わない）
             var dim = ToyKit.UIImage("Dim", m_root, new Color(0.04f, 0.02f, 0.01f, 0f));
             ToyKit.Stretch(dim);
             m_dim = dim.GetComponent<Image>();
@@ -162,32 +241,41 @@ namespace Yurube.Story
             BuildBig();
             BuildChoice();
             BuildSmall();
+            BuildGaugeHint();
+            BuildVictoryBanner();
             BuildNews();
             BuildObjective();
             BuildKo();
             BuildUnlockBanner();
             BuildDarkCard();
+            BuildMatchCard();
 
-            // 右下の操作説明（暗い帯を敷いて、明るい会話ウィンドウの上でも読めるようにする）
-            var hintPlate = ToyKit.UIRounded("HintPlate", m_root, new Color(0.05f, 0.04f, 0.03f, 0.78f), 16f);
-            hintPlate.pivot = new Vector2(1f, 0f);
-            ToyKit.Anchor(hintPlate, new Vector2(1f, 0f), new Vector2(-32f, 30f), new Vector2(560f, 56f));
-            m_hintPlate = hintPlate;
-            hintPlate.gameObject.AddComponent<Outline>().effectColor = new Color(1f, 1f, 1f, 0.18f);
-            m_hintGroup = hintPlate.gameObject.AddComponent<CanvasGroup>();
-            m_hint = ToyKit.UIText("Hint", hintPlate, m_font, HintText, 30f, Color.white);
+            // 右下の送りボタン案内（帯の右下内側に収める控えめな白文字。角丸プレートは廃止）
+            float hintMarginX = Mathf.Max(28f, 1920f * m_bandSideMarginRatio * 0.35f);
+            var hintGo = new GameObject("HintWrap", typeof(RectTransform), typeof(CanvasGroup));
+            hintGo.transform.SetParent(m_root, false);
+            var hintRect = (RectTransform)hintGo.transform;
+            hintRect.anchorMin = hintRect.anchorMax = new Vector2(1f, 0f);
+            hintRect.pivot = new Vector2(1f, 0f);
+            hintRect.anchoredPosition = new Vector2(-hintMarginX, 10f);
+            hintRect.sizeDelta = new Vector2(460f, 34f);
+            m_hintPlate = hintRect;
+            m_hintGroup = hintGo.GetComponent<CanvasGroup>();
+            m_hint = ToyKit.UIText("Hint", hintRect, m_font, "", 22f, new Color(1f, 1f, 1f, 0.80f));
+            m_hint.outlineWidth = Mathf.Max(0.12f, m_bandOutlineWidth);
+            m_hint.outlineColor = new Color32(0, 0, 0, 220);
+            var hintShadow = m_hint.gameObject.AddComponent<Shadow>();
+            hintShadow.effectColor = new Color(0f, 0f, 0f, 0.7f);
+            hintShadow.effectDistance = new Vector2(1.5f, -1.5f);
             ToyKit.Stretch(m_hint.rectTransform);
-            m_hint.rectTransform.offsetMin = new Vector2(14f, 0f);
-            m_hint.rectTransform.offsetMax = new Vector2(-14f, 0f);
             m_hint.alignment = TextAlignmentOptions.Right;
-            m_hint.ForceMeshUpdate();
-            // 文字の幅に合わせて背景を縮める（背景だけが大きくならないように）
-            m_hintPlate.sizeDelta = new Vector2(Mathf.Clamp(m_hint.preferredWidth + 30f, 280f, 560f), 56f);
+            m_hint.textWrappingMode = TextWrappingModes.NoWrap;
+            UpdateHint(HintText);
             m_hintGroup.alpha = 0f;
-            hintPlate.gameObject.SetActive(false);
+            hintGo.SetActive(false);
         }
 
-        // 対戦中に「いま何をすればいいか」を上に出す帯（操作のあいだは消さずに残す）
+        // 対戦中に「いま何をすればいいか」を上に出す帯（キャラ名タグなしのミッション表示）
         void BuildObjective()
         {
             var plate = ToyKit.UIRounded("Objective", m_root, new Color(0.07f, 0.05f, 0.04f, 0.92f), 24f);
@@ -197,26 +285,17 @@ namespace Yurube.Story
             m_objectivePanel = plate;
             m_objectiveGroup = plate.gameObject.AddComponent<CanvasGroup>();
 
-            var tag = ToyKit.UIRounded("Tag", plate, ToyKit.Palette[3], 14f);
-            ToyKit.Anchor(tag, new Vector2(0f, 0.5f), new Vector2(90f, 0f), new Vector2(150f, 46f));
-            m_objectiveName = ToyKit.UIText("Name", tag, m_font, "", 26f, Color.white);
-            m_objectiveName.fontStyle = FontStyles.Bold;
-            m_objectiveName.enableAutoSizing = true;
-            m_objectiveName.fontSizeMin = 14f;
-            m_objectiveName.fontSizeMax = 26f;
-            ToyKit.Stretch(m_objectiveName.rectTransform);
-
             m_objectiveText = ToyKit.UIText("Text", plate, m_font, "", 32f, Color.white);
-            m_objectiveText.alignment = TextAlignmentOptions.Left;
+            m_objectiveText.alignment = TextAlignmentOptions.Center;
             m_objectiveText.textWrappingMode = TextWrappingModes.Normal;
             m_objectiveText.enableAutoSizing = true;
             m_objectiveText.fontSizeMin = 20f;
             m_objectiveText.fontSizeMax = 32f;
             var textRect = m_objectiveText.rectTransform;
-            textRect.anchorMin = textRect.anchorMax = new Vector2(0f, 0.5f);
-            textRect.pivot = new Vector2(0f, 0.5f);
-            textRect.anchoredPosition = new Vector2(185f, 0f);
-            textRect.sizeDelta = new Vector2(960f, 70f);
+            textRect.anchorMin = textRect.anchorMax = new Vector2(0.5f, 0.5f);
+            textRect.pivot = new Vector2(0.5f, 0.5f);
+            textRect.anchoredPosition = Vector2.zero;
+            textRect.sizeDelta = new Vector2(1110f, 70f);
 
             m_objectiveGroup.alpha = 0f;
             plate.gameObject.SetActive(false);
@@ -301,73 +380,218 @@ namespace Yurube.Story
             m_darkCardRoot.SetActive(false);
         }
 
+        // 会話（前）から練習試合へ入る直前のタイトルカード（例：「七転高校 練習試合」）
+        void BuildMatchCard()
+        {
+            var panel = ToyKit.UIImage("MatchCard", m_root, new Color(0.05f, 0.04f, 0.06f, 0.88f));
+            panel.anchorMin = new Vector2(0f, 0.5f);
+            panel.anchorMax = new Vector2(1f, 0.5f);
+            panel.pivot = new Vector2(0.5f, 0.5f);
+            panel.anchoredPosition = Vector2.zero;
+            panel.sizeDelta = new Vector2(0f, 200f);
+            m_matchCardPanel = panel;
+            m_matchCardGroup = panel.gameObject.AddComponent<CanvasGroup>();
+            m_matchCardGroup.blocksRaycasts = false;
+            m_matchCardGroup.interactable = false;
+
+            var topLine = ToyKit.UIImage("TopLine", panel, new Color(0.92f, 0.28f, 0.22f, 0.95f));
+            topLine.anchorMin = new Vector2(0.22f, 1f);
+            topLine.anchorMax = new Vector2(0.78f, 1f);
+            topLine.pivot = new Vector2(0.5f, 1f);
+            topLine.anchoredPosition = Vector2.zero;
+            topLine.sizeDelta = new Vector2(0f, 4f);
+
+            var bottomLine = ToyKit.UIImage("BottomLine", panel, new Color(0.92f, 0.28f, 0.22f, 0.95f));
+            bottomLine.anchorMin = new Vector2(0.22f, 0f);
+            bottomLine.anchorMax = new Vector2(0.78f, 0f);
+            bottomLine.pivot = new Vector2(0.5f, 0f);
+            bottomLine.anchoredPosition = Vector2.zero;
+            bottomLine.sizeDelta = new Vector2(0f, 4f);
+
+            m_matchCardTitle = ToyKit.UIText("Title", panel, m_font, "", 64f, Color.white);
+            m_matchCardTitle.fontStyle = FontStyles.Bold;
+            m_matchCardTitle.outlineWidth = 0.20f;
+            m_matchCardTitle.outlineColor = new Color32(10, 6, 4, 240);
+            m_matchCardTitle.enableAutoSizing = true;
+            m_matchCardTitle.fontSizeMin = 34f;
+            m_matchCardTitle.fontSizeMax = 64f;
+            ToyKit.Anchor(m_matchCardTitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 16f), new Vector2(1400f, 84f));
+
+            m_matchCardSub = ToyKit.UIText("Sub", panel, m_font, "", 28f, new Color(1f, 0.86f, 0.52f, 1f));
+            m_matchCardSub.fontStyle = FontStyles.Bold;
+            m_matchCardSub.outlineWidth = 0.14f;
+            m_matchCardSub.outlineColor = new Color32(10, 6, 4, 220);
+            ToyKit.Anchor(m_matchCardSub.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -44f), new Vector2(1200f, 42f));
+
+            m_matchCardGroup.alpha = 0f;
+            panel.gameObject.SetActive(false);
+        }
+
+        Sprite CreateBandGradientSprite(float topGradientRatio)
+        {
+            const int height = 64;
+            m_bandGradTex = new Texture2D(1, height, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                name = "StoryDialogueBandGrad"
+            };
+            float gradStart = 1f - Mathf.Clamp(topGradientRatio, 0f, 0.5f);
+            var px = new Color[height];
+            for (int y = 0; y < height; y++)
+            {
+                float v = (y + 0.5f) / height;
+                float a;
+                if (topGradientRatio <= 0.001f || v <= gradStart)
+                {
+                    a = 1f;
+                }
+                else
+                {
+                    float u = Mathf.Clamp01((v - gradStart) / topGradientRatio);
+                    a = 1f - Mathf.SmoothStep(0f, 1f, u);
+                }
+                px[y] = new Color(1f, 1f, 1f, a);
+            }
+            m_bandGradTex.SetPixels(px);
+            m_bandGradTex.Apply();
+            m_bandGradSprite = Sprite.Create(m_bandGradTex, new Rect(0f, 0f, 1f, height), new Vector2(0.5f, 0.5f), 100f);
+            return m_bandGradSprite;
+        }
+
         void BuildBig()
         {
-            var panel = ToyKit.UIRounded("Big", m_root, PanelColor, 30f);
-            // 画面下の HUD（パネル + 必殺技ゲージ）より上に置く
+            float bandH = 1080f * m_bandHeightRatio;
+            float gradH = bandH * m_bandTopGradRatio;
+            float sideMargin = 1920f * m_bandSideMarginRatio;
+
+            // 画面下端に接する横全幅の暗い半透明の帯（上端約20%が柔らかいグラデーション）
+            var panelGo = new GameObject("Big", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+            panelGo.transform.SetParent(m_root, false);
+            var panel = (RectTransform)panelGo.transform;
+            panel.anchorMin = new Vector2(0f, 0f);
+            panel.anchorMax = new Vector2(1f, 0f);
             panel.pivot = new Vector2(0.5f, 0f);
-            ToyKit.Anchor(panel, new Vector2(0.5f, 0f), new Vector2(0f, 280f), new Vector2(1460f, 340f));
-            panel.GetComponent<Image>().pixelsPerUnitMultiplier = 0.5f;
-            var outline = panel.gameObject.AddComponent<Outline>();
-            outline.effectColor = Ink;
-            outline.effectDistance = new Vector2(3f, -3f);
+            panel.anchoredPosition = Vector2.zero;
+            panel.sizeDelta = new Vector2(0f, bandH);
+
+            var bandImg = panelGo.GetComponent<Image>();
+            bandImg.sprite = CreateBandGradientSprite(m_bandTopGradRatio);
+            bandImg.type = Image.Type.Simple;
+            bandImg.color = m_bandColor;
+            bandImg.raycastTarget = false;
+
             m_bigPanel = panel;
-            m_bigGroup = panel.gameObject.AddComponent<CanvasGroup>();
+            m_bigGroup = panelGo.GetComponent<CanvasGroup>();
 
-            // 顔アイコン（色付きの丸。立ち絵が用意できたら差し替える）
+            // 顔アイコン（将来用フラグ m_bandShowPortrait が ON のときのみ表示。既定は OFF で非表示）
             var portrait = ToyKit.UIRounded("Portrait", panel, Color.white, 999f);
-            ToyKit.Anchor(portrait, new Vector2(0f, 0.5f), new Vector2(140f, 20f), new Vector2(210f, 210f));
+            float portraitSize = Mathf.Clamp(bandH - gradH - 26f, 84f, 136f);
+            portrait.anchorMin = portrait.anchorMax = new Vector2(0f, 0.5f);
+            portrait.pivot = new Vector2(0f, 0.5f);
+            portrait.anchoredPosition = new Vector2(sideMargin, -gradH * 0.35f);
+            portrait.sizeDelta = new Vector2(portraitSize, portraitSize);
             var portraitOutline = portrait.gameObject.AddComponent<Outline>();
-            portraitOutline.effectColor = Ink;
-            portraitOutline.effectDistance = new Vector2(3f, -3f);
+            portraitOutline.effectColor = new Color(0f, 0f, 0f, 0.75f);
+            portraitOutline.effectDistance = new Vector2(2f, -2f);
             m_portrait = portrait.GetComponent<Image>();
-
-            // 顔の立ち絵（あれば丸く切り抜いて重ねる）
             portrait.gameObject.AddComponent<Mask>().showMaskGraphic = true;
             var face = ToyKit.UIImage("Face", portrait, Color.white);
             ToyKit.Stretch(face);
-            face.offsetMin = new Vector2(6f, 6f);
-            face.offsetMax = new Vector2(-6f, -6f);
+            face.offsetMin = new Vector2(4f, 4f);
+            face.offsetMax = new Vector2(-4f, -4f);
             m_portraitFace = face.GetComponent<Image>();
             m_portraitFace.preserveAspect = true;
             m_portraitFace.enabled = false;
+            portrait.gameObject.SetActive(false);
 
-            // 名前の札
-            var plate = ToyKit.UIRounded("Plate", panel, ToyKit.Palette[1], 16f);
-            ToyKit.Anchor(plate, new Vector2(0f, 1f), new Vector2(300f, -46f), new Vector2(340f, 62f));
+            // 話者名（帯の上端のすぐ上に配置。文字は生成り、下に話者色の細いライン）
+            var headerGo = new GameObject("SpeakerHeader", typeof(RectTransform));
+            headerGo.transform.SetParent(panel, false);
+            var plate = (RectTransform)headerGo.transform;
+            plate.anchorMin = plate.anchorMax = new Vector2(0f, 1f);
+            plate.pivot = new Vector2(0f, 0f);
+            plate.anchoredPosition = new Vector2(sideMargin, 6f);
+            plate.sizeDelta = new Vector2(640f, 52f);
             m_bigPlate = plate;
-            m_bigName = ToyKit.UIText("Name", plate, m_font, "", 36f, Color.white);
-            m_bigName.fontStyle = FontStyles.Bold;
-            m_bigName.enableAutoSizing = true;
-            m_bigName.fontSizeMin = 18f;
-            m_bigName.fontSizeMax = 36f;
-            m_bigName.textWrappingMode = TextWrappingModes.NoWrap;
-            ToyKit.Stretch(m_bigName.rectTransform);
 
-            // 本文
-            m_bigText = ToyKit.UIText("Text", panel, m_font, "", 38f, Ink);
+            m_bigName = ToyKit.UIText("Name", plate, m_font, "", 36f, m_bandTextColor);
+            m_bigName.alignment = TextAlignmentOptions.BottomLeft;
+            m_bigName.fontStyle = FontStyles.Bold;
+            m_bigName.textWrappingMode = TextWrappingModes.NoWrap;
+            m_bigName.outlineWidth = Mathf.Max(0.15f, m_bandOutlineWidth);
+            m_bigName.outlineColor = new Color32(0, 0, 0, 235);
+            var nameShadow = m_bigName.gameObject.AddComponent<Shadow>();
+            nameShadow.effectColor = new Color(0f, 0f, 0f, 0.8f);
+            nameShadow.effectDistance = new Vector2(2f, -2f);
+            var nameRect = m_bigName.rectTransform;
+            nameRect.anchorMin = nameRect.anchorMax = new Vector2(0f, 0f);
+            nameRect.pivot = new Vector2(0f, 0f);
+            nameRect.anchoredPosition = new Vector2(0f, m_bandSpeakerLineHeight + 5f);
+            nameRect.sizeDelta = new Vector2(640f, 44f);
+
+            var lineRect = ToyKit.UIImage("SpeakerLine", plate, m_narrationTextColor);
+            lineRect.anchorMin = lineRect.anchorMax = new Vector2(0f, 0f);
+            lineRect.pivot = new Vector2(0f, 0f);
+            lineRect.anchoredPosition = Vector2.zero;
+            lineRect.sizeDelta = new Vector2(180f, m_bandSpeakerLineHeight);
+            m_speakerLineRect = lineRect;
+            m_speakerLine = lineRect.GetComponent<Image>();
+
+            // 本文（生成り・黒アウトライン＋影・左右各10%余白で1行約30文字折り返し・2行収容）
+            m_bigText = ToyKit.UIText("Text", panel, m_font, "", m_bandBodyFontSize, m_bandTextColor);
             m_bigText.alignment = TextAlignmentOptions.TopLeft;
             m_bigText.textWrappingMode = TextWrappingModes.Normal;
             m_bigText.enableAutoSizing = true;
-            m_bigText.fontSizeMin = 22f;
-            m_bigText.fontSizeMax = 38f;
-            var textRect = m_bigText.rectTransform;
-            textRect.anchorMin = textRect.anchorMax = new Vector2(0f, 1f);
-            textRect.pivot = new Vector2(0f, 1f);
-            textRect.anchoredPosition = new Vector2(300f, -100f);
-            textRect.sizeDelta = new Vector2(1120f, 190f);
+            m_bigText.fontSizeMin = 26f;
+            m_bigText.fontSizeMax = m_bandBodyFontSize;
+            m_bigText.lineSpacing = 8f;
+            m_bigText.outlineWidth = m_bandOutlineWidth;
+            m_bigText.outlineColor = new Color32(0, 0, 0, 235);
+            var bodyShadow = m_bigText.gameObject.AddComponent<Shadow>();
+            bodyShadow.effectColor = new Color(0f, 0f, 0f, 0.78f);
+            bodyShadow.effectDistance = new Vector2(2f, -2f);
+            ApplyBandContentRect(showPortrait: false);
 
             m_bigGroup.alpha = 0f;
             panel.gameObject.SetActive(false);
         }
 
+        void ApplyBandContentRect(bool showPortrait)
+        {
+            if (m_bigPanel == null || m_bigText == null) return;
+            float bandH = 1080f * m_bandHeightRatio;
+            float gradH = bandH * m_bandTopGradRatio;
+            float sideMargin = 1920f * m_bandSideMarginRatio;
+            float portraitOffset = 0f;
+            if (showPortrait && m_portrait != null)
+            {
+                portraitOffset = m_portrait.rectTransform.sizeDelta.x + 28f;
+            }
+            float left = sideMargin + portraitOffset;
+            float topPad = Mathf.Max(14f, gradH * 0.58f);
+            float bottomPad = 36f; // 右下ヒント行と被らない余白
+
+            if (m_bigPlate != null)
+            {
+                m_bigPlate.anchoredPosition = new Vector2(left, 6f);
+            }
+            var textRect = m_bigText.rectTransform;
+            textRect.anchorMin = new Vector2(0f, 0f);
+            textRect.anchorMax = new Vector2(1f, 1f);
+            textRect.pivot = new Vector2(0f, 1f);
+            textRect.offsetMin = new Vector2(left, bottomPad);
+            textRect.offsetMax = new Vector2(-sideMargin, -topPad);
+        }
+
         void BuildChoice()
         {
+            float bandH = 1080f * m_bandHeightRatio;
             var root = new GameObject("Choice", typeof(RectTransform)).GetComponent<RectTransform>();
             root.SetParent(m_root, false);
             root.anchorMin = root.anchorMax = new Vector2(0.5f, 0f);
             root.pivot = new Vector2(0.5f, 0f);
-            root.anchoredPosition = new Vector2(220f, 642f);
+            root.anchoredPosition = new Vector2(0f, bandH + 74f);
             root.sizeDelta = new Vector2(940f, 170f);
             m_choiceRoot = root;
             m_choiceGroup = root.gameObject.AddComponent<CanvasGroup>();
@@ -454,61 +678,161 @@ namespace Yurube.Story
         void UpdateHint(string text)
         {
             if (m_hint == null || m_hintPlate == null) return;
-            m_hint.text = text;
-            m_hint.ForceMeshUpdate();
-            m_hintPlate.sizeDelta = new Vector2(Mathf.Clamp(m_hint.preferredWidth + 30f, 280f, 560f), 56f);
+            StoryButtonPrompt.Apply(m_hint, text, RefreshHintLayout);
         }
 
+        void RefreshHintLayout()
+        {
+            if (m_hint == null || m_hintPlate == null) return;
+            m_hint.ForceMeshUpdate();
+            m_hintPlate.sizeDelta = new Vector2(Mathf.Clamp(m_hint.preferredWidth + 24f, 220f, 960f), 34f);
+        }
+
+        // 対戦中の掛け合いも会話と同じ「下部の暗い半透明の帯」に統合する（白い吹き出し＋顔アイコンは廃止）
         void BuildSmall()
         {
-            var panel = ToyKit.UIRounded("Small", m_root, PanelColor, 22f);
-            // 画面下の HUD（パネル + 必殺技ゲージ）より上に置く
+            float bandH = 1080f * m_bandHeightRatio;
+            float gradH = bandH * m_bandTopGradRatio;
+            float sideMargin = 1920f * m_bandSideMarginRatio;
+
+            var panelGo = new GameObject("Small", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+            panelGo.transform.SetParent(m_root, false);
+            var panel = (RectTransform)panelGo.transform;
+            panel.anchorMin = new Vector2(0f, 0f);
+            panel.anchorMax = new Vector2(1f, 0f);
             panel.pivot = new Vector2(0.5f, 0f);
-            ToyKit.Anchor(panel, new Vector2(0.5f, 0f), new Vector2(0f, 290f), new Vector2(1340f, 160f));
-            panel.GetComponent<Image>().pixelsPerUnitMultiplier = 0.6f;
-            var outline = panel.gameObject.AddComponent<Outline>();
-            outline.effectColor = Ink;
-            outline.effectDistance = new Vector2(2f, -2f);
+            panel.anchoredPosition = Vector2.zero;
+            panel.sizeDelta = new Vector2(0f, bandH);
+
+            var bandImg = panelGo.GetComponent<Image>();
+            bandImg.sprite = m_bandGradSprite != null ? m_bandGradSprite : CreateBandGradientSprite(m_bandTopGradRatio);
+            bandImg.type = Image.Type.Simple;
+            bandImg.color = m_bandColor;
+            bandImg.raycastTarget = false;
+
             m_smallPanel = panel;
-            m_smallGroup = panel.gameObject.AddComponent<CanvasGroup>();
+            m_smallGroup = panelGo.GetComponent<CanvasGroup>();
 
-            // 顔アイコン（対戦中の掛け合いでも、誰が話しているか分かるように）
-            var portrait = ToyKit.UIRounded("Portrait", panel, Color.white, 999f);
-            ToyKit.Anchor(portrait, new Vector2(0f, 0.5f), new Vector2(88f, 0f), new Vector2(118f, 118f));
-            portrait.gameObject.AddComponent<Outline>().effectColor = Ink;
-            portrait.gameObject.AddComponent<Mask>().showMaskGraphic = true;
-            m_smallPortrait = portrait.GetComponent<Image>();
-            var face = ToyKit.UIImage("Face", portrait, Color.white);
-            ToyKit.Stretch(face);
-            face.offsetMin = new Vector2(4f, 4f);
-            face.offsetMax = new Vector2(-4f, -4f);
-            m_smallFace = face.GetComponent<Image>();
-            m_smallFace.preserveAspect = true;
-            m_smallFace.enabled = false;
+            var headerGo = new GameObject("SpeakerHeader", typeof(RectTransform));
+            headerGo.transform.SetParent(panel, false);
+            var plate = (RectTransform)headerGo.transform;
+            plate.anchorMin = plate.anchorMax = new Vector2(0f, 1f);
+            plate.pivot = new Vector2(0f, 0f);
+            plate.anchoredPosition = new Vector2(sideMargin, 6f);
+            plate.sizeDelta = new Vector2(640f, 52f);
+            m_smallPlate = plate;
 
-            var plate = ToyKit.UIRounded("Plate", panel, ToyKit.Palette[3], 14f);
-            ToyKit.Anchor(plate, new Vector2(0f, 1f), new Vector2(300f, -26f), new Vector2(260f, 44f));
-            m_smallName = ToyKit.UIText("Name", plate, m_font, "", 26f, Color.white);
+            m_smallName = ToyKit.UIText("Name", plate, m_font, "", 36f, m_bandTextColor);
+            m_smallName.alignment = TextAlignmentOptions.BottomLeft;
             m_smallName.fontStyle = FontStyles.Bold;
-            m_smallName.enableAutoSizing = true;
-            m_smallName.fontSizeMin = 14f;
-            m_smallName.fontSizeMax = 26f;
-            ToyKit.Stretch(m_smallName.rectTransform);
+            m_smallName.textWrappingMode = TextWrappingModes.NoWrap;
+            m_smallName.outlineWidth = Mathf.Max(0.15f, m_bandOutlineWidth);
+            m_smallName.outlineColor = new Color32(0, 0, 0, 235);
+            var nameShadow = m_smallName.gameObject.AddComponent<Shadow>();
+            nameShadow.effectColor = new Color(0f, 0f, 0f, 0.8f);
+            nameShadow.effectDistance = new Vector2(2f, -2f);
+            var nameRect = m_smallName.rectTransform;
+            nameRect.anchorMin = nameRect.anchorMax = new Vector2(0f, 0f);
+            nameRect.pivot = new Vector2(0f, 0f);
+            nameRect.anchoredPosition = new Vector2(0f, m_bandSpeakerLineHeight + 5f);
+            nameRect.sizeDelta = new Vector2(640f, 44f);
 
-            m_smallText = ToyKit.UIText("Text", panel, m_font, "", 30f, Ink);
+            var lineRect = ToyKit.UIImage("SpeakerLine", plate, m_narrationTextColor);
+            lineRect.anchorMin = lineRect.anchorMax = new Vector2(0f, 0f);
+            lineRect.pivot = new Vector2(0f, 0f);
+            lineRect.anchoredPosition = Vector2.zero;
+            lineRect.sizeDelta = new Vector2(180f, m_bandSpeakerLineHeight);
+            m_smallSpeakerLineRect = lineRect;
+            m_smallSpeakerLine = lineRect.GetComponent<Image>();
+
+            m_smallText = ToyKit.UIText("Text", panel, m_font, "", m_bandBodyFontSize, m_bandTextColor);
             m_smallText.alignment = TextAlignmentOptions.TopLeft;
             m_smallText.textWrappingMode = TextWrappingModes.Normal;
             m_smallText.enableAutoSizing = true;
-            m_smallText.fontSizeMin = 18f;
-            m_smallText.fontSizeMax = 30f;
+            m_smallText.fontSizeMin = 24f;
+            m_smallText.fontSizeMax = m_bandBodyFontSize;
+            m_smallText.lineSpacing = 8f;
+            m_smallText.outlineWidth = m_bandOutlineWidth;
+            m_smallText.outlineColor = new Color32(0, 0, 0, 235);
+            var bodyShadow = m_smallText.gameObject.AddComponent<Shadow>();
+            bodyShadow.effectColor = new Color(0f, 0f, 0f, 0.78f);
+            bodyShadow.effectDistance = new Vector2(2f, -2f);
             var textRect = m_smallText.rectTransform;
-            textRect.anchorMin = textRect.anchorMax = new Vector2(0f, 1f);
+            textRect.anchorMin = new Vector2(0f, 0f);
+            textRect.anchorMax = new Vector2(1f, 1f);
             textRect.pivot = new Vector2(0f, 1f);
-            textRect.anchoredPosition = new Vector2(185f, -70f);
-            textRect.sizeDelta = new Vector2(1120f, 86f);
+            textRect.offsetMin = new Vector2(sideMargin, 24f);
+            textRect.offsetMax = new Vector2(-sideMargin, -Mathf.Max(14f, gradH * 0.58f));
 
             m_smallGroup.alpha = 0f;
             panel.gameObject.SetActive(false);
+        }
+
+        // 必殺技ゲージ付近に出す短い指示文（ゲージ本体に被らないようすぐ上に浮かせる）
+        void BuildGaugeHint()
+        {
+            var panel = ToyKit.UIRounded("GaugeHint", m_root, new Color(0.05f, 0.05f, 0.09f, 0.90f), 16f);
+            panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 0f);
+            panel.pivot = new Vector2(0.5f, 0f);
+            panel.sizeDelta = new Vector2(540f, 84f);
+            panel.gameObject.AddComponent<Outline>().effectColor = new Color(1f, 0.80f, 0.22f, 0.92f);
+            m_gaugeHintPanel = panel;
+            m_gaugeHintGroup = panel.gameObject.AddComponent<CanvasGroup>();
+
+            m_gaugeHintText = ToyKit.UIText("Text", panel, m_font, "", 24f, m_bandTextColor);
+            m_gaugeHintText.alignment = TextAlignmentOptions.Center;
+            m_gaugeHintText.textWrappingMode = TextWrappingModes.Normal;
+            m_gaugeHintText.enableAutoSizing = true;
+            m_gaugeHintText.fontSizeMin = 17f;
+            m_gaugeHintText.fontSizeMax = 24f;
+            m_gaugeHintText.outlineWidth = 0.14f;
+            m_gaugeHintText.outlineColor = new Color32(0, 0, 0, 235);
+            ToyKit.Stretch(m_gaugeHintText.rectTransform);
+            m_gaugeHintText.rectTransform.offsetMin = new Vector2(18f, 10f);
+            m_gaugeHintText.rectTransform.offsetMax = new Vector2(-18f, -10f);
+
+            m_gaugeHintGroup.alpha = 0f;
+            panel.gameObject.SetActive(false);
+        }
+
+        // 勝利時の短い演出バナー（勝者名を大きく表示）
+        void BuildVictoryBanner()
+        {
+            var band = ToyKit.UIImage("VictoryBanner", m_root, new Color(0.04f, 0.04f, 0.07f, 0.78f));
+            band.anchorMin = new Vector2(0f, 0.5f);
+            band.anchorMax = new Vector2(1f, 0.5f);
+            band.pivot = new Vector2(0.5f, 0.5f);
+            band.anchoredPosition = new Vector2(0f, 16f);
+            band.sizeDelta = new Vector2(0f, 220f);
+            m_victoryPanel = band;
+            m_victoryGroup = band.gameObject.AddComponent<CanvasGroup>();
+            m_victoryGroup.blocksRaycasts = false;
+
+            var accent = ToyKit.UIImage("Accent", band, new Color(0.95f, 0.30f, 0.22f, 1f));
+            accent.anchorMin = new Vector2(0f, 0f);
+            accent.anchorMax = new Vector2(1f, 0f);
+            accent.pivot = new Vector2(0.5f, 0f);
+            accent.anchoredPosition = Vector2.zero;
+            accent.sizeDelta = new Vector2(0f, 6f);
+            m_victoryAccent = accent.GetComponent<Image>();
+
+            m_victorySub = ToyKit.UIText("Sub", band, m_font, "VICTORY!", 34f, new Color(1f, 0.88f, 0.42f, 1f));
+            m_victorySub.fontStyle = FontStyles.Bold;
+            m_victorySub.outlineWidth = 0.18f;
+            m_victorySub.outlineColor = new Color32(10, 6, 4, 255);
+            ToyKit.Anchor(m_victorySub.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 56f), new Vector2(1400f, 52f));
+
+            m_victoryMain = ToyKit.UIText("Winner", band, m_font, "", 96f, Color.white);
+            m_victoryMain.fontStyle = FontStyles.Bold;
+            m_victoryMain.outlineWidth = 0.24f;
+            m_victoryMain.outlineColor = new Color32(10, 6, 4, 255);
+            m_victoryMain.enableAutoSizing = true;
+            m_victoryMain.fontSizeMin = 44f;
+            m_victoryMain.fontSizeMax = 96f;
+            ToyKit.Anchor(m_victoryMain.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -18f), new Vector2(1600f, 130f));
+
+            m_victoryGroup.alpha = 0f;
+            band.gameObject.SetActive(false);
         }
 
         void BuildNews()
@@ -530,33 +854,37 @@ namespace Yurube.Story
             var line = ToyKit.UIImage("Line", panel, Ink);
             ToyKit.Anchor(line, new Vector2(0.5f, 1f), new Vector2(0f, -92f), new Vector2(1180f, 3f));
 
-            m_newsHeadline = ToyKit.UIText("Headline", panel, m_font, "", 54f, Ink);
+            m_newsHeadline = ToyKit.UIText("Headline", panel, m_font, "", 68f, Ink);
             m_newsHeadline.alignment = TextAlignmentOptions.Left;
             m_newsHeadline.fontStyle = FontStyles.Bold;
             m_newsHeadline.textWrappingMode = TextWrappingModes.Normal;
             m_newsHeadline.enableAutoSizing = true;
-            m_newsHeadline.fontSizeMin = 24f;
-            m_newsHeadline.fontSizeMax = 54f;
+            m_newsHeadline.fontSizeMin = 28f;
+            m_newsHeadline.fontSizeMax = 68f;
             var headRect = m_newsHeadline.rectTransform;
             headRect.anchorMin = headRect.anchorMax = new Vector2(0f, 1f);
             headRect.pivot = new Vector2(0f, 1f);
-            headRect.anchoredPosition = new Vector2(60f, -120f);
-            headRect.sizeDelta = new Vector2(1180f, 130f);
+            headRect.anchoredPosition = new Vector2(60f, -110f);
+            headRect.sizeDelta = new Vector2(1180f, 148f);
+            m_newsHeadlineGroup = m_newsHeadline.gameObject.AddComponent<CanvasGroup>();
 
             // 1枚絵（空なら新聞用の絵を作る）
             var frame = ToyKit.UIRounded("Image", panel, new Color(0.88f, 0.84f, 0.78f, 1f), 10f);
-            ToyKit.Anchor(frame, new Vector2(0.5f, 1f), new Vector2(0f, -430f), new Vector2(1180f, 320f));
+            ToyKit.Anchor(frame, new Vector2(0.5f, 1f), new Vector2(0f, -438f), new Vector2(1180f, 300f));
             m_newsImage = frame.GetComponent<Image>();
+            m_newsImageGroup = frame.gameObject.AddComponent<CanvasGroup>();
 
             // 写真のキャプション（画像の下端に重ねる）
             var captionBg = ToyKit.UIImage("CaptionBg", panel, new Color(0.07f, 0.06f, 0.05f, 0.72f));
             captionBg.pivot = new Vector2(0f, 1f);
-            ToyKit.Anchor(captionBg, new Vector2(0f, 1f), new Vector2(66f, -552f), new Vector2(320f, 34f));
+            ToyKit.Anchor(captionBg, new Vector2(0f, 1f), new Vector2(66f, -550f), new Vector2(320f, 34f));
             m_newsCaptionBg = captionBg.gameObject;
+            m_newsCaptionBgGroup = m_newsCaptionBg.AddComponent<CanvasGroup>();
             m_newsCaption = ToyKit.UIText("Caption", panel, m_font, "", 24f, Color.white);
             m_newsCaption.alignment = TextAlignmentOptions.Left;
             m_newsCaption.rectTransform.pivot = new Vector2(0f, 1f);
-            ToyKit.Anchor(m_newsCaption.rectTransform, new Vector2(0f, 1f), new Vector2(80f, -556f), new Vector2(300f, 30f));
+            ToyKit.Anchor(m_newsCaption.rectTransform, new Vector2(0f, 1f), new Vector2(80f, -554f), new Vector2(300f, 30f));
+            m_newsCaptionGroup = m_newsCaption.gameObject.AddComponent<CanvasGroup>();
             m_newsCaptionBg.SetActive(false);
             m_newsCaption.gameObject.SetActive(false);
 
@@ -569,33 +897,34 @@ namespace Yurube.Story
             var bodyRect = m_newsBody.rectTransform;
             bodyRect.anchorMin = bodyRect.anchorMax = new Vector2(0f, 1f);
             bodyRect.pivot = new Vector2(0f, 1f);
-            bodyRect.anchoredPosition = new Vector2(60f, -610f);
-            bodyRect.sizeDelta = new Vector2(1180f, 100f);
+            bodyRect.anchoredPosition = new Vector2(60f, -606f);
+            bodyRect.sizeDelta = new Vector2(1180f, 94f);
+            m_newsBodyGroup = m_newsBody.gameObject.AddComponent<CanvasGroup>();
 
-            // 紙面の隅の小さな囲み記事（最終章）。subBody があるときだけ出す
+            // 紙面の隅の小さな囲み記事（subBody があるときだけ出す。大見出しより小さく控える）
             var subBg = ToyKit.UIRounded("SubArticle", panel, new Color(0.97f, 0.94f, 0.87f, 1f), 10f);
             subBg.pivot = new Vector2(0f, 1f);
-            ToyKit.Anchor(subBg, new Vector2(0f, 1f), new Vector2(60f, -716f), new Vector2(640f, 96f));
+            ToyKit.Anchor(subBg, new Vector2(0f, 1f), new Vector2(60f, -720f), new Vector2(540f, 82f));
             subBg.gameObject.AddComponent<Outline>().effectColor = Ink;
             m_newsSubBg = subBg;
-            m_newsSubHeader = ToyKit.UIText("SubHeader", subBg, m_font, "", 26f, Ink);
+            m_newsSubHeader = ToyKit.UIText("SubHeader", subBg, m_font, "", 22f, Ink);
             m_newsSubHeader.alignment = TextAlignmentOptions.TopLeft;
             m_newsSubHeader.fontStyle = FontStyles.Bold;
             m_newsSubHeader.textWrappingMode = TextWrappingModes.NoWrap;
             m_newsSubHeader.rectTransform.anchorMin = m_newsSubHeader.rectTransform.anchorMax = new Vector2(0f, 1f);
             m_newsSubHeader.rectTransform.pivot = new Vector2(0f, 1f);
             m_newsSubHeader.rectTransform.anchoredPosition = new Vector2(14f, -8f);
-            m_newsSubHeader.rectTransform.sizeDelta = new Vector2(612f, 30f);
-            m_newsSubBody = ToyKit.UIText("SubBody", subBg, m_font, "", 20f, Ink);
+            m_newsSubHeader.rectTransform.sizeDelta = new Vector2(512f, 26f);
+            m_newsSubBody = ToyKit.UIText("SubBody", subBg, m_font, "", 17f, Ink);
             m_newsSubBody.alignment = TextAlignmentOptions.TopLeft;
             m_newsSubBody.textWrappingMode = TextWrappingModes.Normal;
             m_newsSubBody.enableAutoSizing = true;
-            m_newsSubBody.fontSizeMin = 14f;
-            m_newsSubBody.fontSizeMax = 20f;
+            m_newsSubBody.fontSizeMin = 13f;
+            m_newsSubBody.fontSizeMax = 17f;
             m_newsSubBody.rectTransform.anchorMin = m_newsSubBody.rectTransform.anchorMax = new Vector2(0f, 1f);
             m_newsSubBody.rectTransform.pivot = new Vector2(0f, 1f);
-            m_newsSubBody.rectTransform.anchoredPosition = new Vector2(14f, -38f);
-            m_newsSubBody.rectTransform.sizeDelta = new Vector2(612f, 52f);
+            m_newsSubBody.rectTransform.anchoredPosition = new Vector2(14f, -34f);
+            m_newsSubBody.rectTransform.sizeDelta = new Vector2(512f, 42f);
             subBg.gameObject.SetActive(false);
 
             m_newsGroup.alpha = 0f;
@@ -629,12 +958,11 @@ namespace Yurube.Story
             m_smallPanel.gameObject.SetActive(false);
             UpdateHint(HintText);
             m_hintGroup.gameObject.SetActive(true);
-            m_hintGroup.alpha = 1f;
-            // フェードインの前に最初の行を入れておく（空のウィンドウが一瞬出ないように）
+            m_hintGroup.alpha = 0f;
+            // フェードインの前に最初の行を入れておく（空の帯が一瞬出ないように）
             var first = FirstLine(lines);
             if (first != null) PrepareLine(chapter, first, true);
-            yield return Fade(m_dim, 0f, m_dimAlpha, 0.2f);
-            yield return FadeGroup(m_bigGroup, 0f, 1f, 0.15f);
+            yield return FadeBandAndHint(0f, 1f, m_bandFadeSeconds);
 
             IList<StoryLine> currentLines = lines;
             int index = 0;
@@ -701,16 +1029,15 @@ namespace Yurube.Story
             }
             m_choiceShowing = false;
             UpdateHint(HintText);
+            yield return FadeBandAndHint(m_bigGroup.alpha, 0f, m_bandFadeSeconds);
             m_hintGroup.alpha = 0f;
             m_hintGroup.gameObject.SetActive(false);
-            yield return FadeGroup(m_bigGroup, m_bigGroup.alpha, 0f, 0.15f);
-            yield return Fade(m_dim, m_dim.color.a, 0f, 0.2f);
             m_bigPanel.gameObject.SetActive(false);
             m_bigShowing = false;
             SpecialGaugeHUD.Suppressed = gaugeWasSuppressed;
         }
 
-        // 会話中の場面転換などで、大きいウィンドウとヒントを一時的に隠す／戻す
+        // 会話中の場面転換などで、会話帯とヒントを一時的に隠す／戻す
         public void SetBigVisible(bool visible)
         {
             if (m_bigGroup != null) m_bigGroup.alpha = visible ? 1f : 0f;
@@ -720,12 +1047,20 @@ namespace Yurube.Story
                 m_hintGroup.alpha = visible ? 1f : 0f;
                 m_hintGroup.gameObject.SetActive(visible);
             }
-            if (m_dim != null)
+        }
+
+        IEnumerator FadeBandAndHint(float from, float to, float time)
+        {
+            float dur = Mathf.Max(0.01f, time);
+            for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / dur)
             {
-                var c = m_dim.color;
-                c.a = visible ? m_dimAlpha : 0f;
-                m_dim.color = c;
+                float a = Mathf.Lerp(from, to, Mathf.Clamp01(t));
+                if (m_bigGroup != null) m_bigGroup.alpha = a;
+                if (m_hintGroup != null) m_hintGroup.alpha = a;
+                yield return null;
             }
+            if (m_bigGroup != null) m_bigGroup.alpha = to;
+            if (m_hintGroup != null) m_hintGroup.alpha = to;
         }
 
         // キャラ解放の簡易バナーを表示する（例：「だるきんぐが使えるようになった！」）
@@ -915,76 +1250,25 @@ namespace Yurube.Story
             m_dimAlpha = Mathf.Clamp01(alpha);
         }
 
-        // 試合のない章（プロローグ等）向けに、背景カットシーンを遮らないよう会話ウィンドウを画面最下部に小さく配置する
+        // 全場面で共通の「暗い半透明の帯」スタイルを使用するため、場面ごとのレイアウト切替は行わない（互換用）
         public void SetCompactBottomLayout(bool compact)
         {
             Build();
-            m_compactLayout = compact;
-            ApplyBigPanelLayout(hidePortrait: false);
         }
 
-        void ApplyBigPanelLayout(bool hidePortrait)
-        {
-            if (m_bigPanel == null) return;
-            var bg = m_bigPanel.GetComponent<Image>();
-            if (m_compactLayout)
-            {
-                if (bg != null) bg.color = new Color(PanelColor.r, PanelColor.g, PanelColor.b, 0.90f);
-                ToyKit.Anchor(m_bigPanel, new Vector2(0.5f, 0f), new Vector2(0f, 96f), new Vector2(1500f, 200f));
-                if (m_portrait != null)
-                    ToyKit.Anchor(m_portrait.rectTransform, new Vector2(0f, 0.5f), new Vector2(105f, 0f), new Vector2(144f, 144f));
-                if (m_bigPlate != null)
-                    ToyKit.Anchor(m_bigPlate, new Vector2(0f, 1f), new Vector2(hidePortrait ? 206f : 360f, -38f), new Vector2(320f, 48f));
-                if (m_bigText != null)
-                {
-                    var textRect = m_bigText.rectTransform;
-                    textRect.anchorMin = textRect.anchorMax = new Vector2(0f, 1f);
-                    textRect.pivot = new Vector2(0f, 1f);
-                    float left = hidePortrait ? 48f : 204f;
-                    textRect.anchoredPosition = new Vector2(left, -72f);
-                    textRect.sizeDelta = new Vector2(1500f - left - 44f, 114f);
-                }
-                if (m_choiceRoot != null)
-                    ToyKit.Anchor(m_choiceRoot, new Vector2(0.5f, 0f), new Vector2(220f, 316f), m_choiceRoot.sizeDelta);
-            }
-            else
-            {
-                if (bg != null) bg.color = PanelColor;
-                ToyKit.Anchor(m_bigPanel, new Vector2(0.5f, 0f), new Vector2(0f, 280f), new Vector2(1460f, 340f));
-                if (m_portrait != null)
-                    ToyKit.Anchor(m_portrait.rectTransform, new Vector2(0f, 0.5f), new Vector2(140f, 20f), new Vector2(210f, 210f));
-                if (m_bigPlate != null)
-                    ToyKit.Anchor(m_bigPlate, new Vector2(0f, 1f), new Vector2(hidePortrait ? 226f : 300f, -46f), new Vector2(340f, 62f));
-                if (m_bigText != null)
-                {
-                    var textRect = m_bigText.rectTransform;
-                    textRect.anchorMin = textRect.anchorMax = new Vector2(0f, 1f);
-                    textRect.pivot = new Vector2(0f, 1f);
-                    float left = hidePortrait ? 60f : 300f;
-                    textRect.anchoredPosition = new Vector2(left, -100f);
-                    textRect.sizeDelta = new Vector2(1460f - left - 40f, 190f);
-                }
-                if (m_choiceRoot != null)
-                    ToyKit.Anchor(m_choiceRoot, new Vector2(0.5f, 0f), new Vector2(220f, 642f), m_choiceRoot.sizeDelta);
-            }
-        }
-
-        // 対戦中の「いま何をすればいいか」を上に出す（操作のあいだ残す）
+        // 対戦中の「いま何をすればいいか」を上に出す（操作のあいだ残す・キャラ名タグなし）
         public void ShowObjective(StoryChapter chapter, string speakerId, string text)
         {
             if (string.IsNullOrEmpty(text)) return;
             Build();
-            m_objectiveName.text = StoryData.SpeakerName(chapter, speakerId);
-            var tag = m_objectiveName.transform.parent.GetComponent<Image>();
-            tag.color = StoryData.SpeakerColor(chapter, speakerId, ToyKit.Palette[3]);
-            tag.gameObject.SetActive(!string.IsNullOrEmpty(speakerId));
-            m_objectiveText.text = text;
+            m_objectiveEmphasis = false;
+            StoryButtonPrompt.Apply(m_objectiveText, text, () => m_objectiveText.ForceMeshUpdate());
             m_objectivePanel.localScale = Vector3.one;
             m_objectivePanel.gameObject.SetActive(true);
             m_objectiveGroup.alpha = 1f;
         }
 
-        // 操作バナーを点滅させて目立たせる（連鎖が起きないときの強調）
+        // 操作バナーを点滅させて目立たせる（連鎖が起きないとき・無操作時のヒント強調）
         public void SetObjectiveEmphasis(bool on)
         {
             m_objectiveEmphasis = on;
@@ -1000,8 +1284,107 @@ namespace Yurube.Story
             m_objectivePanel.gameObject.SetActive(false);
         }
 
+        // プレイヤーの必殺技ゲージ真上に短い説明を出す
+        public void ShowGaugeHint(MatchPlayer player, string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            Build();
+            m_gaugeHintPlayer = player;
+            StoryButtonPrompt.Apply(m_gaugeHintText, text, () => m_gaugeHintText.ForceMeshUpdate());
+            UpdateGaugeHintPosition();
+            m_gaugeHintPanel.gameObject.SetActive(true);
+            m_gaugeHintGroup.alpha = 1f;
+        }
+
+        public void HideGaugeHint()
+        {
+            m_gaugeHintPlayer = null;
+            if (m_gaugeHintPanel == null) return;
+            m_gaugeHintGroup.alpha = 0f;
+            m_gaugeHintPanel.gameObject.SetActive(false);
+        }
+
+        void UpdateGaugeHintPosition()
+        {
+            if (m_gaugeHintPanel == null) return;
+            Vector2 barPos = new Vector2(0f, 190f);
+            Vector2 barSize = new Vector2(300f, 18f);
+            if (m_gaugeHintPlayer != null && Nakahira.SpecialGaugeHud.Instance != null)
+            {
+                Nakahira.SpecialGaugeHud.Instance.TryGetBarRect(m_gaugeHintPlayer, out barPos, out barSize);
+            }
+            float halfW = m_gaugeHintPanel.sizeDelta.x * 0.5f;
+            float clampedX = Mathf.Clamp(barPos.x, -960f + halfW + 24f, 960f - halfW - 24f);
+            m_gaugeHintPanel.anchoredPosition = new Vector2(clampedX, barPos.y + barSize.y + 16f);
+        }
+
+        // 勝者名を大きく出す短い勝利演出
+        public IEnumerator PlayVictoryBanner(string winnerName, Color accentColor, float seconds = 1.6f)
+        {
+            Build();
+            m_victoryMain.text = string.IsNullOrEmpty(winnerName) ? "勝利！" : $"{winnerName} 勝利！";
+            m_victorySub.text = "WINNER";
+            if (m_victoryAccent != null) m_victoryAccent.color = accentColor;
+            m_victoryPanel.gameObject.SetActive(true);
+            m_victoryPanel.localScale = new Vector3(1f, 0.85f, 1f);
+            m_victoryGroup.alpha = 0f;
+
+            float inDur = 0.2f;
+            float elapsed = 0f;
+            while (elapsed < inDur)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float u = Mathf.Clamp01(elapsed / inDur);
+                m_victoryGroup.alpha = u;
+                m_victoryPanel.localScale = new Vector3(1f, Mathf.Lerp(0.85f, 1f, u), 1f);
+                yield return null;
+            }
+            m_victoryGroup.alpha = 1f;
+            m_victoryPanel.localScale = Vector3.one;
+
+            yield return new WaitForSecondsRealtime(Mathf.Max(0.3f, seconds));
+            yield return FadeGroup(m_victoryGroup, 1f, 0f, 0.22f);
+            m_victoryPanel.gameObject.SetActive(false);
+        }
+
+        // 会話→試合の間に出す試合カード（「七転高校 練習試合」等）
+        public IEnumerator PlayMatchCard(string title, string subtitle, float totalSeconds = 1.5f)
+        {
+            if (string.IsNullOrEmpty(title)) yield break;
+            Build();
+            m_matchCardTitle.text = title;
+            m_matchCardSub.text = string.IsNullOrEmpty(subtitle) ? "" : subtitle;
+            m_matchCardSub.gameObject.SetActive(!string.IsNullOrEmpty(subtitle));
+            m_matchCardPanel.gameObject.SetActive(true);
+            m_matchCardPanel.localScale = new Vector3(1f, 0.90f, 1f);
+
+            const float inDur = 0.22f;
+            const float outDur = 0.22f;
+            float holdDur = Mathf.Max(0.25f, totalSeconds - inDur - outDur);
+
+            float elapsed = 0f;
+            while (elapsed < inDur)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / inDur));
+                m_matchCardGroup.alpha = u;
+                m_matchCardPanel.localScale = new Vector3(1f, Mathf.Lerp(0.90f, 1f, u), 1f);
+                yield return null;
+            }
+            m_matchCardGroup.alpha = 1f;
+            m_matchCardPanel.localScale = Vector3.one;
+
+            yield return new WaitForSecondsRealtime(holdDur);
+            yield return FadeGroup(m_matchCardGroup, 1f, 0f, outDur);
+            m_matchCardPanel.gameObject.SetActive(false);
+        }
+
         void Update()
         {
+            if (m_gaugeHintPanel != null && m_gaugeHintPanel.gameObject.activeSelf)
+            {
+                UpdateGaugeHintPosition();
+            }
             if (!m_objectiveEmphasis || m_objectivePanel == null || !m_objectivePanel.gameObject.activeSelf) return;
             float s = 1f + 0.035f * Mathf.Sin(Time.unscaledTime * 6f);
             m_objectivePanel.localScale = new Vector3(s, s, 1f);
@@ -1080,7 +1463,8 @@ namespace Yurube.Story
             m_smallShowing = true;
 
             ApplySpeaker(chapter, speakerId, big: false, hidePortrait: false);
-            m_smallText.text = text;
+            m_smallText.maxVisibleCharacters = int.MaxValue;
+            StoryButtonPrompt.Apply(m_smallText, text, () => m_smallText.ForceMeshUpdate());
             m_smallPanel.gameObject.SetActive(true);
             yield return FadeGroup(m_smallGroup, m_smallGroup.alpha, 1f, 0.12f);
 
@@ -1135,9 +1519,8 @@ namespace Yurube.Story
             m_newsHeadline.text = paper.headline;
             m_newsBody.text = paper.body;
 
-            // 画像が指定されていなければ、新聞用のイラストをコードで描く
-            Sprite art = string.IsNullOrEmpty(paper.image) ? null : Resources.Load<Sprite>(paper.image);
-            if (art == null) art = StoryNewspaperArt.Create(paper.art);
+            // 画像が指定されていなければ、新聞用のイラストをコードで描く（外部オーバーライドも優先）
+            Sprite art = StoryNewspaperArt.Resolve(paper.art, paper.image);
             m_newsImage.sprite = art;
             m_newsImage.color = Color.white;
             m_newsImage.type = Image.Type.Simple;
@@ -1157,6 +1540,10 @@ namespace Yurube.Story
                 m_newsSubBody.text = string.IsNullOrEmpty(paper.subBody) ? "" : paper.subBody;
             }
 
+            m_newsPanel.anchoredPosition = new Vector2(460f, 0f);
+            m_newsPanel.localRotation = Quaternion.identity;
+            m_newsGroup.alpha = 0f;
+            SetNewspaperPartsAlpha(1f, 1f, 1f);
             m_newsPanel.gameObject.SetActive(true);
             if (hasCaption)
             {
@@ -1172,7 +1559,16 @@ namespace Yurube.Story
             bool gaugeWasSuppressed = SpecialGaugeHUD.Suppressed;
             SpecialGaugeHUD.Suppressed = true;
             yield return Fade(m_dim, m_dim.color.a, 0.55f, 0.2f);
-            yield return FadeGroup(m_newsGroup, 0f, 1f, 0.2f);
+            const float slideSeconds = 0.34f;
+            for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / slideSeconds)
+            {
+                float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t));
+                m_newsGroup.alpha = u;
+                m_newsPanel.anchoredPosition = Vector2.Lerp(new Vector2(460f, 0f), Vector2.zero, u);
+                yield return null;
+            }
+            m_newsGroup.alpha = 1f;
+            m_newsPanel.anchoredPosition = Vector2.zero;
 
             // 決定で閉じる（B でも閉じる）
             while (true)
@@ -1186,6 +1582,261 @@ namespace Yurube.Story
             yield return FadeGroup(m_newsGroup, 1f, 0f, 0.2f);
             m_newsPanel.gameObject.SetActive(false);
             m_dim.color = new Color(m_dim.color.r, m_dim.color.g, m_dim.color.b, 0f);
+            m_bigShowing = false;
+            SpecialGaugeHUD.Suppressed = gaugeWasSuppressed;
+        }
+
+        void SetNewspaperPartsAlpha(float headlineAlpha, float imageAlpha, float bodyAlpha)
+        {
+            if (m_newsHeadlineGroup != null) m_newsHeadlineGroup.alpha = Mathf.Clamp01(headlineAlpha);
+            if (m_newsImageGroup != null) m_newsImageGroup.alpha = Mathf.Clamp01(imageAlpha);
+            if (m_newsCaptionBgGroup != null) m_newsCaptionBgGroup.alpha = Mathf.Clamp01(imageAlpha);
+            if (m_newsCaptionGroup != null) m_newsCaptionGroup.alpha = Mathf.Clamp01(imageAlpha);
+            if (m_newsBodyGroup != null) m_newsBodyGroup.alpha = Mathf.Clamp01(bodyAlpha);
+        }
+
+        // プロローグ用：自動送り1行表示（Aで全文／即送り、Bでスキップ）
+        // maxFadeInSeconds: フェードイン時間の上限指定（例：「父さん！！」は 0.12 秒以内）
+        // emphasisPop: 表示直後に文字を 1.0 → 1.05 → 1.0（0.15秒）でわずかにスケール強調する
+        public IEnumerator PlayAutoLine(StoryChapter chapter, StoryLine line, float totalSeconds,
+                                        bool allowSkip = true, float maxFadeInSeconds = -1f, bool emphasisPop = false)
+        {
+            if (line == null) yield break;
+            Build();
+            m_bigShowing = true;
+            m_skipped = false;
+
+            bool gaugeWasSuppressed = SpecialGaugeHUD.Suppressed;
+            SpecialGaugeHUD.Suppressed = true;
+
+            m_smallPanel.gameObject.SetActive(false);
+            m_bigPanel.gameObject.SetActive(true);
+            UpdateHint(HintText);
+            m_hintGroup.gameObject.SetActive(true);
+            m_hintGroup.alpha = 0f;
+
+            PrepareLine(chapter, line, big: true);
+            // 最終文字色は必ず不透明度100%の生成り(#F5EEDC)を保証する
+            if (!line.direction && !string.IsNullOrEmpty(line.speaker))
+            {
+                m_bigText.color = new Color(m_bandTextColor.r, m_bandTextColor.g, m_bandTextColor.b, 1f);
+            }
+            m_bigText.rectTransform.localScale = Vector3.one;
+            m_bigGroup.alpha = 0f;
+
+            // 帯とヒントをフェードイン（maxFadeInSeconds 指定時はその上限以内）
+            float elapsed = 0f;
+            float fadeSec = Mathf.Max(0.02f, m_bandFadeSeconds);
+            float fadeInSec = maxFadeInSeconds > 0.01f ? Mathf.Min(fadeSec, maxFadeInSeconds) : fadeSec;
+            while (elapsed < fadeInSec)
+            {
+                if (allowSkip && SkipPressed()) { m_skipped = true; break; }
+                elapsed += Time.unscaledDeltaTime;
+                float a = Mathf.Clamp01(elapsed / fadeInSec);
+                m_bigGroup.alpha = a;
+                m_hintGroup.alpha = a;
+                yield return null;
+            }
+            m_bigGroup.alpha = 1f;
+            m_hintGroup.alpha = 1f;
+
+            if (!m_skipped)
+            {
+                int totalChars = m_bigText.textInfo.characterCount;
+                float shown = 0f;
+                float lineTime = fadeInSec;
+                float popElapsed = 0f;
+                const float popDuration = 0.15f;
+                bool instantFinish = false;
+
+                // 文字送り（emphasisPop 指定時は表示直後に 1.0 → 1.05 → 1.0 を 0.15 秒で実行）
+                while (shown < totalChars)
+                {
+                    if (allowSkip && SkipPressed()) { m_skipped = true; break; }
+                    if (AdvancePressed())
+                    {
+                        m_bigText.maxVisibleCharacters = totalChars;
+                        break;
+                    }
+                    float dt = Time.unscaledDeltaTime;
+                    lineTime += dt;
+                    shown += m_charsPerSecond * dt;
+                    m_bigText.maxVisibleCharacters = Mathf.Clamp(Mathf.FloorToInt(shown), 0, totalChars);
+                    if (emphasisPop && popElapsed < popDuration)
+                    {
+                        popElapsed += dt;
+                        float pu = Mathf.Clamp01(popElapsed / popDuration);
+                        float s = 1f + 0.05f * Mathf.Sin(pu * Mathf.PI);
+                        m_bigText.rectTransform.localScale = Vector3.one * s;
+                    }
+                    yield return null;
+                }
+                m_bigText.maxVisibleCharacters = totalChars;
+
+                if (!m_skipped)
+                {
+                    // 残り時間を自動待機（最低0.45秒は読めるように確保。Aで即送り）
+                    float holdTarget = Mathf.Max(0.45f, Mathf.Max(0.6f, totalSeconds) - lineTime - fadeSec);
+                    float held = 0f;
+                    while (held < holdTarget && !instantFinish)
+                    {
+                        if (allowSkip && SkipPressed()) { m_skipped = true; break; }
+                        if (AdvancePressed()) { instantFinish = true; break; }
+                        float dt = Time.unscaledDeltaTime;
+                        held += dt;
+                        if (emphasisPop && popElapsed < popDuration)
+                        {
+                            popElapsed += dt;
+                            float pu = Mathf.Clamp01(popElapsed / popDuration);
+                            float s = 1f + 0.05f * Mathf.Sin(pu * Mathf.PI);
+                            m_bigText.rectTransform.localScale = Vector3.one * s;
+                        }
+                        else if (emphasisPop)
+                        {
+                            m_bigText.rectTransform.localScale = Vector3.one;
+                        }
+                        yield return null;
+                    }
+                }
+            }
+
+            m_bigText.rectTransform.localScale = Vector3.one;
+            if (m_skipped)
+            {
+                m_bigGroup.alpha = 0f;
+                m_hintGroup.alpha = 0f;
+            }
+            else
+            {
+                yield return FadeBandAndHint(m_bigGroup.alpha, 0f, fadeSec);
+            }
+            m_bigPanel.gameObject.SetActive(false);
+            m_hintGroup.alpha = 0f;
+            m_hintGroup.gameObject.SetActive(false);
+            m_bigShowing = false;
+            SpecialGaugeHUD.Suppressed = gaugeWasSuppressed;
+        }
+
+        // プロローグ用：紙の音とともにスライドインし、見出し→写真→本文を0.5秒ずつフェードする自動進行だるま新聞
+        public IEnumerator PlayPreludeNewspaper(StoryNewspaper paper, Sprite overridePhoto,
+                                                float totalSeconds, float stepFadeSeconds,
+                                                Action onSlideInSe = null,
+                                                bool keepVisibleOnEnd = false)
+        {
+            if (paper == null || string.IsNullOrEmpty(paper.headline)) yield break;
+            Build();
+            m_bigShowing = true;
+            m_skipped = false;
+
+            m_newsHeader.text = string.IsNullOrEmpty(paper.header) ? "だるま新聞（号外）" : paper.header;
+            m_newsHeadline.text = paper.headline;
+            m_newsBody.text = paper.body;
+
+            Sprite art = overridePhoto;
+            if (art == null && !string.IsNullOrEmpty(paper.image)) art = Resources.Load<Sprite>(paper.image);
+            if (art == null) art = StoryNewspaperArt.Create(paper.art);
+            m_newsImage.sprite = art;
+            m_newsImage.color = Color.white;
+            m_newsImage.type = Image.Type.Simple;
+            m_newsImage.preserveAspect = true;
+
+            bool hasCaption = !string.IsNullOrEmpty(paper.caption);
+            m_newsCaption.text = hasCaption ? paper.caption : "";
+            m_newsCaption.gameObject.SetActive(hasCaption);
+            m_newsCaptionBg.SetActive(hasCaption);
+
+            bool hasSub = !string.IsNullOrEmpty(paper.subHeader) || !string.IsNullOrEmpty(paper.subBody);
+            m_newsSubBg.gameObject.SetActive(hasSub);
+            if (hasSub)
+            {
+                m_newsSubHeader.text = string.IsNullOrEmpty(paper.subHeader) ? "囲み記事" : paper.subHeader;
+                m_newsSubBody.text = string.IsNullOrEmpty(paper.subBody) ? "" : paper.subBody;
+            }
+
+            m_newsPanel.gameObject.SetActive(true);
+            if (hasCaption)
+            {
+                m_newsCaption.ForceMeshUpdate();
+                float captionWidth = Mathf.Clamp(m_newsCaption.preferredWidth + 36f, 220f, 1080f);
+                ((RectTransform)m_newsCaptionBg.transform).sizeDelta = new Vector2(captionWidth, 34f);
+                m_newsCaption.rectTransform.sizeDelta = new Vector2(captionWidth - 20f, 30f);
+            }
+
+            UpdateHint(HintText);
+            m_hintGroup.gameObject.SetActive(true);
+            m_hintGroup.alpha = 1f;
+            bool gaugeWasSuppressed = SpecialGaugeHUD.Suppressed;
+            SpecialGaugeHUD.Suppressed = true;
+
+            // スライドイン開始位置＆各要素は非表示から開始
+            Vector2 startPos = new Vector2(0f, -900f);
+            m_newsPanel.anchoredPosition = startPos;
+            m_newsPanel.localRotation = Quaternion.Euler(0f, 0f, -3.5f);
+            m_newsGroup.alpha = 1f;
+            SetNewspaperPartsAlpha(0f, 0f, 0f);
+            m_dim.color = new Color(m_dim.color.r, m_dim.color.g, m_dim.color.b, 0.72f);
+
+            onSlideInSe?.Invoke();
+
+            float step = Mathf.Max(0.15f, stepFadeSeconds);
+            float slideSec = 0.42f;
+            float total = Mathf.Max(slideSec + step * 3f + 0.5f, totalSeconds);
+            float elapsed = 0f;
+            bool revealAllNow = false;
+            bool exitNow = false;
+
+            while (elapsed < total && !exitNow)
+            {
+                if (SkipPressed())
+                {
+                    exitNow = true;
+                    break;
+                }
+                if (AdvancePressed())
+                {
+                    bool fullyShown = revealAllNow || elapsed >= slideSec + step * 3f;
+                    if (!fullyShown)
+                    {
+                        revealAllNow = true;
+                        m_newsPanel.anchoredPosition = Vector2.zero;
+                        m_newsPanel.localRotation = Quaternion.identity;
+                        SetNewspaperPartsAlpha(1f, 1f, 1f);
+                    }
+                    else
+                    {
+                        exitNow = true;
+                        break;
+                    }
+                }
+
+                elapsed += Time.unscaledDeltaTime;
+                if (!revealAllNow)
+                {
+                    float slideU = Mathf.Clamp01(elapsed / slideSec);
+                    float ease = 1f - Mathf.Pow(1f - slideU, 3f);
+                    m_newsPanel.anchoredPosition = Vector2.Lerp(startPos, Vector2.zero, ease);
+                    m_newsPanel.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(-3.5f, 0f, ease));
+
+                    float tAfterSlide = elapsed - slideSec;
+                    float aHead = Mathf.Clamp01(tAfterSlide / step);
+                    float aImg = Mathf.Clamp01((tAfterSlide - step) / step);
+                    float aBody = Mathf.Clamp01((tAfterSlide - step * 2f) / step);
+                    SetNewspaperPartsAlpha(aHead, aImg, aBody);
+                }
+                yield return null;
+            }
+
+            m_hintGroup.alpha = 0f;
+            m_hintGroup.gameObject.SetActive(false);
+            m_newsPanel.anchoredPosition = Vector2.zero;
+            m_newsPanel.localRotation = Quaternion.identity;
+            SetNewspaperPartsAlpha(1f, 1f, 1f);
+            if (!keepVisibleOnEnd)
+            {
+                m_newsGroup.alpha = 0f;
+                m_newsPanel.gameObject.SetActive(false);
+                m_dim.color = new Color(m_dim.color.r, m_dim.color.g, m_dim.color.b, 0f);
+            }
             m_bigShowing = false;
             SpecialGaugeHUD.Suppressed = gaugeWasSuppressed;
         }
@@ -1204,24 +1855,23 @@ namespace Yurube.Story
             return null;
         }
 
-        // 文字送りを始める前の状態にする（フェードイン中に空のウィンドウを見せないため）
+        // 文字送りを始める前の状態にする（フェードイン中に空の帯を見せないため）
         void PrepareLine(StoryChapter chapter, StoryLine line, bool big)
         {
             bool direction = line.direction || string.IsNullOrEmpty(line.speaker);
             bool hidePortrait = line.portrait == "none";
-            if (big) ApplyBigPanelLayout(hidePortrait);
             ApplySpeaker(chapter, line.speaker, big, hidePortrait);
             StoryLineStarted?.Invoke(line);
             LineStarted?.Invoke(line.speaker);
 
             var text = big ? m_bigText : m_smallText;
-            text.text = line.text;
-            // ト書きは小さめ・薄めにして、台詞と区別する
-            float bigSize = m_compactLayout ? (direction ? 25f : 34f) : (direction ? 28f : 38f);
-            text.fontSize = big ? bigSize : (direction ? 24f : 30f);
-            if (big) text.fontSizeMax = bigSize;
-            text.color = direction ? new Color(Ink.r, Ink.g, Ink.b, 0.75f) : Ink;
+            float size = direction ? Mathf.Max(26f, m_bandBodyFontSize * 0.88f) : m_bandBodyFontSize;
+            text.fontSize = size;
+            text.fontSizeMax = size;
+            text.fontStyle = FontStyles.Normal;
+            text.color = direction ? m_narrationTextColor : m_bandTextColor;
             text.maxVisibleCharacters = 0;
+            StoryButtonPrompt.Apply(text, line.text, () => text.ForceMeshUpdate());
             text.ForceMeshUpdate();
         }
 
@@ -1237,17 +1887,17 @@ namespace Yurube.Story
             // 演出イベント（行を出した瞬間）
             if (!string.IsNullOrEmpty(line.eventId)) StoryData.PlayEvent(line.eventId);
 
-            int total = text.textInfo.characterCount;
             float shown = 0f;
-            while (shown < total)
+            while (shown < text.textInfo.characterCount)
             {
-                if (SkipPressed()) { m_skipped = true; text.maxVisibleCharacters = total; DialogueSkipped?.Invoke(); yield break; }
+                if (SkipPressed()) { m_skipped = true; text.maxVisibleCharacters = int.MaxValue; DialogueSkipped?.Invoke(); yield break; }
                 if (AdvancePressed()) break;   // 全文表示（この押下では次へ進まない）
                 shown += m_charsPerSecond * Time.unscaledDeltaTime;
-                text.maxVisibleCharacters = Mathf.Clamp(Mathf.FloorToInt(shown), 0, total);
+                int totalNow = text.textInfo.characterCount;
+                text.maxVisibleCharacters = Mathf.Clamp(Mathf.FloorToInt(shown), 0, totalNow);
                 yield return null;
             }
-            text.maxVisibleCharacters = total;
+            text.maxVisibleCharacters = int.MaxValue;
             StoryLineTextCompleted?.Invoke(line);
 
             // 表示し終わったら次へ（入力待ち。全文表示に使った押下とは別の押下を待つ）
@@ -1266,59 +1916,54 @@ namespace Yurube.Story
         {
             bool direction = string.IsNullOrEmpty(speakerId);
             string name = direction ? "" : StoryData.SpeakerName(chapter, speakerId);
-            Color color = StoryData.SpeakerColor(chapter, speakerId, ToyKit.Palette[1]);
+            Color lineColor = StorySettings.ResolveSpeakerColorStatic(name);
 
             if (big)
             {
-                m_bigName.text = name;
-                var plate = m_bigName.transform.parent.GetComponent<Image>();
-                plate.gameObject.SetActive(!direction);
-                plate.color = direction ? new Color(color.r, color.g, color.b, 0.5f) : color;
+                ApplyBandHeader(m_bigPlate, m_bigName, m_speakerLineRect, m_speakerLine, name, lineColor, direction);
 
-                if (m_portrait != null) m_portrait.gameObject.SetActive(!hidePortrait);
-                var sprite = direction || hidePortrait ? null : StoryData.Portrait(chapter, speakerId);
+                // 話者アイコン（丸いポートレート枠）は既定 OFF。将来フラグ ON かつ画像ありのときのみ表示
+                var sprite = (direction || hidePortrait || !m_bandShowPortrait) ? null : StoryData.Portrait(chapter, speakerId);
+                bool showPortrait = m_bandShowPortrait && !direction && !hidePortrait && sprite != null;
+                if (m_portrait != null) m_portrait.gameObject.SetActive(showPortrait);
                 if (m_portraitFace != null)
                 {
-                    m_portraitFace.enabled = sprite != null;
-                    if (sprite != null)
+                    m_portraitFace.enabled = showPortrait;
+                    if (showPortrait)
                     {
                         m_portraitFace.sprite = sprite;
                         m_portraitFace.color = Color.white;
                         m_portraitFace.preserveAspect = true;
                     }
                 }
-                if (m_portrait != null)
+                if (m_portrait != null && showPortrait)
                 {
-                    m_portrait.color = sprite != null
-                        ? new Color(0.92f, 0.88f, 0.8f)
-                        : direction ? new Color(color.r, color.g, color.b, 0.35f) : color;
+                    m_portrait.color = new Color(0.12f, 0.12f, 0.16f, 0.85f);
                 }
+                ApplyBandContentRect(showPortrait);
             }
             else
             {
-                m_smallName.text = name;
-                var plate = m_smallName.transform.parent.GetComponent<Image>();
-                plate.gameObject.SetActive(!direction);
-                plate.color = direction ? new Color(color.r, color.g, color.b, 0.5f) : color;
+                ApplyBandHeader(m_smallPlate, m_smallName, m_smallSpeakerLineRect, m_smallSpeakerLine, name, lineColor, direction);
+            }
+        }
 
-                var sprite = direction ? null : StoryData.Portrait(chapter, speakerId);
-                if (m_smallFace != null)
+        void ApplyBandHeader(RectTransform plate, TextMeshProUGUI nameText, RectTransform lineRect, Image lineImg, string name, Color lineColor, bool direction)
+        {
+            if (plate != null) plate.gameObject.SetActive(!direction);
+            if (nameText != null)
+            {
+                nameText.text = name;
+                nameText.color = m_bandTextColor;
+                if (!direction)
                 {
-                    m_smallFace.enabled = sprite != null;
-                    if (sprite != null)
-                    {
-                        m_smallFace.sprite = sprite;
-                        m_smallFace.color = Color.white;
-                        m_smallFace.preserveAspect = true;
-                    }
-                }
-                if (m_smallPortrait != null)
-                {
-                    m_smallPortrait.color = sprite != null
-                        ? new Color(0.92f, 0.88f, 0.8f)
-                        : direction ? new Color(color.r, color.g, color.b, 0.35f) : color;
+                    nameText.ForceMeshUpdate();
+                    float lineWidth = Mathf.Clamp(nameText.preferredWidth + 24f, 64f, 620f);
+                    if (lineRect != null)
+                        lineRect.sizeDelta = new Vector2(lineWidth, m_bandSpeakerLineHeight);
                 }
             }
+            if (lineImg != null) lineImg.color = lineColor;
         }
 
         //========================================

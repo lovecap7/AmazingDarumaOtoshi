@@ -153,7 +153,8 @@ public class Fader : MonoBehaviour
         rect.offsetMax = Vector2.zero;
 
         var image = imageObject.AddComponent<Image>();
-        image.color = s_fadeColor;   // 既定は黒（FadeColor で変えられる）(Nakagawa)
+        // ストーリー用・起動対策(Yurube): 起動直後の白画面を防ぐため、初回フェードイン前だけは黒幕から始める
+        image.color = Color.black;
         m_fadeImage = image;
 
         // 差し替えの演出を入れる場所（黒い画像より手前）
@@ -187,7 +188,9 @@ public class Fader : MonoBehaviour
     {
         busy = true;
         Current();   // 演出の部品は先に作っておく（起動直後は黒いフェード）
+        yield return null;
         yield return Fade(1f, 0f, InTime);
+        if (m_fadeImage != null) m_fadeImage.color = s_fadeColor;
         busy = false;
     }
 

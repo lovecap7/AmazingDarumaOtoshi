@@ -51,6 +51,22 @@ namespace Nakahira
             Instance.name = prefab.name;
         }
 
+        // ストーリー用(Yurube): プレイヤーの必殺技ゲージ位置（1920x1080 基準・下中央アンカー）とサイズを返す
+        public bool TryGetBarRect(MatchPlayer player, out Vector2 bottomCenterPos, out Vector2 size)
+        {
+            foreach (var e in m_entries)
+            {
+                if (e == null || e.Player != player || e.Bar == null || !e.Bar.gameObject.activeInHierarchy) continue;
+                var r = e.Bar.Rect;
+                bottomCenterPos = r.anchoredPosition;
+                size = r.sizeDelta;
+                return true;
+            }
+            bottomCenterPos = new Vector2(0f, m_fallbackBottom + m_fallbackPanelSize.y * 0.5f + m_gapAbovePanel);
+            size = new Vector2(m_fallbackPanelSize.x, 18f);
+            return false;
+        }
+
         private void Awake()
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }

@@ -23,13 +23,14 @@ namespace Yurube.Story
         MatchPlayer m_player;
 
         DarumaCharacter m_hooked;
-        bool m_moved, m_jumped, m_attacked;
+        bool m_moved, m_jumped, m_attacked, m_specialConsumed;
         int m_startStack;
         bool m_reflected;
         float m_reflectIdle;
         // 連鎖チュートリアル：相手に当てたあと、連鎖が起きるまでを受け付ける時間
         bool m_chained;
         float m_chainOpponentHitUntil = -1f;
+        float m_lastActivityTime;
         readonly Dictionary<MatchPlayer, bool> m_cpuIdle = new Dictionary<MatchPlayer, bool>();
         readonly Dictionary<MatchPlayer, DarumaCharacter> m_cpuBodies = new Dictionary<MatchPlayer, DarumaCharacter>();
 
@@ -47,6 +48,7 @@ namespace Yurube.Story
             DarumaHammer.Hit += OnHammerHit;
             TumikiBlock.Hit += OnBlockHit;
             AchievementEvents.Chain += OnChain;
+            SpecialGauge.Consumed += OnSpecialConsumed;
         }
 
         void OnDisable()
@@ -54,6 +56,13 @@ namespace Yurube.Story
             DarumaHammer.Hit -= OnHammerHit;
             TumikiBlock.Hit -= OnBlockHit;
             AchievementEvents.Chain -= OnChain;
+            SpecialGauge.Consumed -= OnSpecialConsumed;
+        }
+
+        void OnSpecialConsumed(SpecialGauge gauge)
+        {
+            if (m_player == null || m_player.Character == null || gauge == null) return;
+            if (gauge.Character == m_player.Character) m_specialConsumed = true;
         }
 
         void OnDestroy()
@@ -104,6 +113,10 @@ namespace Yurube.Story
 
         void OnCommand(Nakahira.DarumaCommand command)
         {
+            if (command.Move.sqrMagnitude > 0.04f || command.Jump || command.Sweep || command.Shot || command.Dash)
+            {
+                m_lastActivityTime = Time.unscaledTime;
+            }
             if (command.Jump) m_jumped = true;
             if (command.Sweep || command.Shot) m_attacked = true;
         }
@@ -116,84 +129,215 @@ namespace Yurube.Story
             int stepCount = steps != null ? steps.Count : 0;
             // 最終章のようにチュートリアルの無い章は、開始直後から CPU を動かしておく
             bool cpusIdle = stepCount > 0;
-            if (cpusIdle) SetCpusIdle(true);   // チュートリアルのあいだ CPU は見学（動かない・当たらない）
-
-            // 開始のカウントダウンが終わるまで待つ（会話のあと）
-            while (m_match != null && m_match.IsCountingDown) yield return null;
-            yield return new WaitForSecondsRealtime(0.4f);
-
-            // 章データに「開始！」の文言がある章は、GO! の直後に出す
-            // （序章など文言のない章は、これまでどおりチュートリアルの後に「練習試合、開始！」を出す）
-            bool noticeShownAtStart = false;
-            if (!StorySession.MatchStartPlayed && !string.IsNullOrEmpty(m_chapter.matchStartNotice))
+            if (cpusIdle)
             {
-                yield return m_dialogue.PlaySmall("", m_chapter.matchStartNotice, m_chapter);
-                noticeShownAtStart = true;
+                SetCpusIdle(true);   // チュートリアルのあいだ CPU は見学（動かない・当たらない）
+                LevelHud.Suppress = true; // チュートリアル中は Lv / LEVEL UP! 表示を抑える
             }
 
-            // 対戦開始直後の掛け合い（最終章）。初回だけ
-            yield return PlayStartLines();
-
-            for (int i = StorySession.TutorialStep; i < stepCount; i++)
+            try
             {
-                var step = steps[i];
-                if (step == null) { StorySession.TutorialStep = i + 1; continue; }
-                string condition = string.IsNullOrEmpty(step.condition) ? "DialogueDone" : step.condition;
+                // 開始のカウントダウンが終わるまで待つ（会話のあと）
+                while (m_match != null && m_match.IsCountingDown) yield return null;
+                yield return new WaitForSecondsRealtime(0.4f);
 
-                // 説明：試合を止めて、大きいウィンドウで読む
-                m_director.SetStoryPaused(true);
-                var line = new StoryLine { speaker = step.speaker, text = step.text };
-                yield return m_dialogue.PlayBig(m_chapter, new List<StoryLine> { line });
-                m_director.SetStoryPaused(false);
-
-                if (condition == "DialogueDone")
+                // 開始前の基本ルール説明（1回だけ、短く3行・1メッセージ1ルール）
+                if (!StorySession.MatchStartPlayed && m_chapter.introRules != null && m_chapter.introRules.Count > 0)
                 {
+                    string rulesKey = m_chapter.id + ".introRules";
+                    if (!StorySession.HasEvent(rulesKey))
+                    {
+                        StorySession.MarkEvent(rulesKey);
+                        m_director.SetStoryPaused(true);
+                        yield return m_dialogue.PlayBig(m_chapter, m_chapter.introRules);
+                        m_director.SetStoryPaused(false);
+                        yield return new WaitForSecondsRealtime(0.2f);
+                    }
+                }
+
+                // 章データに「開始！」の文言がある章は、GO! の直後に出す
+                // （序章など文言のない章は、これまでどおりチュートリアルの後に「練習試合、開始！」を出す）
+                bool noticeShownAtStart = false;
+                if (!StorySession.MatchStartPlayed && !string.IsNullOrEmpty(m_chapter.matchStartNotice))
+                {
+                    yield return m_dialogue.PlaySmall("", m_chapter.matchStartNotice, m_chapter);
+                    noticeShownAtStart = true;
+                }
+
+                // 対戦開始直後の掛け合い（最終章）。初回だけ
+                yield return PlayStartLines();
+
+                for (int i = StorySession.TutorialStep; i < stepCount; i++)
+                {
+                    var step = steps[i];
+                    if (step == null) { StorySession.TutorialStep = i + 1; continue; }
+                    string condition = string.IsNullOrEmpty(step.condition) ? "DialogueDone" : step.condition;
+
+                    if (condition == "DialogueDone")
+                    {
+                        m_director.SetStoryPaused(true);
+                        var line = new StoryLine { speaker = step.speaker, text = step.text };
+                        yield return m_dialogue.PlayBig(m_chapter, new List<StoryLine> { line });
+                        m_director.SetStoryPaused(false);
+                        StorySession.TutorialStep = i + 1;
+                        yield return new WaitForSecondsRealtime(0.25f);
+                        continue;
+                    }
+
+                    // このステップの間だけ動かすCPU（第1章の打ち返しは、いわだるだけ動かす）
+                    SetCpusForStep(step);
+                    if (condition == "Reflect")
+                        Debug.Log("[Story] 打ち返しチュートリアル開始（いわだるの積み木を待つ）");
+
+                    // 補助：積む・攻撃のステップで詰まらないように積み木を確保する
+                    if (condition == "Stack") m_director.SpawnTutorialBlocksNearPlayer(2);
+                    else if (condition == "Attack") m_director.EnsurePlayerHasBlock("攻撃チュートリアルの補助");
+
+                    // 上部指示文（キャラ名タグなし）＋ 掛け合い（下部の半透明帯、別文言のみ）で二重表示を防ぐ
+                    if (condition == "Special")
+                    {
+                        yield return RunSpecialStep(step);
+                    }
+                    else
+                    {
+                        m_dialogue.ShowObjective(m_chapter, "", step.text);
+                        if (!string.IsNullOrEmpty(step.banner))
+                        {
+                            m_dialogue.StartCoroutine(m_dialogue.PlaySmall(step.speaker, step.banner, m_chapter, 3.2f));
+                        }
+                        yield return WaitCondition(step, condition, Mathf.Max(1, step.count));
+                    }
+
+                    // 操作をやり終えてから「済み」にする（途中で負けたら、このステップからやり直す）
                     StorySession.TutorialStep = i + 1;
-                    yield return new WaitForSecondsRealtime(0.25f);
-                    continue;
+                    m_dialogue.HideObjective();
+                    m_dialogue.HideGaugeHint();
+                    m_dialogue.CloseSmallWindow();
+                    SetCpusIdle(true);
+                    yield return new WaitForSecondsRealtime(0.2f);
                 }
 
-                // このステップの間だけ動かすCPU（第1章の打ち返しは、いわだるだけ動かす）
-                SetCpusForStep(step);
-                if (condition == "Reflect")
-                    Debug.Log("[Story] 打ち返しチュートリアル開始（いわだるの積み木を待つ）");
+                // 締めの一言 → CPU を動かして試合開始（リトライでは繰り返さない）
+                if (!StorySession.MatchStartPlayed)
+                {
+                    StorySession.MatchStartPlayed = true;
+                    var startLines = m_chapter.matchStart;
+                    if (startLines != null && startLines.Count > 0)
+                    {
+                        m_director.SetStoryPaused(true);
+                        yield return m_dialogue.PlayBig(m_chapter, startLines);
+                    }
+                    if (cpusIdle) SetCpusIdle(false);
+                    LevelHud.Suppress = false;
+                    m_director.SetStoryPaused(false);
 
-                // 実際にやってもらう。できるまで次の説明には進まない
-                m_dialogue.ShowObjective(m_chapter, step.speaker, step.text);
-                yield return WaitCondition(condition, Mathf.Max(1, step.count));
-                // 操作をやり終えてから「済み」にする（途中で負けたら、このステップからやり直す）
-                StorySession.TutorialStep = i + 1;
+                    if (!noticeShownAtStart)
+                    {
+                        string notice = string.IsNullOrEmpty(m_chapter.matchStartNotice)
+                            ? "練習試合、開始！"
+                            : m_chapter.matchStartNotice;
+                        m_dialogue.StartCoroutine(m_dialogue.PlaySmall("", notice, m_chapter));
+                    }
+                }
+                else
+                {
+                    // リトライ：前回すでに試合前の一言は見ている
+                    if (cpusIdle) SetCpusIdle(false);
+                    LevelHud.Suppress = false;
+                    m_director.SetStoryPaused(false);
+                }
+            }
+            finally
+            {
+                LevelHud.Suppress = false;
+                if (m_dialogue != null) m_dialogue.HideGaugeHint();
+            }
+        }
+
+        // 第4ステップ：必殺技ゲージの説明 → 満タンになる流れ → 発動達成
+        IEnumerator RunSpecialStep(TutorialStep step)
+        {
+            SpecialGaugeHUD.Visible = true;
+            SpecialInput.StoryLocked = false;
+            m_specialConsumed = false;
+
+            // ゲージ付近に主な入手手段を1回表示
+            m_dialogue.ShowGaugeHint(m_player,
+                "飛来積み木に乗る・打ち返す・ハンマーで殴る・積み木を拾う と溜まります");
+            m_dialogue.ShowObjective(m_chapter, "", "ゲージを溜めて、満タン（READY!）にしよう");
+            if (!string.IsNullOrEmpty(step.banner))
+            {
+                m_dialogue.StartCoroutine(m_dialogue.PlaySmall(step.speaker, step.banner, m_chapter, 3.0f));
+            }
+
+            m_director.SpawnTutorialBlocksNearPlayer(2);
+            float prevScale = SpecialGauge.StoryGainScale;
+            SpecialGauge.StoryGainScale = 3.5f;
+
+            bool readyShown = false;
+            float stepStart = Time.unscaledTime;
+            float idleSince = Time.unscaledTime;
+            m_lastActivityTime = Time.unscaledTime;
+
+            try
+            {
+                while (!m_specialConsumed)
+                {
+                    ApplyCpuStates();
+                    Hook();
+                    var character = m_player != null ? m_player.Character : null;
+                    var gauge = character != null ? character.GetComponent<SpecialGauge>() : null;
+                    if (gauge != null)
+                    {
+                        if (!gauge.IsFull)
+                        {
+                            // 自然に満タンまで上がっていく流れを見せる（移動・拾得で加速、遅くても滑らかに溜める）
+                            float sinceStart = Time.unscaledTime - stepStart;
+                            float autoRate = sinceStart > 2.0f ? 22f : 10f;
+                            gauge.Add(autoRate * Time.unscaledDeltaTime, SpecialGauge.GainReason.Other);
+                        }
+
+                        if (gauge.IsFull && !readyShown)
+                        {
+                            readyShown = true;
+                            m_dialogue.HideGaugeHint();
+                            string promptText = !string.IsNullOrEmpty(step.text)
+                                ? step.text
+                                : "ゲージが満タンになったら{btn:Special}で必殺技";
+                            m_dialogue.ShowObjective(m_chapter, "", promptText);
+                            idleSince = Time.unscaledTime;
+                            m_lastActivityTime = Time.unscaledTime;
+                        }
+                    }
+
+                    // 満タン後・無操作が長く続く場合のみヒントを再表示（タイムアウトで勝手に進めない）
+                    if (readyShown)
+                    {
+                        float idle = Time.unscaledTime - Mathf.Max(idleSince, m_lastActivityTime);
+                        if (idle >= 14f)
+                        {
+                            m_dialogue.SetObjectiveEmphasis(true);
+                            string hint = !string.IsNullOrEmpty(step.hint) ? step.hint : "ゲージが満タンです！{btn:Special}で必殺技を出してみましょう。";
+                            string spk = string.IsNullOrEmpty(step.speaker) ? "midaru" : step.speaker;
+                            m_dialogue.StartCoroutine(m_dialogue.PlaySmall(spk, hint, m_chapter, 3.0f));
+                            idleSince = Time.unscaledTime;
+                        }
+                    }
+
+                    yield return null;
+                }
+
+                // 紅蓮乱舞カットインが終わるまで待ってから次へ進む
+                StorySession.AwakeningDone = true;
                 m_dialogue.HideObjective();
-                SetCpusIdle(true);
-                yield return new WaitForSecondsRealtime(0.2f);
+                m_dialogue.HideGaugeHint();
+                while (SpecialCutIn.IsPlaying) yield return null;
+                yield return new WaitForSecondsRealtime(0.25f);
             }
-
-            // 締めの一言 → CPU を動かして試合開始（リトライでは繰り返さない）
-            if (!StorySession.MatchStartPlayed)
+            finally
             {
-                StorySession.MatchStartPlayed = true;
-                var startLines = m_chapter.matchStart;
-                if (startLines != null && startLines.Count > 0)
-                {
-                    m_director.SetStoryPaused(true);
-                    yield return m_dialogue.PlayBig(m_chapter, startLines);
-                }
-                if (cpusIdle) SetCpusIdle(false);
-                m_director.SetStoryPaused(false);
-
-                if (!noticeShownAtStart)
-                {
-                    string notice = string.IsNullOrEmpty(m_chapter.matchStartNotice)
-                        ? "練習試合、開始！"
-                        : m_chapter.matchStartNotice;
-                    m_dialogue.StartCoroutine(m_dialogue.PlaySmall("", notice, m_chapter));
-                }
-            }
-            else
-            {
-                // リトライ：前回すでに試合前の一言は見ている
-                if (cpusIdle) SetCpusIdle(false);
-                m_director.SetStoryPaused(false);
+                SpecialGauge.StoryGainScale = prevScale < 0f ? -1f : 1.0f;
+                m_dialogue.HideGaugeHint();
             }
         }
 
@@ -280,7 +424,7 @@ namespace Yurube.Story
             foreach (var p in m_match.Players) ApplyCpuState(p);
         }
 
-        IEnumerator WaitCondition(string condition, int count)
+        IEnumerator WaitCondition(TutorialStep step, string condition, int count)
         {
             m_moved = false;
             m_jumped = false;
@@ -297,6 +441,9 @@ namespace Yurube.Story
             float chainStart = Time.unscaledTime;
             bool chainHintShown = false;
             bool chainAssistDone = false;
+            float idleAnchor = Time.unscaledTime;
+            m_lastActivityTime = Time.unscaledTime;
+            int prevStack = m_player != null ? m_player.StackCount : 0;
 
             while (true)
             {
@@ -304,6 +451,31 @@ namespace Yurube.Story
                 Hook();
                 var character = m_player != null ? m_player.Character : null;
                 if (character == null) { yield return null; continue; }
+
+                int curStack = m_player != null ? m_player.StackCount : 0;
+                if (curStack != prevStack)
+                {
+                    prevStack = curStack;
+                    m_lastActivityTime = Time.unscaledTime;
+                }
+
+                // 無操作が長く続く場合のみヒントを再表示（タイムアウトで勝手に進めない）
+                if (condition != "Reflect" && condition != "Chain")
+                {
+                    float idle = Time.unscaledTime - Mathf.Max(idleAnchor, m_lastActivityTime);
+                    if (idle >= 16f)
+                    {
+                        m_dialogue.SetObjectiveEmphasis(true);
+                        string hintText = step != null && !string.IsNullOrEmpty(step.hint)
+                            ? step.hint
+                            : (step != null ? step.text : "");
+                        string spk = step != null && !string.IsNullOrEmpty(step.speaker) ? step.speaker : "midaru";
+                        if (!string.IsNullOrEmpty(hintText))
+                            m_dialogue.StartCoroutine(m_dialogue.PlaySmall(spk, hintText, m_chapter, 3.0f));
+                        if (condition == "Stack") m_director.SpawnTutorialBlocksNearPlayer(1);
+                        idleAnchor = Time.unscaledTime;
+                    }
+                }
 
                 switch (condition)
                 {

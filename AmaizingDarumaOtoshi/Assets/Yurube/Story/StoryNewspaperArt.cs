@@ -1,14 +1,17 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Yurube.Story
 {
     // だるま新聞の写真欄に使う、新聞風のイラストをコードで描く。
     // 外部アセットを使わず、紙の質感・だるま・トロフィー・紙吹雪をテクスチャに描く。
+    // 将来本物の挿絵に差し替える際は RegisterArtOverride / RegisterArtTextureOverride か Resources を使う。
     public static class StoryNewspaperArt
     {
         static Sprite s_sprite;
         static Sprite s_prologueSprite;
         static Sprite s_preludeSprite;
+        static readonly Dictionary<string, Sprite> s_overrides = new Dictionary<string, Sprite>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Reset()
@@ -16,6 +19,33 @@ namespace Yurube.Story
             s_sprite = null;
             s_prologueSprite = null;
             s_preludeSprite = null;
+            s_overrides.Clear();
+        }
+
+        // 画像参照をプロシージャル描画から切り離して差し替えるための登録API
+        public static void RegisterArtOverride(string artId, Sprite sprite)
+        {
+            if (string.IsNullOrEmpty(artId)) return;
+            if (sprite != null) s_overrides[artId] = sprite;
+            else s_overrides.Remove(artId);
+        }
+
+        public static void RegisterArtTextureOverride(string artId, Texture2D texture)
+        {
+            if (string.IsNullOrEmpty(artId) || texture == null) return;
+            s_overrides[artId] = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f));
+        }
+
+        public static Sprite Resolve(string artId, string resourcePath)
+        {
+            if (!string.IsNullOrEmpty(artId) && s_overrides.TryGetValue(artId, out var ov) && ov != null)
+                return ov;
+            if (!string.IsNullOrEmpty(resourcePath))
+            {
+                var loaded = Resources.Load<Sprite>(resourcePath);
+                if (loaded != null) return loaded;
+            }
+            return Create(artId);
         }
 
         public static Sprite Create() => Create(null);

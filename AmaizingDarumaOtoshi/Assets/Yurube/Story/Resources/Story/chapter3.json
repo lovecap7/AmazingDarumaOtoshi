@@ -23,10 +23,10 @@
     { "character": "kidaru", "level": 1, "stocks": 2 }
   ],
   "speakers": [
-    { "id": "akadaru", "name": "あかだる", "color": "#E8544B" },
-    { "id": "aodaru", "name": "あおだる", "color": "#4B8BE8" },
-    { "id": "midaru", "name": "みだる", "color": "#4BA85A" },
-    { "id": "kidaru", "name": "きだる", "color": "#E8C64B" }
+    { "id": "akadaru", "name": "あつだる", "color": "#E8544B" },
+    { "id": "aodaru", "name": "だるクール", "color": "#4B8BE8" },
+    { "id": "midaru", "name": "ちえだる", "color": "#4BA85A" },
+    { "id": "kidaru", "name": "だるげんき", "color": "#E8C64B" }
   ],
   "cutscene": {
     "type": "night_room",
@@ -37,9 +37,9 @@
     ]
   },
   "before": [
-    { "speaker": "", "direction": true, "shot": "S_OLD_HAMMER", "text": "準決勝前夜の部室。あかだるが、父の古い槌を机に置く。" },
+    { "speaker": "", "direction": true, "shot": "S_OLD_HAMMER", "text": "準決勝前夜の部室。あつだるが、父の古い槌を机に置く。" },
     { "speaker": "akadaru", "shot": "S_AKA", "text": "……オレがこの大会に出た本当の理由を、話す" },
-    { "speaker": "", "direction": true, "cue": "blackout", "text": "あかだるが8年前の決勝戦のことを語る。画面は暗転し、静かな声だけが続く。" },
+    { "speaker": "", "direction": true, "cue": "blackout", "text": "あつだるが8年前の決勝戦のことを語る。画面は暗転し、静かな声だけが続く。" },
     { "speaker": "akadaru", "cue": "keep_blackout", "text": "父さんは、事故でいなくなったことになってる。違う。あいつが……だるきんぐが、負けそうになって、父さんを舞台から消したんだ" },
     { "speaker": "kidaru", "shot": "S_KIDARU", "cue": "lights_on", "text": "……え" },
     { "speaker": "aodaru", "shot": "S_AO", "text": "……やはり" },
@@ -48,7 +48,7 @@
     { "speaker": "midaru", "shot": "S_MI", "text": "負けそうになったから、相手を舞台から消す。あの男は、王座を守るためなら何でもする人間です。……あなたが復讐に行けば、同じ目に遭います" },
     { "speaker": "akadaru", "shot": "S_AKA", "text": "それでも、行く。そのために、お前たちを巻き込んだ。……すまない" },
     { "speaker": "aodaru", "shot": "S_AO", "text": "……謝るな" },
-    { "speaker": "kidaru", "shot": "S_KIDARU", "text": "あかせんぱいは、ぼくに、だるま落としを教えてくれました。道具なんかじゃないです！" },
+    { "speaker": "kidaru", "shot": "S_KIDARU", "text": "あつせんぱいは、ぼくに、だるま落としを教えてくれました。道具なんかじゃないです！" },
     { "speaker": "aodaru", "shot": "S_AO", "text": "……明日、全力で行く。お前を、止める" },
     { "speaker": "midaru", "shot": "S_MI", "text": "同感です。準決勝の組み合わせは、同校対決。確率0.4%。偶然ではありません。……ならば、私たちが全力で壁になります" },
     { "speaker": "akadaru", "shot": "S_AKA", "text": "……オレは、負けないぞ" }
@@ -58,7 +58,7 @@
   "matchStartNotice": "全国大会 準決勝、開始！",
   "startLines": [
     { "speaker": "aodaru", "text": "……走る" },
-    { "speaker": "midaru", "text": "あかだる先輩のクセは、すべて記録しています。避けられると思わないでください" },
+    { "speaker": "midaru", "text": "あつだる先輩のクセは、すべて記録しています。避けられると思わないでください" },
     { "speaker": "kidaru", "text": "あかせんぱーい！ ぼくも全力で行きますよー！" }
   ],
   "specialEvent": {
@@ -68,7 +68,7 @@
     "timeFallback": false,
     "timeSeconds": 90,
     "pause": true,
-    "prompt": "[L／Y]で必殺技！",
+    "prompt": "{btn:Special}で必殺技！",
     "promptSeconds": 10,
     "replayAssist": true,
     "lines": [
@@ -80,12 +80,12 @@
     { "speaker": "akadaru", "text": "……まだだ！" }
   ],
   "after": [
-    { "speaker": "", "direction": true, "text": "あかだるが勝利する。3人が息を切らして膝をつく。" },
+    { "speaker": "", "direction": true, "text": "あつだるが勝利する。3人が息を切らして膝をつく。" },
     { "speaker": "aodaru", "shot": "S_AO", "text": "……それは、走ってるんじゃない。逃げてる" },
     { "speaker": "aodaru", "shot": "S_AO", "text": "俺は1年のとき、暴投で部室の窓を割ってから、毎朝走ってる。償いだ。……でも、お前の走り方は、何かを落とすためだけの走りだ" },
     { "speaker": "midaru", "shot": "S_MI", "text": "復讐を止めるデータは、ありません。ですから、私の言葉で言います。あなたに、優勝してほしい。けれど、取り返しのつかない選択を、してほしくありません" },
-    { "speaker": "kidaru", "shot": "S_KIDARU", "text": "あかせんぱい、おにぎりです。みんなで、食べましょう" },
-    { "speaker": "", "direction": true, "text": "あかだるが一口かじる。かつて父と食べた、おにぎりの味を思い出す。" },
+    { "speaker": "kidaru", "shot": "S_KIDARU", "text": "あつせんぱい、おにぎりです。みんなで、食べましょう" },
+    { "speaker": "", "direction": true, "text": "あつだるが一口かじる。かつて父と食べた、おにぎりの味を思い出す。" },
     {
       "choice": {
         "id": "ch3_semifinal_after",
@@ -112,7 +112,7 @@
   "newspaper": {
     "header": "だるま新聞",
     "headline": "七転高校、同校対決を制す　勝者は静かに前を見据えた",
-    "body": "全国大会準決勝。七転高校だるま落とし部の同校対決は、主将のあかだるが制し、決勝進出を決めた。試合後、あかだるは多くを語らず、静かに前を見据えていたという。",
+    "body": "全国大会準決勝。七転高校だるま落とし部の同校対決は、主将のあつだるが制し、決勝進出を決めた。試合後、あつだるは多くを語らず、静かに前を見据えていたという。",
     "image": "",
     "caption": "全国大会 準決勝 同校対決"
   }
