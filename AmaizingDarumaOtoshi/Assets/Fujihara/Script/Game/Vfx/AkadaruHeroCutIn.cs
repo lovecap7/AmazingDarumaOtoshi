@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
-// あかだるの必殺技「紅蓮乱舞」のカットイン（イメージ：イナズマイレブン 英雄たちのヴィクトリーロードの必殺技）。
+// あかだるの必殺技「熱血乱舞」のカットイン（イメージ：イナズマイレブン 英雄たちのヴィクトリーロードの必殺技）。
 // SpecialHeroCutInRouter（ゆるべさんの SpecialCutIn の差し替え口）から呼ばれる。必殺技の動き・当たり判定は変えない。
 //  ・ゲームは止まる（Nakahira.TimeStop）。止まっている間もこの演出は進む（unscaledTime）
 //  ・試合中のあかだる（頭・ハンマー）をそのまま複製して、専用の舞台で動かす
@@ -24,7 +24,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
     const float LetterStart = 0.62f;
     const float ShortLetterStart = 0.12f;
     const float ShortLetterInterval = 0.055f;
-    const int HammerCount = 5;                    // 紅蓮乱舞の本数（AkadaruHammerStorm と同じ）
+    const int HammerCount = 5;                    // 熱血乱舞の本数（AkadaruHammerStorm と同じ）
     static readonly float[] HitTimes = { 2.84f, 2.98f, 3.12f };   // 乱舞の3連撃
     static readonly float[] HitAngles = { -12f, 14f, -3f };       // 横なぎの閃光の傾き
 
@@ -52,7 +52,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
         return fallback;
     }
 
-    // SpecialCutIn はほかの技でも使うので、あかだるの「紅蓮乱舞」のときだけ受け持つ
+    // SpecialCutIn はほかの技でも使うので、あかだるの「熱血乱舞」のときだけ受け持つ
     internal static bool TryShow(string specialName, Nakahira.DarumaCharacter character)
     {
         if (!MatchVfxSettings.Current.akadaruHeroCutIn || character == null) return false;
@@ -93,12 +93,51 @@ public class AkadaruHeroCutIn : MonoBehaviour
 
     static AudioClip s_letterSe, s_nameSe, s_chargeSe, s_slashSe, s_whooshSe;
 
-    static readonly Color BlackRed = new Color(0.12f, 0.01f, 0.02f);
-    static readonly Color Crimson = new Color(0.24f, 0.01f, 0.03f);
-    static readonly Color DeepNight = new Color(0.07f, 0.01f, 0.07f);
-    static readonly Color Fire = new Color(1f, 0.38f, 0.06f);
-    static readonly Color Flame = new Color(1f, 0.7f, 0.15f);
-    static readonly Color Core = new Color(1f, 0.95f, 0.8f);
+    // 炎の色（1P の赤のときの色）。ほかのプレイヤーは Tint で色相をそのプレイヤーの色へずらす
+    Color BlackRed = new Color(0.12f, 0.01f, 0.02f);
+    Color Crimson = new Color(0.24f, 0.01f, 0.03f);
+    Color DeepNight = new Color(0.07f, 0.01f, 0.07f);
+    Color Fire = new Color(1f, 0.38f, 0.06f);
+    Color Flame = new Color(1f, 0.7f, 0.15f);
+    Color Core = new Color(1f, 0.95f, 0.8f);
+
+    // ---------------- プレイヤーの色 ----------------
+    // 炎の色は赤〜橙（色相 0〜0.12）。プレイヤーの色相を中心に、幅を少し狭めて写す（青なら青〜紫の炎）
+    const float FireBaseHue = 0.02f;
+    bool m_tint;
+    float m_hue, m_satScale = 1f;
+    Color m_player = new Color(0.93f, 0.27f, 0.25f);
+
+    void SetPlayerColor(Nakahira.DarumaCharacter character)
+    {
+        m_player = DaruKingHeroCutIn.PlayerColor(character, new Color(0.93f, 0.27f, 0.25f));
+        Color.RGBToHSV(m_player, out float h, out float s, out _);
+        float diff = Mathf.Abs(Mathf.DeltaAngle(h * 360f, FireBaseHue * 360f));
+        m_tint = diff > 15f || s < 0.15f;   // 赤のプレイヤー（とプレイヤーがいないとき）は元の炎のまま
+        m_hue = h;
+        m_satScale = s < 0.15f ? 0.12f : 1f;   // 白・灰のプレイヤーは白い炎
+        BlackRed = Tint(new Color(0.12f, 0.01f, 0.02f));
+        Crimson = Tint(new Color(0.24f, 0.01f, 0.03f));
+        DeepNight = Tint(new Color(0.07f, 0.01f, 0.07f));
+        Fire = Tint(new Color(1f, 0.38f, 0.06f));
+        Flame = Tint(new Color(1f, 0.7f, 0.15f));
+        Core = Tint(new Color(1f, 0.95f, 0.8f));
+        m_flameA = Tint(new Color(1f, 0.18f, 0.03f, 0.75f));
+        m_flameB = Tint(new Color(1f, 0.45f, 0.08f, 0.75f));
+    }
+    Color m_flameA, m_flameB;   // 立ちのぼる炎の粒の2色
+
+    // 赤の炎の色を、プレイヤーの色の炎にする（明るさ・透明度はそのまま）
+    Color Tint(Color c)
+    {
+        if (!m_tint) return c;
+        Color.RGBToHSV(c, out float h, out float s, out float v);
+        float off = Mathf.DeltaAngle(FireBaseHue * 360f, h * 360f) / 360f;   // 炎の中での色のずれ（-0.1〜+0.12 くらい）
+        float nh = Mathf.Repeat(m_hue + off * 0.6f, 1f);
+        var r = Color.HSVToRGB(nh, s * m_satScale, v);
+        r.a = c.a;
+        return r;
+    }
 
     // ---------------- 始める・終わる ----------------
     bool Play(string specialName, Nakahira.DarumaCharacter character)
@@ -119,12 +158,13 @@ public class AkadaruHeroCutIn : MonoBehaviour
             else s_lastFullLab = true;
         }
         m_age = 0f;
-        m_name = string.IsNullOrEmpty(specialName) ? "紅蓮乱舞" : specialName;
+        m_name = string.IsNullOrEmpty(specialName) ? "熱血乱舞" : specialName;
         m_charaName = CharacterName(character, "あつだる");
         m_lettersShown = m_hitsDone = m_hammersShown = 0;
         m_nameSe = m_chargeSe = m_cutB = m_cutC = m_cutD = false;
         m_shake = 0.6f;
         m_fireCarry = 0f;
+        SetPlayerColor(character);   // 炎・化身・技名の色はプレイヤーの色
         Build(visual);
         if (m_short)
         {
@@ -194,14 +234,14 @@ public class AkadaruHeroCutIn : MonoBehaviour
         bloom.intensity.Override(1.4f);
         bloom.threshold.Override(0.95f);
         bloom.scatter.Override(0.65f);
-        bloom.tint.Override(new Color(1f, 0.7f, 0.5f));
+        bloom.tint.Override(Tint(new Color(1f, 0.7f, 0.5f)));
         var vignette = profile.Add<Vignette>(true);
         vignette.intensity.Override(0.34f);
-        vignette.color.Override(new Color(0.08f, 0f, 0f));
+        vignette.color.Override(Tint(new Color(0.08f, 0f, 0f)));
         volume.sharedProfile = profile;
 
-        AddLight(new Vector3(-1.5f, 2.6f, -2.5f), new Color(1f, 0.8f, 0.65f), 5f, 9f);
-        AddLight(new Vector3(2.2f, 1.2f, 1.2f), new Color(1f, 0.35f, 0.1f), 7f, 7f);
+        AddLight(new Vector3(-1.5f, 2.6f, -2.5f), Tint(new Color(1f, 0.8f, 0.65f)), 5f, 9f);
+        AddLight(new Vector3(2.2f, 1.2f, 1.2f), Tint(new Color(1f, 0.35f, 0.1f)), 7f, 7f);
 
         // 背景（カメラの子。遠くに置いた大きな板）
         m_bgBaseMat = VfxKit.Mat(DaruKingHeroCutIn.Gradient());
@@ -297,6 +337,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
             for (int m = 0; m < src[i].sharedMaterials.Length; m++) { src[i].GetPropertyBlock(block, m); dst[i].SetPropertyBlock(block, m); }
         }
 
+        DaruKingHeroCutIn.StripOutlineMaterials(go);   // 試合のプレイヤーの輪郭（色一色のシルエット）は映さない
         // 積み木は複製しない（頭だけにする）
         var stack = FindChild(go.transform, "Stack");
         if (stack != null)
@@ -573,7 +614,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
     {
         Color baseCol, raysCol;
         float spin;
-        if (age < ShotB) { baseCol = BlackRed; raysCol = new Color(1f, 0.2f, 0.1f, 0.25f); spin = 25f; }
+        if (age < ShotB) { baseCol = BlackRed; raysCol = Tint(new Color(1f, 0.2f, 0.1f, 0.25f)); spin = 25f; }
         else if (age < ShotC)
         {
             // 回転に合わせて、背景の光線もどんどん速く回る
@@ -582,13 +623,13 @@ public class AkadaruHeroCutIn : MonoBehaviour
             raysCol = new Color(Fire.r, Fire.g, Fire.b, Mathf.Lerp(0.2f, 0.42f, u));
             spin = 40f + 80f * u;
         }
-        else if (age < ShotD) { baseCol = DeepNight; raysCol = new Color(1f, 0.15f, 0.2f, 0.22f); spin = 18f; }
+        else if (age < ShotD) { baseCol = DeepNight; raysCol = Tint(new Color(1f, 0.15f, 0.2f, 0.22f)); spin = 18f; }
         else
         {
             float flash = 0f;
             foreach (var hit in HitTimes) flash = Mathf.Max(flash, Mathf.Clamp01(1f - Mathf.Abs(age - hit) / 0.1f));
-            baseCol = Color.Lerp(new Color(0.22f, 0.02f, 0.02f), Fire, flash);
-            raysCol = new Color(1f, 0.6f, 0.2f, 0.45f + 0.45f * flash);
+            baseCol = Color.Lerp(Tint(new Color(0.22f, 0.02f, 0.02f)), Fire, flash);
+            raysCol = Tint(new Color(1f, 0.6f, 0.2f, 0.45f + 0.45f * flash));
             spin = 150f;
         }
         if (m_bgBaseMat != null) m_bgBaseMat.color = baseCol;
@@ -617,7 +658,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
             float rad = yaw * Mathf.Deg2Rad;
             var h = m_hammers[i];
             h.localPosition = new Vector3(Mathf.Sin(rad) * radius, 0.68f, Mathf.Cos(rad) * radius);
-            // 本番の紅蓮乱舞と同じ向き（外へ伸ばして、柄を軸に頭をひねる）
+            // 本番の熱血乱舞と同じ向き（外へ伸ばして、柄を軸に頭をひねる）
             h.localRotation = Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(10f, 0f, 0f) * Quaternion.Euler(0f, 0f, 90f);
             h.localScale = Vector3.one * Mathf.Lerp(2.4f, 1.25f, Ease(appear));
 
@@ -653,7 +694,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
                 var tangent = Vector3.Cross(Vector3.up, radial);
                 Vector3 from = root + radial * r + Vector3.up * Random.Range(-0.1f, 0.4f);
                 VfxKit.Emit(m_flames, from, tangent * Random.Range(1.5f, 4f) * (0.4f + charge) + Vector3.up * Random.Range(1.2f, 3.2f),
-                    Random.Range(0.28f, 0.62f), Random.Range(0.3f, 0.6f), Random.value < 0.75f ? new Color(1f, 0.18f, 0.03f, 0.75f) : new Color(1f, 0.45f, 0.08f, 0.75f));
+                    Random.Range(0.28f, 0.62f), Random.Range(0.3f, 0.6f), Random.value < 0.75f ? m_flameA : m_flameB);
                 VfxKit.Emit(m_embers, from + Random.insideUnitSphere, Vector3.up * Random.Range(1f, 4f) + Random.insideUnitSphere,
                     Random.Range(0.025f, 0.06f), Random.Range(0.4f, 0.9f), Random.value < 0.5f ? Flame : Core);
             }
@@ -667,7 +708,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
             m_giant.localScale = Vector3.one * 5f;
             m_giant.localRotation = Quaternion.Euler(0f, 180f, 0f) * Quaternion.Euler(-6f, 0f, 0f);
             if (m_giantPivot != null) { m_giantPivot.localPosition = RaisedPose.position; m_giantPivot.localRotation = RaisedPose.rotation; }
-            m_ghostMat.color = new Color(1f, 0.16f, 0.05f, 0.42f * u * (0.9f + 0.1f * Mathf.Sin(age * 20f)));
+            m_ghostMat.color = Tint(new Color(1f, 0.16f, 0.05f, 0.42f * u * (0.9f + 0.1f * Mathf.Sin(age * 20f))));
         }
 
         // 巨大なあかだるの目を光らせる
@@ -677,7 +718,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
             m_eyes[i].gameObject.SetActive(giantHead != null);
             if (giantHead == null) continue;
             Vector3 eye = m_giant.TransformPoint(new Vector3(i == 0 ? -0.15f : 0.15f, 0.5f, 0.65f));
-            SetBillboard(m_eyes[i], eye, camRot, 0.95f * pulse, new Color(1f, 0.92f, 0.5f, Mathf.Clamp01((age - ShotC - 0.35f) / 0.15f)));
+            SetBillboard(m_eyes[i], eye, camRot, 0.95f * pulse, Tint(new Color(1f, 0.92f, 0.5f, Mathf.Clamp01((age - ShotC - 0.35f) / 0.15f))));
         }
 
         // 衝撃波の輪
@@ -723,6 +764,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
         if (rawAge >= Duration) return;
         float age = ToTimelineAge(rawAge);
         EnsureStyles();
+        DaruKingHeroCutIn.RequestGlyphs(m_letterStyle, m_name, m_plateStyle, m_charaName);   // 文字が白く飛ばないように
 
         GUI.depth = -2000;
         var oldMatrix = GUI.matrix;
@@ -761,11 +803,11 @@ public class AkadaruHeroCutIn : MonoBehaviour
         if (plateIn > 0f)
         {
             float px = Mathf.Lerp(-420f, 40f, plateIn);
-            GUI.color = new Color(0.16f, 0.02f, 0.02f, 0.85f);
+            GUI.color = Tint(new Color(0.16f, 0.02f, 0.02f, 0.85f));
             GUI.DrawTexture(new Rect(px - 20f, bar + 18f, 380f, 64f), Texture2D.whiteTexture);
             GUI.color = Fire;
             GUI.DrawTexture(new Rect(px - 20f, bar + 18f, 10f, 64f), Texture2D.whiteTexture);
-            DrawOutlined(new Rect(px + 6f, bar + 18f, 360f, 64f), m_charaName, m_plateStyle, Color.white, new Color(0.15f, 0f, 0f), 3f, 1f);
+            DrawOutlined(new Rect(px + 6f, bar + 18f, 360f, 64f), m_charaName, m_plateStyle, Color.white, Tint(new Color(0.15f, 0f, 0f)), 3f, 1f);
         }
 
         // 乱舞の閃光：横なぎの光の線（ハンマーを横に振るので、ほぼ水平）
@@ -791,7 +833,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
     }
 
     // 左右に走る光の線を1本。向きは1本ごとに交互
-    static void DrawSweep(float age, float at, float angle, float y, float w, float h, float scale, bool big)
+    void DrawSweep(float age, float at, float angle, float y, float w, float h, float scale, bool big)
     {
         if (age < at - 0.03f || age > at + 0.32f) return;
         float u = Mathf.Clamp01((age - (at - 0.03f)) / 0.09f);
@@ -804,7 +846,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
         float thick = Mathf.Lerp(6f, big ? 115f : 64f, u) * fade;
         GUI.color = new Color(Fire.r, Fire.g, Fire.b, 0.95f * fade);
         GUI.DrawTexture(new Rect(x, y - thick, len, thick * 2f), VfxKit.Beam);
-        GUI.color = new Color(1f, 0.95f, 0.75f, fade);
+        GUI.color = Tint(new Color(1f, 0.95f, 0.75f, fade));
         GUI.DrawTexture(new Rect(x, y - thick * 0.18f, len, thick * 0.36f), Texture2D.whiteTexture);
         GUI.matrix = m;
     }
@@ -855,10 +897,10 @@ public class AkadaruHeroCutIn : MonoBehaviour
             float boxW = widths[i] * 2.2f + 80f;
             float boxH = letterH + 64f;
             var rect = new Rect(center.x - boxW * 0.5f, center.y - boxH * 0.5f, boxW, boxH);
-            // 炎の色：下は赤、上は黄色のグラデーション
-            Color fill = flashWhite ? Color.white : new Color(0.93f, 0.12f, 0.03f);
-            Color top = flashWhite ? Color.white : new Color(1f, 0.75f, 0.15f);
-            DrawOutlined(rect, m_name[i].ToString(), m_letterStyle, fill, new Color(0.14f, 0.01f, 0f), 16f, alpha, Color.white, 8f, top);
+            // プレイヤーの色：下は濃く、上は明るいグラデーション
+            DaruKingHeroCutIn.LetterColors(m_player, out Color fill, out Color top, out Color outer);
+            if (flashWhite) fill = top = Color.white;
+            DrawOutlined(rect, m_name[i].ToString(), m_letterStyle, fill, outer, 16f, alpha, Color.white, 8f, top);
             GUI.matrix = m1;
             x += widths[i];
         }

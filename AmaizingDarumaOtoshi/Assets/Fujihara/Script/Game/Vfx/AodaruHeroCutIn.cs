@@ -902,6 +902,7 @@ public class AodaruHeroCutIn : MonoBehaviour
         float age = DebugFreezeAt >= 0f ? DebugFreezeAt : m_age;
         if (age >= Total) return;
         EnsureStyles();
+        DaruKingHeroCutIn.RequestGlyphs(m_letterStyle, m_name, m_plateStyle, m_charaName);   // 文字が白く飛ばないように
 
         GUI.depth = -2000;
         var oldMatrix = GUI.matrix;
@@ -1028,10 +1029,10 @@ public class AodaruHeroCutIn : MonoBehaviour
             GUIUtility.ScaleAroundPivot(new Vector2(pop, pop), center * scale);
             GUIUtility.RotateAroundPivot(rot, center * scale);
             var rect = new Rect(center.x - widths[i], center.y - letterH * 0.5f, widths[i] * 2f, letterH);
-            // 雷の色：下は青、上は水色のグラデーション
-            Color fill = flashWhite ? Color.white : new Color(0.03f, 0.36f, 0.92f);
-            Color top = flashWhite ? Color.white : new Color(0.45f, 0.95f, 1f);
-            AkadaruHeroCutIn.DrawOutlined(rect, m_name[i].ToString(), m_letterStyle, fill, new Color(0f, 0.04f, 0.18f), 16f, alpha, Color.white, 8f, top);
+            // プレイヤーの色：下は濃く、上は明るいグラデーション
+            DaruKingHeroCutIn.LetterColors(m_color, out Color fill, out Color top, out Color outer);
+            if (flashWhite) fill = top = Color.white;
+            AkadaruHeroCutIn.DrawOutlined(rect, m_name[i].ToString(), m_letterStyle, fill, outer, 16f, alpha, Color.white, 8f, top);
             GUI.matrix = m1;
             x += widths[i];
         }

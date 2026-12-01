@@ -1,14 +1,16 @@
 using UnityEngine;
 
-// ゆるべさんの SpecialCutIn（いくつもの必殺技で使う汎用カットイン）の差し替え口を、キャラごとの新しいカットインへ振り分ける。
-// 差し替え口は1つしかないので、ここでまとめて登録する。どれも受け持たないときは、元のカットインがそのまま出る。
-static class SpecialHeroCutInRouter
+// Yurube.SpecialCutIn（汎用カットイン）の差し替え口に、キャラごとの新しいカットインをつなぐ。
+// どれも受け持たない技は、今までどおり SpecialCutIn が出す
+public static class SpecialHeroCutInRouter
 {
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Hook()
     {
         Yurube.SpecialCutIn.Override = (name, character) =>
-            AkadaruHeroCutIn.TryShow(name, character) || AodaruHeroCutIn.TryShow(name, character);
-        Yurube.SpecialCutIn.OverridePlaying = () => AkadaruHeroCutIn.IsPlaying || AodaruHeroCutIn.IsPlaying;
+            AkadaruHeroCutIn.TryShow(name, character) || AodaruHeroCutIn.TryShow(name, character)
+            || MidaruHeroCutIn.TryShow(name, character) || KidaruHeroCutIn.TryShow(name, character);
+        Yurube.SpecialCutIn.OverridePlaying = () => AkadaruHeroCutIn.IsPlaying || AodaruHeroCutIn.IsPlaying
+            || MidaruHeroCutIn.IsPlaying || KidaruHeroCutIn.IsPlaying;
     }
 }
