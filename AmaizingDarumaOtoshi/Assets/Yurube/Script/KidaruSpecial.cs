@@ -35,7 +35,7 @@ namespace Yurube
         [Tooltip("オン: 効果時間の間、ジャンプして着地するたびに周りへ衝撃波を出す / オフ: 前の「黄金化」")]
         [SerializeField] bool m_useQuake = true;
         [Tooltip("技名(カットインに出す)")]
-        [SerializeField] string m_quakeName = "震脚";
+        [SerializeField] string m_quakeName = "烈震跳撃";   // 技名の表示だけ変更(Fujihara)。旧名「震脚」
         [Tooltip("効果時間(秒)")]
         [SerializeField] float m_quakeDuration = 5.0f;
         [Tooltip("衝撃波の半径(m)。この中の敵は空中にいても1段削られる")]

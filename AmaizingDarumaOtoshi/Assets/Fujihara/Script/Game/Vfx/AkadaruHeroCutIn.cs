@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
-// あかだるの必殺技「紅蓮乱舞」のカットイン（イメージ：イナズマイレブン 英雄たちのヴィクトリーロードの必殺技）。
+// あかだるの必殺技「熱血乱舞」のカットイン（イメージ：イナズマイレブン 英雄たちのヴィクトリーロードの必殺技）。
 // SpecialHeroCutInRouter（ゆるべさんの SpecialCutIn の差し替え口）から呼ばれる。必殺技の動き・当たり判定は変えない。
 //  ・ゲームは止まる（Nakahira.TimeStop）。止まっている間もこの演出は進む（unscaledTime）
 //  ・試合中のあかだる（頭・ハンマー）をそのまま複製して、専用の舞台で動かす
@@ -20,7 +20,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
     const float Total = 3.5f;
     const float ShotB = 0.55f, ShotC = 1.75f, ShotD = 2.7f;
     const float LetterStart = 0.62f;
-    const int HammerCount = 5;                    // 紅蓮乱舞の本数（AkadaruHammerStorm と同じ）
+    const int HammerCount = 5;                    // 熱血乱舞の本数（AkadaruHammerStorm と同じ）
     static readonly float[] HitTimes = { 2.84f, 2.98f, 3.12f };   // 乱舞の3連撃
     static readonly float[] HitAngles = { -12f, 14f, -3f };       // 横なぎの閃光の傾き
 
@@ -45,7 +45,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
         return fallback;
     }
 
-    // SpecialCutIn はほかの技でも使うので、あかだるの「紅蓮乱舞」のときだけ受け持つ
+    // SpecialCutIn はほかの技でも使うので、あかだるの「熱血乱舞」のときだけ受け持つ
     internal static bool TryShow(string specialName, Nakahira.DarumaCharacter character)
     {
         if (!MatchVfxSettings.Current.akadaruHeroCutIn || character == null) return false;
@@ -142,7 +142,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
 
         m_active = true;
         m_age = 0f;
-        m_name = string.IsNullOrEmpty(specialName) ? "紅蓮乱舞" : specialName;
+        m_name = string.IsNullOrEmpty(specialName) ? "熱血乱舞" : specialName;
         m_charaName = CharacterName(character, "あつだる");
         m_lettersShown = m_hitsDone = m_hammersShown = 0;
         m_nameSe = m_chargeSe = m_cutB = m_cutC = m_cutD = false;
@@ -623,7 +623,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
             float rad = yaw * Mathf.Deg2Rad;
             var h = m_hammers[i];
             h.localPosition = new Vector3(Mathf.Sin(rad) * radius, 0.68f, Mathf.Cos(rad) * radius);
-            // 本番の紅蓮乱舞と同じ向き（外へ伸ばして、柄を軸に頭をひねる）
+            // 本番の熱血乱舞と同じ向き（外へ伸ばして、柄を軸に頭をひねる）
             h.localRotation = Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(10f, 0f, 0f) * Quaternion.Euler(0f, 0f, 90f);
             h.localScale = Vector3.one * Mathf.Lerp(2.4f, 1.25f, Ease(appear));
 

@@ -704,6 +704,7 @@ MonoBehaviour:
     m_Bits: 4294967295
   m_killY: -5
   m_blinkInterval: 0.1
+  m_hurtProjectileInvincibleTime: 0.8
   m_knockbackDamping: 5
   m_stack: {fileID: 2571967404481166860}
   m_hammer: {fileID: 8881484477479271174}
@@ -774,7 +775,7 @@ MonoBehaviour:
   m_cutInSpecialName: "\u7D42\u7109\u306E\u8ECC\u8DE1"
   m_cutInColor: {r: 0.91, g: 0.29, b: 0.25, a: 1}
   m_useHammerStorm: 1
-  m_stormName: "\u7D05\u84EE\u4E71\u821E"
+  m_stormName: "\u71B1\u8840\u4E71\u821E"
   m_stormDuration: 5
   m_stormHitInterval: 0.5
   m_stormKnockSpeed: 24
