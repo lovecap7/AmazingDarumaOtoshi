@@ -155,7 +155,9 @@ namespace Nakahira
         {
             // チーム戦では、チームの色(CPUもチームの色にする)
             if (MatchSetup.Rules.teams && e.team >= 0) return MatchSetup.TeamColors[e.team % MatchSetup.TeamCount];
-            return e.isCpu ? CpuColor : PlayerColors[e.playerIndex % PlayerColors.Length];
+            // CPU も入っている枠(2P・3P・4P)の色にする。灰色に戻すなら GameModelSettings の cpuUsesWhite をオン (Fujihara)
+            if (e.isCpu && GameModelSettings.Current != null && GameModelSettings.Current.cpuUsesWhite) return CpuColor;
+            return PlayerColors[e.playerIndex % PlayerColors.Length];
         }
 
         // ストック数。Entry に個別の指定があればそれを優先する（ストーリーのチュートリアル用）

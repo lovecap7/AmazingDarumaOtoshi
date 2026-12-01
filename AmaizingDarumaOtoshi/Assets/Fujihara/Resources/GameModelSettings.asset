@@ -17,7 +17,7 @@ MonoBehaviour:
   headYaw: 0
   ghostUsesModelShape: 1
   usePlayerColors: 1
-  cpuUsesWhite: 1
+  cpuUsesWhite: 0
   useHachimaki: 1
   hachimakiModels:
   - {fileID: 919132149155446097, guid: 847383b6b5d6cf142b406661db46aab4, type: 3}

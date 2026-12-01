@@ -46,22 +46,21 @@ namespace Yurube
         {
             m_shooter = shooter;
             m_angle = Mathf.Clamp(angle, 0.0f, 85.0f);
-            // 弾を速くする分(下)だけ切り返しを早くして、折れ線の形(1本の長さと横の振れ幅)は速くする前と同じにする
-            float cos = Mathf.Max(0.2f, Mathf.Cos(m_angle * Mathf.Deg2Rad));
-            m_interval = Mathf.Max(0.01f, interval * cos);
+            // 2026-12-01 (Fujihara) 弾は速くしない(最初に作ったときと同じ)。前へ進む速さは斜めに進むぶん cos(角度) 倍に落ちる
+            m_interval = Mathf.Max(0.01f, interval);
             m_timer = m_interval * 0.5f;
             m_side = 1;
             m_sharp = true;
             m_base = m_block.Direction;
             m_base.y = 0.0f;
             m_origin = transform.position;
-            // 左右の振れ幅(m)：速くする前の速さで interval 秒進んだ折れ線1本の、横の幅の半分
+            // 左右の振れ幅(m)：撃った速さで interval 秒進んだ折れ線1本の、横の幅の半分
             m_amplitude = 0.5f * m_block.Speed * Mathf.Max(0.01f, interval) * Mathf.Sin(m_angle * Mathf.Deg2Rad);
             m_active = true;
             enabled = true;
 
-            // 斜めに進むぶん、前へ進む速さが cos(角度) 倍に落ちるので、その分だけ弾を速くして、前へ進む速さを撃ったときのままにする
-            ApplySharp(1.0f / Mathf.Max(0.2f, Mathf.Cos(m_angle * Mathf.Deg2Rad)));
+            // 向きだけ切り替える(弾の速さはそのまま。前へ進む速さを保つために弾を速くするのはやめた (Fujihara))
+            ApplySharp();
 
             // 速くなると、1回の物理のステップで積み木やキャラクターをすり抜けやすいので、ジグザグの間だけ連続した当たり判定にする
             m_rb = GetComponent<Rigidbody>();

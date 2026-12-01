@@ -1293,6 +1293,15 @@ public class MatchSelect : MonoBehaviour
         for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime) yield return null;
     }
 
+    // 「ランダム」で選ばれるキャラ：選択画面に並んでいるキャラ（SelectRoster の characterOrder の順・解放済み）だけから選ぶ。
+    //  roster.characters 全体から選ぶと、まだ並べていない仮のキャラ（chara5・chara6 の「～～～」、体のプレハブなし）が選ばれることがあった
+    CharacterData RandomCharacter()
+    {
+        var list = Yurube.Achievements.AchievementRewards.AvailableCharacters(roster.OrderedCharacters());
+        list.RemoveAll(c => c == null || c.prefab == null);
+        return list.Count > 0 ? list[Random.Range(0, list.Count)] : null;
+    }
+
     // 決まった内容を MatchSetup に入れて、ゲーム本編へ
     void ConfirmMatch(StageData stage)
     {
@@ -1301,9 +1310,7 @@ public class MatchSelect : MonoBehaviour
         foreach (var p in slots)
         {
             if (p == null) continue;
-            var character = p.randomCharacter
-                ? Yurube.Achievements.AchievementRewards.RandomAvailable(roster.characters)
-                : p.character;
+            var character = p.randomCharacter ? RandomCharacter() : p.character;
             entries.Add(new MatchSetup.Entry
             {
                 playerIndex = p.index,
