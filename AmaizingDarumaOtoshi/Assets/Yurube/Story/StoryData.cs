@@ -174,9 +174,11 @@ namespace Yurube.Story
     [Serializable]
     public class TutorialStep
     {
-        public string speaker;      // 話者ID（ふつうはみだる）
-        public string text;         // 台詞
-        // MoveAndJump / Stack / Attack / Reflect / DialogueDone
+        public string speaker;      // 話者ID（下部の帯に出す掛け合い用）
+        public string text;         // 上部の指示文（または DialogueDone 時の掛け合い）
+        public string banner;       // 下部の帯に出す掛け合い台詞（空なら出さず、二重表示を防ぐ）
+        public string hint;         // 長時間無操作時に下部の帯へ再表示するヒント（空なら text）
+        // MoveAndJump / Stack / Attack / Reflect / Chain / Special / DialogueDone
         public string condition;
         public int count = 1;       // 条件の回数（1でよい）
         // このステップの間だけ動かすCPU（キャラID。空なら全員見学、"all" なら全員）
@@ -226,8 +228,8 @@ namespace Yurube.Story
         public float timeSeconds = 90f;
         // 掛け合いのあいだ試合を止めるか
         public bool pause = true;
-        // 操作プロンプト（既存の表記に合わせる。キーボード L／パッド Y）
-        public string prompt = "[L／Y]で必殺技！";
+        // 操作プロンプト（共通ボタン表記トークンを使用）
+        public string prompt = "{btn:Special}で必殺技！";
         // プロンプトを出しておく秒数。必殺技を使えば早く消える
         public float promptSeconds = 10f;
         // リトライ後に、もう一度ストック1になったときの補助（ゲージ満タン＋READY＋プロンプト）を出すか
@@ -311,6 +313,8 @@ namespace Yurube.Story
         public List<StoryLine> before = new List<StoryLine>();
         public List<StoryLine> after = new List<StoryLine>();
         public List<StoryLine> defeat = new List<StoryLine>();
+        // チュートリアル開始前に1回だけ出す短いルール説明（1行1ルール）
+        public List<StoryLine> introRules = new List<StoryLine>();
         public List<TutorialStep> tutorial = new List<TutorialStep>();
         // チュートリアルのあと、試合を始める前の一言
         public List<StoryLine> matchStart = new List<StoryLine>();
@@ -491,11 +495,11 @@ namespace Yurube.Story
     }
 
     // 画面に出す操作説明。ストーリー内のカットシーン・会話・実績で同じ表記を使う。
-    // 割り当てもここを見れば分かるように、文言はこの1か所だけに書く。
+    // {btn:...} トークンを StoryButtonPrompt が現在の入力デバイス・割り当てに応じて展開する。
     public static class StoryText
     {
-        public const string Advance = "A：つぎへ";
-        public const string Skip = "B：スキップ";
+        public const string Advance = "{btn:Submit}：つぎへ";
+        public const string Skip = "{btn:Cancel}：スキップ";
         public const string Hint = Advance + "　" + Skip;
     }
 }

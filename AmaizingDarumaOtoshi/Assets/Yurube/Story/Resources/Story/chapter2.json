@@ -23,10 +23,10 @@
     { "character": "daruking", "level": 1, "stocks": 2, "displayName": "蛇ノ目学園 選手B" }
   ],
   "speakers": [
-    { "id": "akadaru", "name": "あかだる", "color": "#E8544B" },
-    { "id": "aodaru", "name": "あおだる", "color": "#4B8BE8" },
-    { "id": "midaru", "name": "みだる", "color": "#4BA85A" },
-    { "id": "kidaru", "name": "きだる", "color": "#E8C64B" },
+    { "id": "akadaru", "name": "あつだる", "color": "#E8544B" },
+    { "id": "aodaru", "name": "だるクール", "color": "#4B8BE8" },
+    { "id": "midaru", "name": "ちえだる", "color": "#4BA85A" },
+    { "id": "kidaru", "name": "だるげんき", "color": "#E8C64B" },
     { "id": "hebidaru", "name": "へびだる", "color": "#6BBF45" }
   ],
   "cutscene": {
@@ -40,15 +40,15 @@
   "before": [
     { "speaker": "", "direction": true, "text": "（鳥居の前。4人で「全国制覇！」の看板に誓う）" },
     { "speaker": "akadaru", "text": "全国制覇！ 一撃入魂！" },
-    { "speaker": "hebidaru", "text": "相変わらずうるさいなあ、あかだる" },
+    { "speaker": "hebidaru", "text": "相変わらずうるさいなあ、あつだる" },
     { "speaker": "akadaru", "text": "その声は……へびだる！？ なぜここに" },
     { "speaker": "hebidaru", "text": "蛇ノ目学園のエースだよ。ボクも全国に来たってこと" },
     { "speaker": "midaru", "text": "データによると、へびだるは積み木を飛ばすと左右交互に曲がります。まっすぐ読まないでください" },
     { "speaker": "aodaru", "text": "……読みづらい" },
     { "speaker": "kidaru", "text": "へびせんぱい、おにぎり食べます？" },
     { "speaker": "hebidaru", "text": "……いらない" },
-    { "speaker": "", "direction": true, "text": "（試合直前、あかだるとへびだるが視線を交わす）" },
-    { "speaker": "hebidaru", "text": "ねえ、あかだる。キミ、本当は大会優勝なんてどうでもいいんでしょ" },
+    { "speaker": "", "direction": true, "text": "（試合直前、あつだるとへびだるが視線を交わす）" },
+    { "speaker": "hebidaru", "text": "ねえ、あつだる。キミ、本当は大会優勝なんてどうでもいいんでしょ" },
     { "speaker": "akadaru", "text": "……なんの話だ" },
     { "speaker": "hebidaru", "text": "本当は、主催者の『王』を落としたいんだよね。顔に書いてあるよ" },
     {
@@ -82,7 +82,7 @@
     },
     {
       "speaker": "midaru",
-      "text": "B：積み木を飛ばす　相手の積み木を狙って、連鎖を起こそう",
+      "text": "{btn:Shot}：積み木を飛ばす　相手の積み木を狙って、連鎖を起こそう",
       "condition": "Chain",
       "count": 1,
       "cpu": "all"
@@ -112,7 +112,7 @@
     "timeFallback": false,
     "timeSeconds": 90,
     "pause": true,
-    "prompt": "[L／Y]で必殺技！",
+    "prompt": "{btn:Special}で必殺技！",
     "promptSeconds": 10,
     "replayAssist": true,
     "lines": [
@@ -130,10 +130,10 @@
   ],
   "newspaper": {
     "header": "だるま新聞",
-    "headline": "あかだる、元チームメイトを下し準決勝へ",
-    "body": "全国大会準々決勝。七転高校だるま落とし部のあかだるが、中学時代のチームメイト・へびだるを破り、準決勝進出を決めた。へびだるの左右に曲がる弾に苦しみながらも、最後はまっすぐな一撃で押し切った。あかだるは「一撃入魂だ！」と声を弾ませた。",
+    "headline": "あつだる、元チームメイトを下し準決勝へ",
+    "body": "全国大会準々決勝。七転高校だるま落とし部のあつだるが、中学時代のチームメイト・へびだるを破り、準決勝進出を決めた。へびだるの左右に曲がる弾に苦しみながらも、最後はまっすぐな一撃で押し切った。あつだるは「一撃入魂だ！」と声を弾ませた。",
     "image": "",
-    "caption": "全国大会 準々決勝 七転高校 あかだる",
+    "caption": "全国大会 準々決勝 七転高校 あつだる",
     "subHeader": "王冠大会の裏に、もう一つの噂？"
   }
 }

@@ -279,6 +279,55 @@ namespace Yurube.Story.Vfx
             m_vignetteRoutine = StartCoroutine(VignetteRoutine(c, str, inSec, holdSec, outSec, loop));
         }
 
+        // 距離連動などで毎フレーム直接ビネットの濃さを設定する（進行中のコルーチンは停止）
+        public void SetVignetteDirect(float alpha, Color? color = null)
+        {
+            EnsureBuilt();
+            if (m_vignetteRoutine != null)
+            {
+                StopCoroutine(m_vignetteRoutine);
+                m_vignetteRoutine = null;
+            }
+            if (m_vignetteImage == null) return;
+            float a = Mathf.Clamp01(alpha);
+            if (a <= 0.001f)
+            {
+                var c = m_vignetteImage.color;
+                c.a = 0f;
+                m_vignetteImage.color = c;
+                m_vignetteImage.enabled = false;
+                return;
+            }
+            m_vignetteImage.sprite = ResolveVignetteSprite();
+            Color rgb = color ?? m_defaultVignetteColor;
+            m_vignetteImage.color = new Color(rgb.r, rgb.g, rgb.b, a);
+            m_vignetteImage.enabled = true;
+        }
+
+        // 暗転の濃さを直接設定する（プロローグのタイムライン制御用）
+        public void SetFadeDirect(float alpha, Color? color = null)
+        {
+            EnsureBuilt();
+            if (m_fadeRoutine != null)
+            {
+                StopCoroutine(m_fadeRoutine);
+                m_fadeRoutine = null;
+            }
+            if (m_fadeImage == null) return;
+            float a = Mathf.Clamp01(alpha);
+            if (a <= 0.001f)
+            {
+                var c = m_fadeImage.color;
+                c.a = 0f;
+                m_fadeImage.color = c;
+                m_fadeImage.enabled = false;
+                return;
+            }
+            Color rgb = color ?? m_defaultFadeColor;
+            m_fadeImage.color = new Color(rgb.r, rgb.g, rgb.b, a);
+            m_fadeImage.enabled = true;
+        }
+
         public void StopVignette(bool clearAlpha = true)
         {
             if (m_vignetteRoutine != null)
@@ -332,6 +381,29 @@ namespace Yurube.Story.Vfx
             Color c = color ?? m_defaultFlashColor;
             m_flashRoutine = StartCoroutine(FlashRoutine(c, str, dur));
             return true;
+        }
+
+        public void SetFlashDirect(float alpha, Color? color = null)
+        {
+            EnsureBuilt();
+            if (m_flashRoutine != null)
+            {
+                StopCoroutine(m_flashRoutine);
+                m_flashRoutine = null;
+            }
+            if (m_flashImage == null) return;
+            float a = Mathf.Clamp01(alpha);
+            if (a <= 0.001f)
+            {
+                var c = m_flashImage.color;
+                c.a = 0f;
+                m_flashImage.color = c;
+                m_flashImage.enabled = false;
+                return;
+            }
+            Color rgb = color ?? Color.white;
+            m_flashImage.color = new Color(rgb.r, rgb.g, rgb.b, a);
+            m_flashImage.enabled = true;
         }
 
         public void StopFlash(bool clearAlpha = true)

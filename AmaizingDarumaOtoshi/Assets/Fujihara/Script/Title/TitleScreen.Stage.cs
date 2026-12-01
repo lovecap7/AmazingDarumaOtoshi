@@ -185,7 +185,8 @@ public partial class TitleScreen
         hintGroup = hint.gameObject.AddComponent<CanvasGroup>();
         hintGroup.alpha = 0f;
 
-        fade = ToyKit.UIImage("Fade", uiRoot, Color.white).GetComponent<Image>();
+        // ストーリー用・起動対策(Yurube): 起動直後の白画面を防ぐため初期幕を黒にする
+        fade = ToyKit.UIImage("Fade", uiRoot, Color.black).GetComponent<Image>();
         ToyKit.Stretch(fade.rectTransform);
     }
 

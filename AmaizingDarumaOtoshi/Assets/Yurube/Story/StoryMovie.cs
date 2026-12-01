@@ -91,13 +91,19 @@ namespace Yurube.Story
         Material m_skyDay, m_skySunset, m_skyNight, m_sunPatchMat;
         Transform m_skyQuad;
         Renderer m_sunPatch;
-        Light m_sun, m_fill;
+        Light m_sun, m_fill, m_doorLight, m_lowSunsetLight;
         Transform m_doll;
         Transform m_whiteboard;
         Transform m_wallPaper;
         Transform m_oldHammer;
+        Transform m_onigiriPlate;
+        Transform m_touchHand;
+        Transform m_doorway;
         Transform m_messenger;
         Transform m_longShadow;
+        Renderer m_akadaruHeadRenderer;
+        bool m_akadaruDarkFace;
+        Coroutine m_touchHammerRoutine;
         bool m_darkMood;
         bool m_nightRoomMode;
         bool m_nightMood;
@@ -148,16 +154,49 @@ namespace Yurube.Story
         bool m_arenaBuilt;
         Transform m_arenaRoot;
         Transform m_arenaFatherShadow, m_arenaKingShadow, m_arenaBoyShadow;
+        Transform m_arenaFatherHammerPivot;
+        Quaternion m_arenaFatherHammerBaseRot = Quaternion.Euler(-30f, 0f, 0f);
+        Transform[] m_arenaFatherBlocks;
+        Vector3[] m_arenaFatherBlockBasePos;
+        Quaternion[] m_arenaFatherBlockBaseRot;
+        ParticleSystem m_arenaShotSmokeTrail;
+        ParticleSystem m_arenaShotFireAura;
+        Transform m_arenaFatherHead;
+        Vector3 m_arenaFatherHeadBasePos;
         Member m_arenaKingMember;
-        Transform m_arenaShotBlock;
         Transform[] m_arenaKingBlocks;
+        Rigidbody[] m_arenaKingBlockBodies;
+        Collider[] m_arenaKingBlockColliders;
         Vector3[] m_arenaKingBlockBasePos;
         Quaternion[] m_arenaKingBlockBaseRot;
+        Transform m_arenaKingHead;
+        Vector3 m_arenaKingHeadBasePos;
+        Transform m_arenaKingWeaponPivot;
+        Vector3 m_arenaKingWeaponBasePos;
         Transform m_arenaFloorHammer;
         readonly List<Light> m_arenaLights = new List<Light>();
         readonly List<float> m_arenaLightBase = new List<float>();
+        readonly float[] m_arenaLightTargets = { 1f, 1f, 1f, 1f };
+        Material m_arenaAudienceMat;
+        Color m_arenaAudienceBaseColor = new Color(0.04f, 0.04f, 0.06f);
+        // プロローグ照明一括制御（StageLightController相当：シーン内ライト・Ambient・Emission・Exposureを0〜1で一括制御＆復元）
+        bool m_preludeLightingCaptured;
+        float m_preludeMasterLight = 1f;
+        readonly List<Light> m_preludeExternalLights = new List<Light>();
+        readonly List<float> m_preludeExternalLightBase = new List<float>();
+        readonly List<Material> m_preludeEmissionMats = new List<Material>();
+        readonly List<Color> m_preludeEmissionBase = new List<Color>();
+        float m_savedAmbientIntensity;
+        Color m_savedAmbientLight;
+        Color m_savedAmbientSky;
+        Color m_savedAmbientEquator;
+        Color m_savedAmbientGround;
         float m_arenaCollapseStart = -1f;
         float m_arenaHammerRollStart = -1f;
+        bool m_preludeManualCamera;
+        bool m_preludeManualCollapse;
+        Vector3 m_preludeCamLocalPos;
+        Vector3 m_preludeCamLocalLook;
         Coroutine m_arenaFadeRoutine;
         Coroutine m_preludeBlackoutCleanupRoutine;
         bool m_preludeFadeDelegatedToVfx;
@@ -212,14 +251,15 @@ namespace Yurube.Story
         System.Func<float, Vector3> m_camPos, m_camLook;
         float m_shotStart, m_shotFov = 42f;
         float m_shift, m_baseScale = 1f;
-        float m_camShake, m_fovPunch;
+        float m_camShake, m_fovPunch, m_fovExpandPunch;
 
-        // ポストプロセス（回想・シネマ調）
+        // ポストプロセス（回想・シネマ調・操作パートの被写界深度）
         Volume m_volume;
         VolumeProfile m_profile;
         ColorAdjustments m_ca;
         Vignette m_vig;
         Bloom m_bloom;
+        DepthOfField m_dof;
         bool m_memory, m_cinema;
 
         // カットシーン用VFX再生プレイヤー（vfx:<key> キュー連携・オンデマンド生成）
@@ -271,6 +311,7 @@ namespace Yurube.Story
 
         void OnDestroy()
         {
+            RestorePreludeSceneLighting();
             StoryData.EventPlayed -= OnStoryEventPlayed;
             RestoreRunner();
             if (m_camera != null) m_camera.targetTexture = null;
@@ -580,10 +621,11 @@ namespace Yurube.Story
             cup.localScale = new Vector3(0.18f, 0.18f, 0.18f);
             cup.GetComponent<Renderer>().sharedMaterial = m_whiteMat;
 
-            // 窓際の棚と、片目のだるま
-            Box("Shelf", new Vector3(2.2f, 1.35f, 4.55f), new Vector3(3.0f, 0.08f, 0.5f), m_woodMat);
-            Box("ShelfBracketL", new Vector3(0.9f, 1.1f, 4.6f), new Vector3(0.08f, 0.5f, 0.4f), m_woodMat);
-            Box("ShelfBracketR", new Vector3(3.5f, 1.1f, 4.6f), new Vector3(0.08f, 0.5f, 0.4f), m_woodMat);
+            // 窓際の棚と、片目のだるま（背面を壁 z=4.9 に密着させ、脚を床まで降ろして宙浮きを解消）
+            Box("Shelf", new Vector3(2.2f, 1.35f, 4.65f), new Vector3(3.0f, 0.08f, 0.50f), m_woodMat);
+            Box("ShelfLow", new Vector3(2.2f, 0.52f, 4.66f), new Vector3(2.88f, 0.06f, 0.44f), m_woodMat);
+            Box("ShelfBracketL", new Vector3(0.76f, 0.655f, 4.68f), new Vector3(0.10f, 1.31f, 0.44f), m_woodMat);
+            Box("ShelfBracketR", new Vector3(3.64f, 0.655f, 4.68f), new Vector3(0.10f, 1.31f, 0.44f), m_woodMat);
 
             m_doll = new GameObject("Doll").transform;
             m_doll.SetParent(m_root, false);
@@ -663,19 +705,58 @@ namespace Yurube.Story
             paperText.lineSpacing = -8f;
             m_wallPaper = paperRoot;
 
-            // 机の上の年季の入った古い槌（長机の上 y=0.83 付近）
+            // 机の上のおにぎり（皿付き・だるげんき登場時に映り込む位置）
+            var onigiriRoot = new GameObject("OnigiriPlate").transform;
+            onigiriRoot.SetParent(m_root, false);
+            onigiriRoot.localPosition = new Vector3(-1.05f, 0.845f, 1.25f);
+            var plate = ToyKit.Primitive(PrimitiveType.Cylinder, "Plate", onigiriRoot);
+            plate.localScale = new Vector3(0.52f, 0.022f, 0.52f);
+            plate.GetComponent<Renderer>().sharedMaterial = ToyKit.Lit(new Color(0.96f, 0.95f, 0.92f), 0.35f);
+            var plateRim = ToyKit.Primitive(PrimitiveType.Cylinder, "PlateRim", onigiriRoot);
+            plateRim.localPosition = new Vector3(0f, 0.012f, 0f);
+            plateRim.localScale = new Vector3(0.54f, 0.008f, 0.54f);
+            plateRim.GetComponent<Renderer>().sharedMaterial = ToyKit.Lit(new Color(0.75f, 0.80f, 0.86f), 0.25f);
+            var riceMat = ToyKit.Lit(new Color(0.98f, 0.97f, 0.93f), 0.10f);
+            var noriMat = ToyKit.Lit(new Color(0.06f, 0.11f, 0.07f), 0.08f);
+            for (int oi = 0; oi < 2; oi++)
+            {
+                var oni = new GameObject("Onigiri" + oi).transform;
+                oni.SetParent(onigiriRoot, false);
+                oni.localPosition = new Vector3(oi == 0 ? -0.10f : 0.11f, 0.08f, oi == 0 ? 0.04f : -0.05f);
+                oni.localRotation = Quaternion.Euler(0f, oi == 0 ? 18f : -28f, 0f);
+                var rice = ToyKit.Primitive(PrimitiveType.Sphere, "Rice", oni);
+                rice.localScale = new Vector3(0.19f, 0.18f, 0.13f);
+                rice.GetComponent<Renderer>().sharedMaterial = riceMat;
+                var nori = ToyKit.Primitive(PrimitiveType.Cube, "Nori", oni);
+                nori.localPosition = new Vector3(0f, -0.042f, 0f);
+                nori.localScale = new Vector3(0.14f, 0.09f, 0.135f);
+                nori.GetComponent<Renderer>().sharedMaterial = noriMat;
+            }
+            m_onigiriPlate = onigiriRoot;
+
+            // 机の上の年季の入った古い槌（長机の上 y=0.83 付近：布巻き・傷・くすみ付き）
             var hammerRoot = new GameObject("OldHammer").transform;
             hammerRoot.SetParent(m_root, false);
-            hammerRoot.localPosition = new Vector3(0.15f, 0.90f, 1.35f);
+            hammerRoot.localPosition = new Vector3(0.05f, 0.90f, 1.55f);
             hammerRoot.localRotation = Quaternion.Euler(0f, -24f, 0f);
-            var oldHandleMat = ToyKit.Lit(new Color(0.38f, 0.24f, 0.14f), 0.18f);
-            var oldHeadMat = ToyKit.Lit(new Color(0.24f, 0.18f, 0.14f), 0.35f);
-            var oldBandMat = ToyKit.Lit(new Color(0.14f, 0.12f, 0.11f), 0.45f);
+            var oldHandleMat = ToyKit.Lit(new Color(0.28f, 0.18f, 0.11f), 0.08f);
+            var oldHeadMat = ToyKit.Lit(new Color(0.19f, 0.14f, 0.11f), 0.14f);
+            var oldBandMat = ToyKit.Lit(new Color(0.10f, 0.09f, 0.09f), 0.18f);
+            var clothMat = ToyKit.Lit(new Color(0.68f, 0.63f, 0.54f), 0.04f);
+            var scarMat = ToyKit.Lit(new Color(0.11f, 0.07f, 0.05f), 0.05f);
             var handle = ToyKit.Primitive(PrimitiveType.Cylinder, "Handle", hammerRoot);
             handle.localPosition = new Vector3(-0.22f, -0.02f, 0f);
             handle.localRotation = Quaternion.Euler(0f, 0f, 90f);
             handle.localScale = new Vector3(0.085f, 0.42f, 0.085f);
             handle.GetComponent<Renderer>().sharedMaterial = oldHandleMat;
+            for (int wi = 0; wi < 4; wi++)
+            {
+                var wrap = ToyKit.Primitive(PrimitiveType.Cylinder, "ClothWrap" + wi, hammerRoot);
+                wrap.localPosition = new Vector3(-0.48f + wi * 0.082f, -0.02f, 0f);
+                wrap.localRotation = Quaternion.Euler(0f, (wi % 2 == 0 ? 7f : -6f), 90f);
+                wrap.localScale = new Vector3(0.098f, 0.046f, 0.098f);
+                wrap.GetComponent<Renderer>().sharedMaterial = clothMat;
+            }
             var head = ToyKit.Primitive(PrimitiveType.Cylinder, "Head", hammerRoot);
             head.localPosition = new Vector3(0.24f, 0.04f, 0f);
             head.localRotation = Quaternion.Euler(90f, 0f, 0f);
@@ -684,58 +765,199 @@ namespace Yurube.Story
             var band = ToyKit.Primitive(PrimitiveType.Cylinder, "Band", hammerRoot);
             band.localPosition = new Vector3(0.24f, 0.04f, 0f);
             band.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            band.localScale = new Vector3(0.255f, 0.04f, 0.255f);
+            band.localScale = new Vector3(0.252f, 0.04f, 0.252f);
             band.GetComponent<Renderer>().sharedMaterial = oldBandMat;
+            for (int si = 0; si < 3; si++)
+            {
+                var scar = ToyKit.Primitive(PrimitiveType.Cube, "Scar" + si, hammerRoot);
+                scar.localPosition = new Vector3(0.16f + si * 0.07f, 0.145f, -0.06f + si * 0.055f);
+                scar.localRotation = Quaternion.Euler(14f * si, -22f + si * 15f, 18f);
+                scar.localScale = new Vector3(0.11f, 0.014f, 0.024f);
+                scar.GetComponent<Renderer>().sharedMaterial = scarMat;
+            }
             m_oldHammer = hammerRoot;
 
-            // 黒い封筒を持った使者（#111827 系の暗色。S_MESSENGER のときだけ登場）
-            var darkCoatMat = ToyKit.Lit(new Color(0.067f, 0.094f, 0.153f), 0.22f);
-            var envelopeMat = ToyKit.Lit(new Color(0.08f, 0.10f, 0.16f), 0.35f);
-            var sealMat = ToyKit.Lit(new Color(0.75f, 0.18f, 0.18f), 0.4f);
-            var messenger = new GameObject("Messenger").transform;
-            messenger.SetParent(m_root, false);
-            messenger.localPosition = new Vector3(3.4f, 0f, -1.75f);
-            messenger.localRotation = Quaternion.Euler(0f, -35f, 0f);
-            for (int i = 0; i < 2; i++)
-            {
-                var mb = ToyKit.Primitive(PrimitiveType.Cylinder, "Body" + i, messenger);
-                mb.localScale = new Vector3(0.72f, 0.24f, 0.72f);
-                mb.localPosition = new Vector3(0f, 0.25f + i * 0.50f, 0f);
-                mb.GetComponent<Renderer>().sharedMaterial = darkCoatMat;
-            }
-            var mHead = ToyKit.Primitive(PrimitiveType.Sphere, "Head", messenger);
-            mHead.localPosition = new Vector3(0f, 1.42f, 0f);
-            mHead.localScale = new Vector3(0.84f, 0.80f, 0.84f);
-            mHead.GetComponent<Renderer>().sharedMaterial = darkCoatMat;
-            var env = ToyKit.Primitive(PrimitiveType.Cube, "BlackEnvelope", messenger);
-            env.localPosition = new Vector3(0f, 0.92f, 0.56f);
-            env.localRotation = Quaternion.Euler(-18f, 0f, 0f);
-            env.localScale = new Vector3(0.46f, 0.30f, 0.04f);
-            env.GetComponent<Renderer>().sharedMaterial = envelopeMat;
-            var seal = ToyKit.Primitive(PrimitiveType.Cylinder, "WaxSeal", env);
-            seal.localPosition = new Vector3(0f, 0f, 0.6f);
-            seal.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            seal.localScale = new Vector3(0.18f, 0.4f, 0.26f);
-            seal.GetComponent<Renderer>().sharedMaterial = sealMat;
-            messenger.gameObject.SetActive(false);
-            m_messenger = messenger;
+            // あつだるが槌に添える手（普段は非表示、cue "touch_old_hammer" のあいだ槌の柄に触れる）
+            var touchHand = new GameObject("AkadaruTouchHand").transform;
+            touchHand.SetParent(hammerRoot, false);
+            touchHand.localPosition = new Vector3(-0.34f, 0.14f, 0.06f);
+            var handMesh = ToyKit.Primitive(PrimitiveType.Sphere, "Hand", touchHand);
+            handMesh.localScale = new Vector3(0.16f, 0.13f, 0.16f);
+            handMesh.GetComponent<Renderer>().sharedMaterial = ToyKit.Lit(new Color(0.86f, 0.22f, 0.18f), 0.35f);
+            var cuff = ToyKit.Primitive(PrimitiveType.Cylinder, "Cuff", touchHand);
+            cuff.localPosition = new Vector3(0.02f, 0.08f, 0.14f);
+            cuff.localRotation = Quaternion.Euler(58f, 0f, 0f);
+            cuff.localScale = new Vector3(0.12f, 0.14f, 0.12f);
+            cuff.GetComponent<Renderer>().sharedMaterial = ToyKit.Lit(new Color(0.95f, 0.94f, 0.90f), 0.2f);
+            touchHand.gameObject.SetActive(false);
+            m_touchHand = touchHand;
 
-            // 夕暮れの床に伸びるあかだるの長い影（S_EMPTY_ROOM で静かに揺れる）
+            // 部室右側の出入口ドア枠（逆光の背景付き）
+            var doorRoot = new GameObject("Doorway").transform;
+            doorRoot.SetParent(m_root, false);
+            doorRoot.localPosition = new Vector3(5.86f, 0f, -1.55f);
+            var frameMat = m_woodMat;
+            var doorGlowMat = Unlit(new Color(0.96f, 0.97f, 1.0f));
+            var glowQuad = TitleDressingKit.Quad(doorRoot, "DoorBackGlow", new Vector3(0.02f, 1.55f, 0f), new Vector3(1.85f, 3.05f, 1f), doorGlowMat);
+            glowQuad.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            var frameL = ToyKit.Primitive(PrimitiveType.Cube, "DoorFrameL", doorRoot);
+            frameL.localPosition = new Vector3(-0.08f, 1.55f, -0.96f);
+            frameL.localScale = new Vector3(0.18f, 3.1f, 0.14f);
+            frameL.GetComponent<Renderer>().sharedMaterial = frameMat;
+            var frameR = ToyKit.Primitive(PrimitiveType.Cube, "DoorFrameR", doorRoot);
+            frameR.localPosition = new Vector3(-0.08f, 1.55f, 0.96f);
+            frameR.localScale = new Vector3(0.18f, 3.1f, 0.14f);
+            frameR.GetComponent<Renderer>().sharedMaterial = frameMat;
+            var frameTop = ToyKit.Primitive(PrimitiveType.Cube, "DoorFrameTop", doorRoot);
+            frameTop.localPosition = new Vector3(-0.08f, 3.08f, 0f);
+            frameTop.localScale = new Vector3(0.20f, 0.16f, 2.08f);
+            frameTop.GetComponent<Renderer>().sharedMaterial = frameMat;
+            m_doorLight = MakePointLight("DoorBacklight", new Vector3(4.2f, 2.2f, -1.55f), new Color(0.88f, 0.93f, 1f), 9f, 7f);
+            m_doorLight.enabled = false;
+            m_doorway = doorRoot;
+
+            // 協会の使者モデル（既存だるま頭・体メッシュ流用、黒マテリアル・黒帽子・胸に王冠・無地＋目・黒封筒）
+            m_messenger = BuildMessengerModel();
+            m_messenger.gameObject.SetActive(false);
+
+            // 夕暮れの床に伸びるあつだるの長い影（S_EMPTY_ROOM で低い位置からの光とともに揺れる）
             var shadowRoot = new GameObject("AkadaruLongShadow").transform;
             shadowRoot.SetParent(m_root, false);
-            shadowRoot.localPosition = new Vector3(-0.35f, 0.018f, 0.65f);
-            shadowRoot.localRotation = Quaternion.Euler(0f, 22f, 0f);
-            var floorShadowMat = TitleDressingKit.UnlitTransparent(SoftDotTexture(), new Color(0.06f, 0.04f, 0.05f, 0.48f));
-            var sBody = TitleDressingKit.Quad(shadowRoot, "ShadowBody", Vector3.zero, new Vector3(0.85f, 3.2f, 1f), floorShadowMat);
-            sBody.localPosition = new Vector3(0f, 0f, -1.6f);
+            shadowRoot.localPosition = new Vector3(0.25f, 0.018f, 0.95f);
+            shadowRoot.localRotation = Quaternion.Euler(0f, -34f, 0f);
+            var floorShadowMat = TitleDressingKit.UnlitTransparent(SoftDotTexture(), new Color(0.05f, 0.03f, 0.04f, 0.62f));
+            var sBody = TitleDressingKit.Quad(shadowRoot, "ShadowBody", Vector3.zero, new Vector3(0.95f, 3.8f, 1f), floorShadowMat);
+            sBody.localPosition = new Vector3(0f, 0f, -1.8f);
             sBody.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            var sHead = TitleDressingKit.Quad(shadowRoot, "ShadowHead", Vector3.zero, new Vector3(0.95f, 1.1f, 1f), floorShadowMat);
-            sHead.localPosition = new Vector3(0f, 0.002f, -3.15f);
+            var sHead = TitleDressingKit.Quad(shadowRoot, "ShadowHead", Vector3.zero, new Vector3(1.05f, 1.25f, 1f), floorShadowMat);
+            sHead.localPosition = new Vector3(0f, 0.002f, -3.65f);
             sHead.localRotation = Quaternion.Euler(90f, 0f, 0f);
             shadowRoot.gameObject.SetActive(false);
             m_longShadow = shadowRoot;
 
             if (m_doll != null && ShouldHideDoll) m_doll.gameObject.SetActive(false);
+        }
+
+        Transform BuildMessengerModel()
+        {
+            var blackBodyMat = ToyKit.Lit(new Color(0.055f, 0.065f, 0.085f), 0.22f);
+            var hatMat = ToyKit.Lit(new Color(0.04f, 0.045f, 0.06f), 0.28f);
+            var hatBandMat = ToyKit.Lit(new Color(0.45f, 0.48f, 0.56f), 0.45f);
+            var maskFaceMat = ToyKit.Lit(new Color(0.16f, 0.18f, 0.22f), 0.15f);
+            var eyeSlitMat = ToyKit.Lit(new Color(0.88f, 0.90f, 0.95f), 0.4f);
+            var crownGoldMat = ToyKit.Lit(new Color(0.92f, 0.72f, 0.20f), 0.75f);
+            var envelopeMat = ToyKit.Lit(new Color(0.07f, 0.08f, 0.12f), 0.30f);
+            var sealMat = ToyKit.Lit(new Color(0.76f, 0.15f, 0.16f), 0.45f);
+
+            var messenger = new GameObject("Messenger").transform;
+            messenger.SetParent(m_root, false);
+            messenger.localPosition = new Vector3(5.05f, 0f, -1.55f);
+            messenger.localRotation = Quaternion.Euler(0f, -104f, 0f);
+
+            // 既存の積み木メッシュを流用して2段の黒い体を作る（他キャラは灰色統一・使者のみ黒マテリアル）
+            var gms = GameModelSettings.Current;
+            Mesh bodyMesh = null;
+            if (gms != null && gms.UseTsumiki && gms.tsumikiMesh != null)
+            {
+                bodyMesh = GameModelSettings.Fit(gms.tsumikiMesh, new Bounds(Vector3.zero, new Vector3(1f, 2f, 1f)), false, 0f);
+            }
+            for (int i = 0; i < 2; i++)
+            {
+                var tier = new GameObject("Body" + i);
+                tier.transform.SetParent(messenger, false);
+                tier.transform.localPosition = new Vector3(0f, Nakahira.TumikiBlock.kHeight * (i + 0.5f), 0f);
+                tier.transform.localScale = new Vector3(1f, 0.25f, 1f);
+                var mf = tier.AddComponent<MeshFilter>();
+                var mr = tier.AddComponent<MeshRenderer>();
+                if (bodyMesh != null) mf.sharedMesh = bodyMesh;
+                else
+                {
+                    var tmp = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    mf.sharedMesh = tmp.GetComponent<MeshFilter>().sharedMesh;
+                    Destroy(tmp);
+                }
+                mr.sharedMaterial = blackBodyMat;
+            }
+
+            // 頭：既存だるま頭メッシュを流用しつつ、無地＋目だけの顔・黒い帽子を乗せる
+            var head = new GameObject("Head").transform;
+            head.SetParent(messenger, false);
+            head.localPosition = new Vector3(0f, Nakahira.TumikiBlock.kHeight * 2f + 0.45f, 0f);
+            head.localScale = Vector3.one * 0.90f;
+            var headMf = head.gameObject.AddComponent<MeshFilter>();
+            var headMr = head.gameObject.AddComponent<MeshRenderer>();
+            var akaData = FindCharacterData("akadaru");
+            GameObject refModel = akaData != null ? akaData.ModelFor(DarumaColor.Wood) : null;
+            if (gms != null && refModel != null && GameModelSettings.MeshOf(refModel, out var hMesh, out _))
+            {
+                var fitted = GameModelSettings.Fit(hMesh, s_unitBounds, true, gms.headYaw);
+                if (fitted != null) headMf.sharedMesh = fitted;
+            }
+            if (headMf.sharedMesh == null)
+            {
+                var tmp = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                headMf.sharedMesh = tmp.GetComponent<MeshFilter>().sharedMesh;
+                Destroy(tmp);
+            }
+            headMr.sharedMaterial = maskFaceMat;
+
+            // 無地マスク内の目だけ（鋭い横長の目）
+            for (int ei = 0; ei < 2; ei++)
+            {
+                var eye = ToyKit.Primitive(PrimitiveType.Cube, "Eye" + ei, head);
+                eye.localPosition = new Vector3(ei == 0 ? -0.14f : 0.14f, 0.05f, 0.45f);
+                eye.localScale = new Vector3(0.11f, 0.032f, 0.04f);
+                eye.GetComponent<Renderer>().sharedMaterial = eyeSlitMat;
+            }
+
+            // 黒い帽子（つば＋クラウン＋銀帯）
+            var hat = new GameObject("BlackHat").transform;
+            hat.SetParent(head, false);
+            hat.localPosition = new Vector3(0f, 0.46f, 0f);
+            var brim = ToyKit.Primitive(PrimitiveType.Cylinder, "Brim", hat);
+            brim.localScale = new Vector3(1.28f, 0.03f, 1.28f);
+            brim.GetComponent<Renderer>().sharedMaterial = hatMat;
+            var crown = ToyKit.Primitive(PrimitiveType.Cylinder, "Crown", hat);
+            crown.localPosition = new Vector3(0f, 0.22f, 0f);
+            crown.localScale = new Vector3(0.76f, 0.22f, 0.76f);
+            crown.GetComponent<Renderer>().sharedMaterial = hatMat;
+            var hatBand = ToyKit.Primitive(PrimitiveType.Cylinder, "Band", hat);
+            hatBand.localPosition = new Vector3(0f, 0.08f, 0f);
+            hatBand.localScale = new Vector3(0.78f, 0.04f, 0.78f);
+            hatBand.GetComponent<Renderer>().sharedMaterial = hatBandMat;
+
+            // 胸の王冠エンブレム（ゴールド）
+            var emblem = new GameObject("CrownEmblem").transform;
+            emblem.SetParent(messenger, false);
+            emblem.localPosition = new Vector3(0f, 0.78f, 0.50f);
+            var embBase = ToyKit.Primitive(PrimitiveType.Cube, "Base", emblem);
+            embBase.localScale = new Vector3(0.24f, 0.05f, 0.035f);
+            embBase.GetComponent<Renderer>().sharedMaterial = crownGoldMat;
+            for (int ci = -1; ci <= 1; ci++)
+            {
+                var prong = ToyKit.Primitive(PrimitiveType.Cube, "Prong" + (ci + 1), emblem);
+                prong.localPosition = new Vector3(ci * 0.085f, ci == 0 ? 0.065f : 0.05f, 0f);
+                prong.localScale = new Vector3(0.045f, ci == 0 ? 0.095f : 0.075f, 0.035f);
+                prong.GetComponent<Renderer>().sharedMaterial = crownGoldMat;
+            }
+
+            // 黒い手と封筒＋赤い封蝋（正面へ差し出す構図）
+            var hand = ToyKit.Primitive(PrimitiveType.Sphere, "HoldHand", messenger);
+            hand.localPosition = new Vector3(0.18f, 0.62f, 0.52f);
+            hand.localScale = new Vector3(0.16f, 0.14f, 0.16f);
+            hand.GetComponent<Renderer>().sharedMaterial = blackBodyMat;
+            var env = ToyKit.Primitive(PrimitiveType.Cube, "BlackEnvelope", messenger);
+            env.localPosition = new Vector3(0.02f, 0.64f, 0.66f);
+            env.localRotation = Quaternion.Euler(-22f, 12f, -4f);
+            env.localScale = new Vector3(0.46f, 0.30f, 0.036f);
+            env.GetComponent<Renderer>().sharedMaterial = envelopeMat;
+            var seal = ToyKit.Primitive(PrimitiveType.Cylinder, "WaxSeal", env);
+            seal.localPosition = new Vector3(0f, 0f, 0.58f);
+            seal.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            seal.localScale = new Vector3(0.18f, 0.42f, 0.26f);
+            seal.GetComponent<Renderer>().sharedMaterial = sealMat;
+
+            return messenger;
         }
 
         //========================================
@@ -1012,6 +1234,7 @@ namespace Yurube.Story
 
             m.root = root;
             m.head = head;
+            if (id == "akadaru" && parent == m_root) m_akadaruHeadRenderer = headMr;
             m_members.Add(m);
             return m;
         }
@@ -1061,51 +1284,62 @@ namespace Yurube.Story
                 memberVisibility = 1,
             });
 
-            // S_KIDARU：きだるのバストアップ（入口側。+Z 正面から撮る）
+            // S_KIDARU：だるげんきのバストアップ（入口側。+Z 正面から撮る・上部余白を確保）
             RegisterShot(new ShotDefinition
             {
                 id = "S_KIDARU",
                 target = RoomMemberTransform("kidaru"),
                 useTargetRotation = true,
-                positionOffset = new Vector3(0f, 1.95f, 2.75f),
-                lookOffset = new Vector3(0f, 1.45f, 0f),
-                fov = 38f,
+                positionOffset = new Vector3(0f, 2.02f, 3.25f),
+                lookOffset = new Vector3(0f, 1.55f, 0f),
+                fov = 41f,
                 memberVisibility = 1,
             });
 
-            // S_AKA：あかだるのバストアップ（+Z 正面から撮る）
+            // S_KIDARU_ONIGIRI：だるげんきと机の上のおにぎりを同時に収めるカット
+            RegisterShot(new ShotDefinition
+            {
+                id = "S_KIDARU_ONIGIRI",
+                target = m_root,
+                positionOffset = new Vector3(-0.45f, 1.82f, -3.15f),
+                lookOffset = new Vector3(-1.45f, 1.28f, 0.55f),
+                fov = 44f,
+                memberVisibility = 1,
+            });
+
+            // S_AKA：あつだるのバストアップ（+Z 正面から撮る・上部余白を確保）
             RegisterShot(new ShotDefinition
             {
                 id = "S_AKA",
                 target = RoomMemberTransform("akadaru"),
                 useTargetRotation = true,
-                positionOffset = new Vector3(0f, 1.95f, 2.75f),
-                lookOffset = new Vector3(0f, 1.45f, 0f),
-                fov = 38f,
+                positionOffset = new Vector3(0f, 2.02f, 3.25f),
+                lookOffset = new Vector3(0f, 1.55f, 0f),
+                fov = 41f,
                 memberVisibility = 1,
             });
 
-            // S_AO：あおだるのバストアップ（+Z 正面から撮る）
+            // S_AO：だるクールのバストアップ（+Z 正面から撮る・上部余白を確保）
             RegisterShot(new ShotDefinition
             {
                 id = "S_AO",
                 target = RoomMemberTransform("aodaru"),
                 useTargetRotation = true,
-                positionOffset = new Vector3(0f, 1.95f, 2.75f),
-                lookOffset = new Vector3(0f, 1.45f, 0f),
-                fov = 38f,
+                positionOffset = new Vector3(0f, 2.02f, 3.25f),
+                lookOffset = new Vector3(0f, 1.55f, 0f),
+                fov = 41f,
                 memberVisibility = 1,
             });
 
-            // S_MI：みだるのバストアップ（+Z 正面から撮る）
+            // S_MI：ちえだるのバストアップ（+Z 正面から撮る・上部余白を確保）
             RegisterShot(new ShotDefinition
             {
                 id = "S_MI",
                 target = RoomMemberTransform("midaru"),
                 useTargetRotation = true,
-                positionOffset = new Vector3(0f, 1.95f, 2.75f),
-                lookOffset = new Vector3(0f, 1.45f, 0f),
-                fov = 38f,
+                positionOffset = new Vector3(0f, 2.02f, 3.25f),
+                lookOffset = new Vector3(0f, 1.55f, 0f),
+                fov = 41f,
                 memberVisibility = 1,
             });
 
@@ -1120,27 +1354,27 @@ namespace Yurube.Story
                 memberVisibility = 1,
             });
 
-            // S_OLD_HAMMER：机の上の年季の入った古い槌
+            // S_OLD_HAMMER：机の上の年季の入った古い槌（布巻き・傷を寄りで映す）
             RegisterShot(new ShotDefinition
             {
                 id = "S_OLD_HAMMER",
                 target = m_oldHammer != null ? m_oldHammer : m_root,
-                positionOffset = new Vector3(-0.65f, 0.72f, -1.25f),
-                lookOffset = new Vector3(0f, 0.0f, 0f),
-                fov = 34f,
+                positionOffset = new Vector3(-0.72f, 0.52f, -1.08f),
+                lookOffset = new Vector3(-0.08f, 0.02f, 0.0f),
+                fov = 31f,
                 memberVisibility = 1,
             });
 
-            // S_MESSENGER：黒い封筒を持った使者（入口側）
+            // S_MESSENGER：ドア枠の逆光の中に立ち、黒い封筒を差し出す使者（手前キャラ非表示で視界を確保）
             RegisterShot(new ShotDefinition
             {
                 id = "S_MESSENGER",
                 target = m_messenger != null ? m_messenger : m_root,
                 useTargetRotation = true,
-                positionOffset = new Vector3(-0.35f, 1.55f, 2.55f),
-                lookOffset = new Vector3(0f, 0.95f, 0.1f),
-                fov = 38f,
-                memberVisibility = 1,
+                positionOffset = new Vector3(-0.35f, 1.48f, 2.75f),
+                lookOffset = new Vector3(0.05f, 1.12f, 0.10f),
+                fov = 39f,
+                memberVisibility = -1,
             });
 
             // S_DOLL_FAR：窓際の人形（引き気味。0.8秒程度のブレンドで寄る）
@@ -1166,14 +1400,14 @@ namespace Yurube.Story
                 memberVisibility = 0,
             });
 
-            // S_EMPTY_ROOM：キャラクター非表示の部室（序章では夕暮れの古い槌と長い影を見せる）
+            // S_EMPTY_ROOM：キャラクター非表示の部室（序章では夕暮れの古い槌と床に伸びる長い影を見せる）
             RegisterShot(new ShotDefinition
             {
                 id = "S_EMPTY_ROOM",
                 target = m_root,
-                positionOffset = new Vector3(-1.35f, 1.65f, -3.2f),
-                lookOffset = new Vector3(0.05f, 0.55f, 1.15f),
-                fov = 42f,
+                positionOffset = new Vector3(-1.45f, 1.72f, -3.15f),
+                lookOffset = new Vector3(0.08f, 0.42f, 1.05f),
+                fov = 44f,
                 sway = true,
                 memberVisibility = -1,
             });
@@ -1291,6 +1525,7 @@ namespace Yurube.Story
             }
 
             StopEmptyRoomSequence();
+            StopTouchOldHammer(false);
 
             if (!m_arenaMode && !m_ch4FinalMode && !m_finalMode)
             {
@@ -1298,8 +1533,12 @@ namespace Yurube.Story
                     m_doll.gameObject.SetActive(!ShouldHideDoll);
                 if (m_messenger != null)
                     m_messenger.gameObject.SetActive(shotId == "S_MESSENGER");
+                if (m_doorLight != null)
+                    m_doorLight.enabled = shotId == "S_MESSENGER";
                 if (m_longShadow != null)
                     m_longShadow.gameObject.SetActive(IsPrologueChapter && shotId == "S_EMPTY_ROOM");
+                if (m_lowSunsetLight != null)
+                    m_lowSunsetLight.enabled = IsPrologueChapter && m_sunset && !m_nightMood && shotId == "S_EMPTY_ROOM";
                 SetDarkMood(IsPrologueChapter && shotId == "S_OLD_HAMMER");
             }
             else if (m_doll != null && ShouldHideDoll)
@@ -1509,6 +1748,10 @@ namespace Yurube.Story
             MakePointLight("StoryWarm", new Vector3(0f, 1.2f, 0.4f), new Color(1f, 0.75f, 0.5f), 4f, 8f);
             // 部員が暗くならないように、カメラ側からも光を当てる
             MakePointLight("StoryFront", new Vector3(0f, 2.4f, -3.4f), new Color(1f, 0.95f, 0.88f), 12f, 14f);
+            // 序章ラスト（S_EMPTY_ROOM）の夕暮れの低い太陽光（机の古い槌と長い影を照らす）
+            m_lowSunsetLight = MakePointLight("LowSunsetLight", new Vector3(3.4f, 1.15f, 2.8f), new Color(1f, 0.48f, 0.22f), 11f, 11f);
+            m_lowSunsetLight.shadows = LightShadows.Soft;
+            m_lowSunsetLight.enabled = false;
         }
 
         Light MakePointLight(string name, Vector3 pos, Color color, float intensity, float range)
@@ -1568,6 +1811,7 @@ namespace Yurube.Story
             m_ca = m_profile.Add<ColorAdjustments>(true);
             m_vig = m_profile.Add<Vignette>(true);
             m_bloom = m_profile.Add<Bloom>(true);
+            m_dof = m_profile.Add<DepthOfField>(true);
 
             m_ca.postExposure.overrideState = true;
             m_ca.contrast.overrideState = true;
@@ -1576,6 +1820,16 @@ namespace Yurube.Story
             m_vig.intensity.overrideState = true;
             m_vig.color.overrideState = true;
             m_bloom.intensity.overrideState = true;
+
+            m_dof.mode.overrideState = true;
+            m_dof.mode.value = DepthOfFieldMode.Bokeh;
+            m_dof.focusDistance.overrideState = true;
+            m_dof.focusDistance.value = 3.0f;
+            m_dof.aperture.overrideState = true;
+            m_dof.aperture.value = 12f;
+            m_dof.focalLength.overrideState = true;
+            m_dof.focalLength.value = 50f;
+            m_dof.active = false;
 
             m_volume.sharedProfile = m_profile;
             go.SetActive(false);
@@ -1619,20 +1873,30 @@ namespace Yurube.Story
             ToyKit.Anchor(m_caption.rectTransform, new Vector2(0f, 0f), new Vector2(64f, 112f), new Vector2(1000f, 44f));
             m_captionGroup = m_caption.gameObject.AddComponent<CanvasGroup>();
 
-            // スキップの案内（会話・実績と同じ表記）
-            var hintPlate = ToyKit.UIRounded("MovieHint", m_canvas, new Color(0.05f, 0.04f, 0.03f, 0.72f), 14f);
+            // スキップの案内（会話帯と同じ控えめな小さな白文字）
+            var hintGo = new GameObject("MovieHint", typeof(RectTransform), typeof(CanvasGroup));
+            hintGo.transform.SetParent(m_canvas, false);
+            var hintPlate = (RectTransform)hintGo.transform;
+            hintPlate.anchorMin = hintPlate.anchorMax = new Vector2(1f, 0f);
             hintPlate.pivot = new Vector2(1f, 0f);
-            ToyKit.Anchor(hintPlate, new Vector2(1f, 0f), new Vector2(-32f, 112f), new Vector2(540f, 50f));
+            hintPlate.anchoredPosition = new Vector2(-40f, 14f);
+            hintPlate.sizeDelta = new Vector2(460f, 34f);
             m_hintPlate = hintPlate;
-            m_hintGroup = hintPlate.gameObject.AddComponent<CanvasGroup>();
-            var hint = ToyKit.UIText("Text", hintPlate, font, StoryText.Hint, 24f, Color.white);
+            m_hintGroup = hintGo.GetComponent<CanvasGroup>();
+            var hint = ToyKit.UIText("Text", hintPlate, font, "", 22f, new Color(1f, 1f, 1f, 0.80f));
+            hint.outlineWidth = 0.15f;
+            hint.outlineColor = new Color32(0, 0, 0, 220);
+            var hintShadow = hint.gameObject.AddComponent<Shadow>();
+            hintShadow.effectColor = new Color(0f, 0f, 0f, 0.7f);
+            hintShadow.effectDistance = new Vector2(1.5f, -1.5f);
             ToyKit.Stretch(hint.rectTransform);
             hint.alignment = TextAlignmentOptions.Right;
-            hint.rectTransform.offsetMin = new Vector2(12f, 0f);
-            hint.rectTransform.offsetMax = new Vector2(-12f, 0f);
-            hint.ForceMeshUpdate();
-            // 文字の幅に合わせて背景を縮める
-            m_hintPlate.sizeDelta = new Vector2(Mathf.Clamp(hint.preferredWidth + 28f, 260f, 540f), 50f);
+            hint.textWrappingMode = TextWrappingModes.NoWrap;
+            StoryButtonPrompt.Apply(hint, StoryText.Hint, () =>
+            {
+                hint.ForceMeshUpdate();
+                m_hintPlate.sizeDelta = new Vector2(Mathf.Clamp(hint.preferredWidth + 24f, 220f, 960f), 34f);
+            });
 
             // タイトル
             var cardGo = new GameObject("TitleCard", typeof(RectTransform));
@@ -1687,7 +1951,10 @@ namespace Yurube.Story
             m_dollShakeStart = -1f;
             if (m_doll != null) m_doll.localRotation = Quaternion.identity;
             if (m_messenger != null) m_messenger.gameObject.SetActive(false);
+            if (m_doorLight != null) m_doorLight.enabled = false;
             if (m_longShadow != null) m_longShadow.gameObject.SetActive(false);
+            if (m_lowSunsetLight != null) m_lowSunsetLight.enabled = false;
+            StopTouchOldHammer(true);
             m_darkMood = false;
             m_nightRoomMode = false;
             m_nightMood = false;
@@ -1699,6 +1966,10 @@ namespace Yurube.Story
             m_finalMode = false;
             m_ch4FinalMode = false;
             m_arenaMode = false;
+            m_preludeManualCamera = false;
+            m_preludeManualCollapse = false;
+            RestorePreludeSceneLighting();
+            SetPreludeDepthOfField(false, 3f, 12f);
             m_finalScene = "";
             m_arenaCollapseStart = -1f;
             m_arenaHammerRollStart = -1f;
@@ -1730,7 +2001,10 @@ namespace Yurube.Story
             m_dollShakeStart = -1f;
             if (m_doll != null) m_doll.localRotation = Quaternion.identity;
             if (m_messenger != null) m_messenger.gameObject.SetActive(false);
+            if (m_doorLight != null) m_doorLight.enabled = false;
             if (m_longShadow != null) m_longShadow.gameObject.SetActive(false);
+            if (m_lowSunsetLight != null) m_lowSunsetLight.enabled = false;
+            StopTouchOldHammer(true);
             m_darkMood = false;
             m_nightRoomMode = false;
             m_nightMood = false;
@@ -1742,6 +2016,10 @@ namespace Yurube.Story
             m_finalMode = false;
             m_ch4FinalMode = false;
             m_arenaMode = false;
+            m_preludeManualCamera = false;
+            m_preludeManualCollapse = false;
+            RestorePreludeSceneLighting();
+            SetPreludeDepthOfField(false, 3f, 12f);
             m_finalScene = "";
             m_arenaCollapseStart = -1f;
             m_arenaHammerRollStart = -1f;
@@ -1807,7 +2085,10 @@ namespace Yurube.Story
                 m_doll.gameObject.SetActive(!ShouldHideDoll);
             }
             if (m_messenger != null) m_messenger.gameObject.SetActive(false);
+            if (m_doorLight != null) m_doorLight.enabled = false;
             if (m_longShadow != null) m_longShadow.gameObject.SetActive(false);
+            if (m_lowSunsetLight != null) m_lowSunsetLight.enabled = false;
+            StopTouchOldHammer(true);
             m_darkMood = false;
             m_nightRoomMode = false;
             SetNightRoom(false);
@@ -1853,6 +2134,7 @@ namespace Yurube.Story
         {
             bool wasEmptyRoom = m_emptyRoomRoutine != null || m_currentShotId == "S_EMPTY_ROOM";
             StopEmptyRoomSequence();
+            StopTouchOldHammer(true);
             StopDialogueFade();
             m_dollShakeStart = -1f;
             if (m_doll != null) m_doll.localRotation = Quaternion.identity;
@@ -1869,7 +2151,9 @@ namespace Yurube.Story
                 if (!afterConversation)
                 {
                     if (m_messenger != null) m_messenger.gameObject.SetActive(false);
+                    if (m_doorLight != null) m_doorLight.enabled = false;
                     if (m_longShadow != null) m_longShadow.gameObject.SetActive(false);
+                    if (m_lowSunsetLight != null) m_lowSunsetLight.enabled = false;
                     SetRoomMembersVisible(true);
                 }
                 ApplyShotNow();
@@ -2006,6 +2290,10 @@ namespace Yurube.Story
             m_finalMode = false;
             m_ch4FinalMode = false;
             m_arenaMode = false;
+            m_preludeManualCamera = false;
+            m_preludeManualCollapse = false;
+            RestorePreludeSceneLighting();
+            SetPreludeDepthOfField(false, 3f, 12f);
             m_finalScene = "";
             m_arenaCollapseStart = -1f;
             m_arenaHammerRollStart = -1f;
@@ -2017,7 +2305,10 @@ namespace Yurube.Story
             SetNightRoom(false);
             if (m_doll != null) m_doll.gameObject.SetActive(!ShouldHideDoll);
             if (m_messenger != null) m_messenger.gameObject.SetActive(false);
+            if (m_doorLight != null) m_doorLight.enabled = false;
             if (m_longShadow != null) m_longShadow.gameObject.SetActive(false);
+            if (m_lowSunsetLight != null) m_lowSunsetLight.enabled = false;
+            StopTouchOldHammer(true);
             m_darkMood = false;
             m_fadeGroup.alpha = 1f;
             SetCaption(false);
@@ -2027,42 +2318,42 @@ namespace Yurube.Story
             SetCinema(false);
             // フェードインの前から、最初のカットのカメラにしておく（原点の映像を見せない）
             SetShot(lt => P(0f, 2.0f - lt * 0.05f, -4.8f + lt * 0.15f), lt => P(0f, 0.65f, 2.4f), 44f);
-            yield return FadeTo(0f, 0.5f);
+            yield return FadeTo(0f, 0.35f);
             SetCaption(true);
 
             // 1. 部室の全景
-            yield return At(4.0f);
+            yield return At(1.8f);
             if (m_skipped) { yield return FinishOpening(); yield break; }
 
             // 2. 壁の「全国制覇！」の殴り書きの紙と、机の上の年季の入った古い槌
             SetShot(
                 lt =>
                 {
-                    float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(lt / 3.8f));
+                    float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(lt / 2.2f));
                     return Vector3.Lerp(P(-3.15f, 2.60f, 1.95f), P(-0.55f, 1.68f, 0.05f), u);
                 },
                 lt =>
                 {
-                    float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(lt / 3.8f));
+                    float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(lt / 2.2f));
                     return Vector3.Lerp(P(-3.30f, 2.68f, 4.82f), P(0.15f, 0.90f, 1.35f), u);
                 },
                 38f);
-            yield return At(8.5f);
+            yield return At(4.2f);
             if (m_skipped) { yield return FinishOpening(); yield break; }
 
             // 3. 部員たち → 4. 暗転 → タイトル
             SetCaption(false);
             SetCinema(true);
             SetShot(lt => P(0.1f, 1.85f - lt * 0.03f, -4.4f + lt * 0.12f), lt => P(0f, 0.5f, 2.2f), 43f);
-            yield return At(12.5f);
+            yield return At(6.2f);
             if (m_skipped) { yield return FinishOpening(); yield break; }
 
-            yield return FadeTo(0.65f, 0.5f);
+            yield return FadeTo(0.65f, 0.35f);
             var card = (RectTransform)m_titleGroup.transform;
             card.localScale = Vector3.one * 1.06f;
             SetTitle(true);
-            yield return Tween(0.8f, u => card.localScale = Vector3.one * Mathf.Lerp(1.06f, 1f, u));
-            yield return Hold(1.4f);
+            yield return Tween(0.55f, u => card.localScale = Vector3.one * Mathf.Lerp(1.06f, 1f, u));
+            yield return Hold(1.1f);
             SetTitle(false);
             if (m_skipped) { yield return FinishOpening(); yield break; }
 
@@ -2204,7 +2495,10 @@ namespace Yurube.Story
             SetNightRoom(true);
             if (m_doll != null) m_doll.gameObject.SetActive(false);
             if (m_messenger != null) m_messenger.gameObject.SetActive(false);
+            if (m_doorLight != null) m_doorLight.enabled = false;
             if (m_longShadow != null) m_longShadow.gameObject.SetActive(false);
+            if (m_lowSunsetLight != null) m_lowSunsetLight.enabled = false;
+            StopTouchOldHammer(true);
             m_darkMood = false;
             SetRoomMembersVisible(true);
             SetCinema(true);
@@ -3050,6 +3344,99 @@ namespace Yurube.Story
                     StopDialogueFade();
                     m_dialogueFadeRoutine = StartCoroutine(FadeDialogueTo(0f, 0.55f));
                     break;
+
+                case "touch_old_hammer":
+                    StopTouchOldHammer(false);
+                    m_touchHammerRoutine = StartCoroutine(TouchOldHammerSequence());
+                    break;
+
+                case "reset_expression":
+                    StopTouchOldHammer(true);
+                    break;
+
+                case "ending_evening_room":
+                    StopTouchOldHammer(true);
+                    ApplyConversationShot("S_EMPTY_ROOM");
+                    break;
+            }
+        }
+
+        void SetAkadaruFaceDark(bool dark)
+        {
+            m_akadaruDarkFace = dark;
+            if (m_akadaruHeadRenderer == null) return;
+            var mpb = new MaterialPropertyBlock();
+            m_akadaruHeadRenderer.GetPropertyBlock(mpb, 0);
+            mpb.SetColor("_BaseColor", dark ? new Color(0.48f, 0.44f, 0.46f) : Color.white);
+            m_akadaruHeadRenderer.SetPropertyBlock(mpb, 0);
+        }
+
+        void StopTouchOldHammer(bool resetLook)
+        {
+            if (m_touchHammerRoutine != null)
+            {
+                StopCoroutine(m_touchHammerRoutine);
+                m_touchHammerRoutine = null;
+            }
+            if (m_akadaruDarkFace) SetAkadaruFaceDark(false);
+            if (m_touchHand != null) m_touchHand.gameObject.SetActive(false);
+            if (resetLook && m_currentShotId != "S_OLD_HAMMER") SetDarkMood(false);
+        }
+
+        IEnumerator TouchOldHammerSequence()
+        {
+            SetAkadaruFaceDark(true);
+            SetDarkMood(true);
+            float introWait = m_time + 0.16f;
+            while (m_time < introWait) yield return null;
+
+            if (m_touchHand != null)
+            {
+                m_touchHand.localPosition = new Vector3(-0.34f, 0.28f, 0.06f);
+                m_touchHand.gameObject.SetActive(true);
+            }
+
+            if (m_shots.TryGetValue("S_OLD_HAMMER", out var hammerShot) && hammerShot != null)
+            {
+                ApplyShotDefinition(hammerShot, 0.95f);
+            }
+
+            float panSec = 0.95f;
+            float elapsed = 0f;
+            while (elapsed < panSec)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / panSec));
+                if (m_touchHand != null)
+                {
+                    m_touchHand.localPosition = Vector3.Lerp(
+                        new Vector3(-0.34f, 0.28f, 0.06f),
+                        new Vector3(-0.34f, 0.045f, 0.04f),
+                        u);
+                }
+                yield return null;
+            }
+            m_touchHammerRoutine = null;
+        }
+
+        // 序章エンディング：会話（後）の最後に夕暮れの空き部室（古い槌と長い影）を見せる
+        public IEnumerator PlayEveningEndingHold(float seconds = 1.8f)
+        {
+            if (!m_visible) ShowConversation(true);
+            StopEmptyRoomSequence();
+            StopTouchOldHammer(true);
+            SetSunset(true);
+            SetCinema(true);
+            SetDarkMood(false);
+            ApplyConversationShot("S_EMPTY_ROOM");
+
+            float elapsed = 0f;
+            while (elapsed < seconds)
+            {
+                if (elapsed > 0.35f && (MenuInput.Cancel() || MenuInput.Submit() || MenuInput.Start()))
+                    break;
+                elapsed += Time.unscaledDeltaTime;
+                yield return null;
             }
         }
 
@@ -3532,6 +3919,8 @@ namespace Yurube.Story
             if (m_fill != null) m_fill.intensity = on ? 4f : 6f;
             if (m_sunPatch != null)
                 m_sunPatch.sharedMaterial.SetColor("_BaseColor", on ? new Color(1f, 0.7f, 0.4f, 0.4f) : new Color(1f, 0.86f, 0.6f, 0.34f));
+            if (m_lowSunsetLight != null)
+                m_lowSunsetLight.enabled = IsPrologueChapter && on && !m_nightMood && m_currentShotId == "S_EMPTY_ROOM";
             if (m_cinema) ApplyLook();
         }
 
@@ -3597,13 +3986,14 @@ namespace Yurube.Story
                 m_camera.transform.rotation = Quaternion.LookRotation(dir);
             }
             m_fovPunch = Mathf.MoveTowards(m_fovPunch, 0f, Time.unscaledDeltaTime * 45f);
+            m_fovExpandPunch = Mathf.MoveTowards(m_fovExpandPunch, 0f, Time.unscaledDeltaTime * 28f);
             float fov = m_shotFov;
             if (m_blendDuration > 0.01f)
             {
                 float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(lt / m_blendDuration));
                 fov = Mathf.Lerp(m_blendFromFov, m_shotFov, u);
             }
-            m_camera.fieldOfView = Mathf.Max(1f, fov - m_fovPunch);
+            m_camera.fieldOfView = Mathf.Max(1f, fov - m_fovPunch + m_fovExpandPunch);
         }
 
         //========================================
@@ -3643,7 +4033,9 @@ namespace Yurube.Story
             var towerBlockMat = ToyKit.Lit(new Color(0.36f, 0.27f, 0.19f), 0.25f);
             var towerBandMat = ToyKit.Lit(new Color(0.46f, 0.34f, 0.23f), 0.25f);
             var seatMat = ToyKit.Lit(new Color(0.12f, 0.12f, 0.16f), 0.1f);
-            var audienceMat = Unlit(new Color(0.04f, 0.04f, 0.06f));
+            m_arenaAudienceBaseColor = new Color(0.04f, 0.04f, 0.06f);
+            var audienceMat = Unlit(m_arenaAudienceBaseColor);
+            m_arenaAudienceMat = audienceMat;
             var hammerWoodMat = ToyKit.Lit(new Color(0.45f, 0.28f, 0.15f), 0.3f);
             var hammerHeadMat = ToyKit.Lit(new Color(0.26f, 0.21f, 0.18f), 0.45f);
             Color fatherColor = new Color(0.93f, 0.27f, 0.25f);
@@ -3651,6 +4043,12 @@ namespace Yurube.Story
 
             // 舞台：巨大な積み木の塔の頂上（上面 y = 0）
             ArenaPrim(PrimitiveType.Cylinder, "StageTop", m_arenaRoot, new Vector3(0f, -0.25f, 0f), new Vector3(9.6f, 0.25f, 9.6f), darkFloorMat);
+            // 崩壊した積み木破片が転がるための舞台床コライダー（上面 y = 0）
+            var floorColGo = new GameObject("StagePhysicsFloor");
+            floorColGo.transform.SetParent(m_arenaRoot, false);
+            floorColGo.transform.localPosition = new Vector3(0f, -0.5f, 0f);
+            var floorBox = floorColGo.AddComponent<BoxCollider>();
+            floorBox.size = new Vector3(11.5f, 1.0f, 11.5f);
             for (int tier = 0; tier < 4; tier++)
             {
                 float y = -0.8f - tier * 0.9f;
@@ -3682,22 +4080,69 @@ namespace Yurube.Story
             boyMember.root.localScale = Vector3.one * 0.78f;
             m_arenaBoyShadow = boyMember.root;
 
-            // 舞台上の父（既存のあかだるモデル＋本編仕様の積み木＋赤鉢巻＋ハンマー）
+            // 舞台上の父（既存のあかだるモデル＋本編仕様の積み木2段＋赤鉢巻＋ハンマー）
             var fatherMember = AddGameVisualMember("akadaru", new Vector3(-2.3f, 0f, 0f), 90f,
                 Nakahira.TumikiColor.Red, fatherColor, m_arenaRoot, 2, true, DarumaColor.Red, true);
             m_arenaFatherShadow = fatherMember.root;
+            m_arenaFatherHammerPivot = fatherMember.root.Find("HammerPivot");
+            if (m_arenaFatherHammerPivot != null) m_arenaFatherHammerBaseRot = m_arenaFatherHammerPivot.localRotation;
+            // 本編の股抜きショット準拠：最下段(Block_0)自身を撃ち出し、上段(Block_1)と頭を1段落とす
+            var fBlock0 = fatherMember.root.Find("Visual/Stack/Block_0");
+            var fBlock1 = fatherMember.root.Find("Visual/Stack/Block_1");
+            if (fBlock0 != null)
+            {
+                fBlock0.SetParent(m_arenaRoot, true);
+                AttachMatchTumikiEffects(fBlock0);
+            }
+            m_arenaFatherBlocks = new[] { fBlock0, fBlock1 };
+            m_arenaFatherBlockBasePos = new[]
+            {
+                fBlock0 != null ? fBlock0.localPosition : new Vector3(-2.3f, 0.25f, 0f),
+                fBlock1 != null ? fBlock1.localPosition : new Vector3(0f, 0.75f, 0f),
+            };
+            m_arenaFatherBlockBaseRot = new[]
+            {
+                fBlock0 != null ? fBlock0.localRotation : Quaternion.identity,
+                fBlock1 != null ? fBlock1.localRotation : Quaternion.identity,
+            };
+            m_arenaFatherHead = fatherMember.root.Find("Visual/Head");
+            m_arenaFatherHeadBasePos = m_arenaFatherHead != null ? m_arenaFatherHead.localPosition : new Vector3(0f, 1.45f, 0f);
 
-            // 舞台上のだるきんぐ（既存のだるきんぐモデル＋マント＋剣＋本編仕様のたった二つの積み木）
+            // 舞台上のだるきんぐ（既存のだるきんぐモデル＋マント＋剣＋本編仕様の積み木2段）
             var kingMember = AddGameVisualMember("daruking", new Vector3(2.3f, 0f, 0f), -90f,
                 Nakahira.TumikiColor.Red, kingColor, m_arenaRoot, 2, true, DarumaColor.Wood, true);
             m_arenaKingMember = kingMember;
             m_arenaKingShadow = kingMember.root;
-            // 足元の2つの積み木だけを連鎖崩壊アニメ用に切り離す
+            // 連鎖崩壊の物理演出用に2段とも m_arenaRoot へ切り離し、Rigidbody＋BoxCollider を付与（初期は kinematic）
             var kBlock0 = kingMember.root.Find("Visual/Stack/Block_0");
             var kBlock1 = kingMember.root.Find("Visual/Stack/Block_1");
             if (kBlock0 != null) kBlock0.SetParent(m_arenaRoot, true);
             if (kBlock1 != null) kBlock1.SetParent(m_arenaRoot, true);
             m_arenaKingBlocks = new[] { kBlock0, kBlock1 };
+            m_arenaKingBlockBodies = new Rigidbody[2];
+            m_arenaKingBlockColliders = new Collider[2];
+            for (int i = 0; i < 2; i++)
+            {
+                var kb = m_arenaKingBlocks[i];
+                if (kb == null) continue;
+                var box = kb.gameObject.AddComponent<BoxCollider>();
+                box.size = new Vector3(1f, 2f, 1f);
+                box.enabled = false;
+                var rb = kb.gameObject.AddComponent<Rigidbody>();
+                rb.mass = 1f;
+                rb.linearDamping = 0.75f;
+                rb.angularDamping = 1.1f;
+                rb.useGravity = true;
+                rb.isKinematic = true;
+                rb.interpolation = RigidbodyInterpolation.Interpolate;
+                m_arenaKingBlockColliders[i] = box;
+                m_arenaKingBlockBodies[i] = rb;
+            }
+            // ブロック同士のランダムな引っかかりを防ぎ、毎回同じ崩れ方を再現する
+            if (m_arenaKingBlockColliders[0] != null && m_arenaKingBlockColliders[1] != null)
+            {
+                Physics.IgnoreCollision(m_arenaKingBlockColliders[0], m_arenaKingBlockColliders[1], true);
+            }
             m_arenaKingBlockBasePos = new[]
             {
                 kBlock0 != null ? kBlock0.localPosition : new Vector3(2.3f, 0.25f, 0f),
@@ -3708,11 +4153,10 @@ namespace Yurube.Story
                 kBlock0 != null ? kBlock0.localRotation : Quaternion.identity,
                 kBlock1 != null ? kBlock1.localRotation : Quaternion.identity,
             };
-
-            // 父が放つ連鎖用積み木（本編仕様）
-            m_arenaShotBlock = CreateMatchStyleBlock("FatherShotBlock", m_arenaRoot,
-                new Vector3(-1.3f, 0.25f, 0f), Nakahira.TumikiColor.Red, fatherColor);
-            m_arenaShotBlock.gameObject.SetActive(false);
+            m_arenaKingHead = kingMember.root.Find("Visual/Head");
+            m_arenaKingHeadBasePos = m_arenaKingHead != null ? m_arenaKingHead.localPosition : new Vector3(0f, 1.45f, 0f);
+            m_arenaKingWeaponPivot = kingMember.root.Find("HammerPivot");
+            m_arenaKingWeaponBasePos = m_arenaKingWeaponPivot != null ? m_arenaKingWeaponPivot.localPosition : new Vector3(0.6f, 0.6f, 0f);
 
             // 明転時に床を転がる一本の古い槌（あかだるの既存ハンマーモデルを使用。無ければ仮モデル）
             var floorHammer = new GameObject("FloorHammer").transform;
@@ -3822,6 +4266,21 @@ namespace Yurube.Story
             m_preludeFadeDelegatedToVfx = false;
 
             if (m_arenaFatherShadow != null) m_arenaFatherShadow.gameObject.SetActive(true);
+            if (m_arenaFatherHammerPivot != null) m_arenaFatherHammerPivot.localRotation = m_arenaFatherHammerBaseRot;
+            if (m_arenaFatherBlocks != null)
+            {
+                for (int i = 0; i < m_arenaFatherBlocks.Length; i++)
+                {
+                    if (m_arenaFatherBlocks[i] == null) continue;
+                    m_arenaFatherBlocks[i].gameObject.SetActive(true);
+                    m_arenaFatherBlocks[i].localPosition = m_arenaFatherBlockBasePos[i];
+                    m_arenaFatherBlocks[i].localRotation = m_arenaFatherBlockBaseRot != null && i < m_arenaFatherBlockBaseRot.Length
+                        ? m_arenaFatherBlockBaseRot[i]
+                        : Quaternion.identity;
+                }
+            }
+            if (m_arenaFatherHead != null) m_arenaFatherHead.localPosition = m_arenaFatherHeadBasePos;
+            ClearPreludeShotTrail();
             if (m_arenaKingShadow != null)
             {
                 m_arenaKingShadow.gameObject.SetActive(true);
@@ -3830,25 +4289,38 @@ namespace Yurube.Story
             if (m_arenaKingMember != null)
                 m_arenaKingMember.basePos = new Vector3(2.3f, 0f, 0f);
             if (m_arenaBoyShadow != null) m_arenaBoyShadow.gameObject.SetActive(true);
-            if (m_arenaShotBlock != null)
-            {
-                m_arenaShotBlock.gameObject.SetActive(false);
-                m_arenaShotBlock.localPosition = new Vector3(-1.3f, 0.25f, 0f);
-            }
-            if (m_arenaKingBlocks != null)
-            {
-                for (int i = 0; i < m_arenaKingBlocks.Length; i++)
-                {
-                    if (m_arenaKingBlocks[i] == null) continue;
-                    m_arenaKingBlocks[i].gameObject.SetActive(true);
-                    m_arenaKingBlocks[i].localPosition = m_arenaKingBlockBasePos[i];
-                    m_arenaKingBlocks[i].localRotation = m_arenaKingBlockBaseRot != null && i < m_arenaKingBlockBaseRot.Length
-                        ? m_arenaKingBlockBaseRot[i]
-                        : Quaternion.identity;
-                }
-            }
+            ResetArenaKingPhysicsBlocks();
+            if (m_arenaKingHead != null) m_arenaKingHead.localPosition = m_arenaKingHeadBasePos;
+            if (m_arenaKingWeaponPivot != null) m_arenaKingWeaponPivot.localPosition = m_arenaKingWeaponBasePos;
             if (m_arenaFloorHammer != null) m_arenaFloorHammer.gameObject.SetActive(false);
+            m_fovExpandPunch = 0f;
             SetArenaLightsScale(1f);
+        }
+
+        void ResetArenaKingPhysicsBlocks()
+        {
+            if (m_arenaKingBlocks == null) return;
+            for (int i = 0; i < m_arenaKingBlocks.Length; i++)
+            {
+                var rb = m_arenaKingBlockBodies != null && i < m_arenaKingBlockBodies.Length ? m_arenaKingBlockBodies[i] : null;
+                if (rb != null)
+                {
+                    if (!rb.isKinematic)
+                    {
+                        rb.linearVelocity = Vector3.zero;
+                        rb.angularVelocity = Vector3.zero;
+                    }
+                    rb.isKinematic = true;
+                }
+                var col = m_arenaKingBlockColliders != null && i < m_arenaKingBlockColliders.Length ? m_arenaKingBlockColliders[i] : null;
+                if (col != null) col.enabled = false;
+                if (m_arenaKingBlocks[i] == null) continue;
+                m_arenaKingBlocks[i].gameObject.SetActive(true);
+                m_arenaKingBlocks[i].localPosition = m_arenaKingBlockBasePos[i];
+                m_arenaKingBlocks[i].localRotation = m_arenaKingBlockBaseRot != null && i < m_arenaKingBlockBaseRot.Length
+                    ? m_arenaKingBlockBaseRot[i]
+                    : Quaternion.identity;
+            }
         }
 
         void SetArenaLightsScale(float scale)
@@ -3885,7 +4357,7 @@ namespace Yurube.Story
             SetHint(true);
             SetCaptionText(chapter != null && chapter.cutscene != null && !string.IsNullOrEmpty(chapter.cutscene.caption)
                 ? chapter.cutscene.caption
-                : "八年前 ― 王冠大会 決勝");
+                : "八年前 - 王冠大会 決勝");
 
             if (m_shots.TryGetValue("S_ARENA_FAR", out var farShot))
                 ApplyShotDefinition(farShot, 0f);
@@ -3925,11 +4397,6 @@ namespace Yurube.Story
             {
                 case "tower_collapse":
                     m_arenaCollapseStart = m_time;
-                    if (m_arenaShotBlock != null)
-                    {
-                        m_arenaShotBlock.gameObject.SetActive(true);
-                        m_arenaShotBlock.localPosition = new Vector3(-1.3f, 0.25f, 0f);
-                    }
                     break;
 
                 case "blackout":
@@ -3984,11 +4451,30 @@ namespace Yurube.Story
             // 暗転中に舞台の上で何が起きたか見えないよう、2つの影をここで退場させておく
             if (m_arenaFatherShadow != null) m_arenaFatherShadow.gameObject.SetActive(false);
             if (m_arenaKingShadow != null) m_arenaKingShadow.gameObject.SetActive(false);
-            if (m_arenaShotBlock != null) m_arenaShotBlock.gameObject.SetActive(false);
+            if (m_arenaFatherBlocks != null)
+            {
+                foreach (var b in m_arenaFatherBlocks)
+                    if (b != null) b.gameObject.SetActive(false);
+            }
+            ClearPreludeShotTrail();
             if (m_arenaKingBlocks != null)
             {
-                foreach (var b in m_arenaKingBlocks)
-                    if (b != null) b.gameObject.SetActive(false);
+                for (int i = 0; i < m_arenaKingBlocks.Length; i++)
+                {
+                    var rb = m_arenaKingBlockBodies != null && i < m_arenaKingBlockBodies.Length ? m_arenaKingBlockBodies[i] : null;
+                    if (rb != null)
+                    {
+                        if (!rb.isKinematic)
+                        {
+                            rb.linearVelocity = Vector3.zero;
+                            rb.angularVelocity = Vector3.zero;
+                        }
+                        rb.isKinematic = true;
+                    }
+                    var col = m_arenaKingBlockColliders != null && i < m_arenaKingBlockColliders.Length ? m_arenaKingBlockColliders[i] : null;
+                    if (col != null) col.enabled = false;
+                    if (m_arenaKingBlocks[i] != null) m_arenaKingBlocks[i].gameObject.SetActive(false);
+                }
             }
         }
 
@@ -4013,58 +4499,609 @@ namespace Yurube.Story
 
         void AnimateArena()
         {
-            // 積み木の連鎖崩壊アニメーション
-            if (m_arenaCollapseStart >= 0f)
+            // 積み木の連鎖崩壊アニメーション（手動タイムライン制御中は SetPreludeCollapseProgress 側で駆動）
+            if (!m_preludeManualCollapse && m_arenaCollapseStart >= 0f)
             {
                 float t = m_time - m_arenaCollapseStart;
-                if (t < 0.26f)
-                {
-                    float u = Mathf.Clamp01(t / 0.26f);
-                    if (m_arenaShotBlock != null)
-                        m_arenaShotBlock.localPosition = Vector3.Lerp(new Vector3(-1.3f, 0.25f, 0f), new Vector3(1.55f, 0.25f, 0f), u);
-                }
-                else
-                {
-                    if (m_arenaShotBlock != null && m_arenaShotBlock.gameObject.activeSelf)
-                        m_arenaShotBlock.gameObject.SetActive(false);
-
-                    float u = Mathf.Clamp01((t - 0.26f) / 0.65f);
-                    if (m_arenaKingBlocks != null && m_arenaKingBlocks.Length >= 2)
-                    {
-                        Quaternion rot0 = m_arenaKingBlockBaseRot != null && m_arenaKingBlockBaseRot.Length > 0 ? m_arenaKingBlockBaseRot[0] : Quaternion.identity;
-                        Quaternion rot1 = m_arenaKingBlockBaseRot != null && m_arenaKingBlockBaseRot.Length > 1 ? m_arenaKingBlockBaseRot[1] : Quaternion.identity;
-                        if (m_arenaKingBlocks[0] != null)
-                        {
-                            m_arenaKingBlocks[0].localPosition = m_arenaKingBlockBasePos[0] + new Vector3(u * 2.4f, -u * u * 1.4f, u * 1.8f);
-                            m_arenaKingBlocks[0].localRotation = rot0 * Quaternion.Euler(u * 140f, 0f, -u * 180f);
-                            if (u >= 1f) m_arenaKingBlocks[0].gameObject.SetActive(false);
-                        }
-                        if (m_arenaKingBlocks[1] != null)
-                        {
-                            m_arenaKingBlocks[1].localPosition = m_arenaKingBlockBasePos[1] + new Vector3(u * 1.8f, Mathf.Sin(u * Mathf.PI) * 0.8f - u * u * 1.9f, -u * 2.1f);
-                            m_arenaKingBlocks[1].localRotation = rot1 * Quaternion.Euler(-u * 170f, u * 90f, u * 120f);
-                            if (u >= 1f) m_arenaKingBlocks[1].gameObject.SetActive(false);
-                        }
-                    }
-                    if (m_arenaKingShadow != null)
-                    {
-                        var droppedPos = new Vector3(2.3f, -1.0f * u, 0f);
-                        m_arenaKingShadow.localPosition = droppedPos;
-                        if (m_arenaKingMember != null) m_arenaKingMember.basePos = droppedPos;
-                    }
-                    if (u >= 1f) m_arenaCollapseStart = -1f;
-                }
+                float p = Mathf.Clamp01(t / 0.91f);
+                SetPreludeCollapseProgress(p);
+                if (p >= 1f) m_arenaCollapseStart = -1f;
             }
 
             // 床に転がる一本の古い槌（転がりながら減速して止まる）
-            if (m_arenaHammerRollStart >= 0f && m_arenaFloorHammer != null)
+            if (!m_preludeManualCollapse && m_arenaHammerRollStart >= 0f && m_arenaFloorHammer != null)
             {
                 float u = Mathf.Clamp01((m_time - m_arenaHammerRollStart) / 1.35f);
-                float ease = 1f - Mathf.Pow(1f - u, 3f);
-                m_arenaFloorHammer.localPosition = Vector3.Lerp(new Vector3(-1.25f, 0.22f, -0.35f), new Vector3(-0.15f, 0.22f, 0.15f), ease);
-                m_arenaFloorHammer.localRotation = Quaternion.Euler(8f, Mathf.Lerp(18f, 68f, ease), Mathf.Lerp(0f, 290f, ease));
+                ApplyArenaFloorHammerRoll(u);
                 if (u >= 1f) m_arenaHammerRollStart = -1f;
             }
+        }
+
+        // 本編の股抜きショット準拠：父の最下段(Block_0)が打ち出されたあと、上段(Block_1)と頭が1段分(0.5m)落下する
+        void ApplyArenaFatherDrop(float u)
+        {
+            float drop = Mathf.Clamp01(u);
+            float ease = drop * drop;
+            float dy = Nakahira.TumikiBlock.kHeight * ease;
+            if (m_arenaFatherBlocks != null && m_arenaFatherBlocks.Length >= 2 && m_arenaFatherBlocks[1] != null)
+            {
+                m_arenaFatherBlocks[1].gameObject.SetActive(true);
+                m_arenaFatherBlocks[1].localPosition = m_arenaFatherBlockBasePos[1] - Vector3.up * dy;
+            }
+            if (m_arenaFatherHead != null)
+            {
+                m_arenaFatherHead.localPosition = m_arenaFatherHeadBasePos - Vector3.up * dy;
+            }
+        }
+
+        // 本編の被弾(AttackPower=1)準拠：だるきんぐの最下段(Block_0)1個だけが床を滑るように後方へ吹き飛び、
+        // 残った上段(Block_1)と頭が1段分(0.5m)下に落ちて「残り1個」になる
+        void ApplyArenaCollapseVisual(float u)
+        {
+            u = Mathf.Clamp01(u);
+            if (m_arenaKingBlocks != null && m_arenaKingBlocks.Length >= 2)
+            {
+                Quaternion rot0 = m_arenaKingBlockBaseRot != null && m_arenaKingBlockBaseRot.Length > 0 ? m_arenaKingBlockBaseRot[0] : Quaternion.identity;
+                if (m_arenaKingBlocks[0] != null)
+                {
+                    // 1個だけ吹き飛ぶ：最初は床を水平に高速スライドし、舞台の端（r≈4.8）を超えたら落下
+                    float slideEase = 1f - Mathf.Pow(1f - u, 2.1f);
+                    float dx = slideEase * 4.4f;
+                    float dz = slideEase * 0.65f;
+                    float fallY = u > 0.68f ? -Mathf.Pow((u - 0.68f) / 0.32f, 2f) * 2.2f : 0f;
+                    m_arenaKingBlocks[0].gameObject.SetActive(u < 0.98f);
+                    m_arenaKingBlocks[0].localPosition = m_arenaKingBlockBasePos[0] + new Vector3(dx, fallY, dz);
+                    m_arenaKingBlocks[0].localRotation = rot0 * Quaternion.Euler(0f, u * 160f, u > 0.68f ? -(u - 0.68f) * 260f : 0f);
+                }
+                if (m_arenaKingBlocks[1] != null)
+                {
+                    // 上段の1個は消えず、1段分(0.5m)落ちて着地する
+                    float dropU = Mathf.Clamp01(u / 0.24f);
+                    float dy = Nakahira.TumikiBlock.kHeight * (dropU * dropU);
+                    m_arenaKingBlocks[1].gameObject.SetActive(true);
+                    m_arenaKingBlocks[1].localPosition = m_arenaKingBlockBasePos[1] - Vector3.up * dy;
+                }
+            }
+            if (m_arenaKingHead != null)
+            {
+                float dropU = Mathf.Clamp01(u / 0.24f);
+                float dy = Nakahira.TumikiBlock.kHeight * (dropU * dropU);
+                m_arenaKingHead.localPosition = m_arenaKingHeadBasePos - Vector3.up * dy;
+            }
+        }
+
+        void ApplyArenaFloorHammerRoll(float u)
+        {
+            if (m_arenaFloorHammer == null) return;
+            u = Mathf.Clamp01(u);
+            float ease = 1f - Mathf.Pow(1f - u, 3f);
+            m_arenaFloorHammer.localPosition = Vector3.Lerp(new Vector3(-1.25f, 0.22f, -0.35f), new Vector3(-0.15f, 0.22f, 0.15f), ease);
+            m_arenaFloorHammer.localRotation = Quaternion.Euler(8f, Mathf.Lerp(18f, 68f, ease), Mathf.Lerp(0f, 290f, ease));
+        }
+
+        //========================================
+        // プロローグ新演出（30秒タイムライン）向け制御API
+        //========================================
+
+        public void PreparePreludeTimeline(string mainTitle, string subTitle, string caption)
+        {
+            ResetArenaState();
+            m_time = 0f;
+            m_shift = 0f;
+            m_skipped = false;
+            WasSkipped = false;
+            m_advance = false;
+            m_baseScale = 1f;
+            m_opening = false;
+            m_stageMode = false;
+            m_venueMode = false;
+            m_finalMode = false;
+            m_ch4FinalMode = false;
+            m_arenaMode = true;
+            m_preludeManualCamera = true;
+            m_preludeManualCollapse = true;
+
+            Show();
+            UseArenaCamera();
+            SetMemory(false);
+            SetCinema(true);
+            if (m_fadeGroup != null) m_fadeGroup.alpha = 1f;
+
+            if (m_titleMain != null) m_titleMain.text = string.IsNullOrEmpty(mainTitle) ? "プロローグ" : mainTitle;
+            if (m_titleSub != null) m_titleSub.text = string.IsNullOrEmpty(subTitle) ? "八年前の槌音" : subTitle;
+            if (m_titleGroup != null)
+            {
+                var card = (RectTransform)m_titleGroup.transform;
+                card.anchoredPosition = new Vector2(0f, 10f);
+                card.localScale = Vector3.one;
+                m_titleGroup.transform.SetAsLastSibling();
+                m_titleGroup.alpha = 0f;
+            }
+
+            SetCaptionText(string.IsNullOrEmpty(caption) ? "八年前 - 王冠大会 決勝" : caption);
+            if (m_captionGroup != null) m_captionGroup.alpha = 0f;
+            SetHint(false);
+
+            // 初期状態は完全な暗闇（シーン内の全ライト・Ambient・Emission・露出を一括0）
+            CapturePreludeSceneLighting();
+            SetPreludeDepthOfField(false, 3f, 12f);
+            SetPreludeLights(0f, 0f, 0f, 0f);
+            SetPreludeMasterLight(0f);
+            SetPreludeCamera(new Vector3(-1.4f, 4.6f, -12.6f), new Vector3(0f, 1.0f, 0f), 45f);
+        }
+
+        // プロローグ開始時に、シーン内の外部ライト・Ambient・Emission付きマテリアルを記録する（終了時に確実に復元）
+        void CapturePreludeSceneLighting()
+        {
+            if (m_preludeLightingCaptured) RestorePreludeSceneLighting();
+
+            m_preludeExternalLights.Clear();
+            m_preludeExternalLightBase.Clear();
+            var allLights = FindObjectsByType<Light>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < allLights.Length; i++)
+            {
+                var l = allLights[i];
+                if (l == null || m_arenaLights.Contains(l)) continue;
+                m_preludeExternalLights.Add(l);
+                m_preludeExternalLightBase.Add(l.intensity);
+            }
+
+            m_preludeEmissionMats.Clear();
+            m_preludeEmissionBase.Clear();
+            if (m_arenaRoot != null)
+            {
+                var seen = new HashSet<Material>();
+                var renderers = m_arenaRoot.GetComponentsInChildren<Renderer>(true);
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    var mats = renderers[i].sharedMaterials;
+                    if (mats == null) continue;
+                    for (int m = 0; m < mats.Length; m++)
+                    {
+                        var mat = mats[m];
+                        if (mat == null || !seen.Add(mat)) continue;
+                        if (mat.HasProperty("_EmissionColor") && mat.IsKeywordEnabled("_EMISSION"))
+                        {
+                            m_preludeEmissionMats.Add(mat);
+                            m_preludeEmissionBase.Add(mat.GetColor("_EmissionColor"));
+                        }
+                    }
+                }
+            }
+
+            m_savedAmbientIntensity = RenderSettings.ambientIntensity;
+            m_savedAmbientLight = RenderSettings.ambientLight;
+            m_savedAmbientSky = RenderSettings.ambientSkyColor;
+            m_savedAmbientEquator = RenderSettings.ambientEquatorColor;
+            m_savedAmbientGround = RenderSettings.ambientGroundColor;
+            m_preludeMasterLight = 1f;
+            m_preludeLightingCaptured = true;
+        }
+
+        // 会場の全ライト・外部DirectionalLight・Emission・Unlit背景球・Ambient・露出を master01(0〜1) で一括制御
+        public void SetPreludeMasterLight(float master01)
+        {
+            float k = Mathf.Clamp01(master01);
+            m_preludeMasterLight = k;
+
+            for (int i = 0; i < m_arenaLights.Count && i < m_arenaLightTargets.Length; i++)
+            {
+                if (m_arenaLights[i] != null)
+                    m_arenaLights[i].intensity = m_arenaLightBase[i] * m_arenaLightTargets[i] * k;
+            }
+            if (m_preludeLightingCaptured)
+            {
+                for (int i = 0; i < m_preludeExternalLights.Count; i++)
+                {
+                    if (m_preludeExternalLights[i] != null)
+                        m_preludeExternalLights[i].intensity = m_preludeExternalLightBase[i] * k;
+                }
+                for (int i = 0; i < m_preludeEmissionMats.Count; i++)
+                {
+                    if (m_preludeEmissionMats[i] != null)
+                        m_preludeEmissionMats[i].SetColor("_EmissionColor", m_preludeEmissionBase[i] * k);
+                }
+                RenderSettings.ambientIntensity = m_savedAmbientIntensity * k;
+                RenderSettings.ambientLight = m_savedAmbientLight * k;
+                RenderSettings.ambientSkyColor = m_savedAmbientSky * k;
+                RenderSettings.ambientEquatorColor = m_savedAmbientEquator * k;
+                RenderSettings.ambientGroundColor = m_savedAmbientGround * k;
+            }
+            if (m_arenaAudienceMat != null)
+            {
+                m_arenaAudienceMat.SetColor("_BaseColor", m_arenaAudienceBaseColor * k);
+            }
+            if (m_camera != null)
+            {
+                m_camera.backgroundColor = Color.Lerp(Color.black, new Color(0.025f, 0.025f, 0.04f), k);
+            }
+            if (m_ca != null && m_volume != null && m_volume.gameObject.activeSelf)
+            {
+                m_ca.postExposure.value = k <= 0.001f ? -10f : Mathf.Lerp(-3.2f, 0.05f, k);
+            }
+        }
+
+        // プロローグ終了・スキップ・破棄時にシーンのライト・Ambient・Emission・露出を100%復元する
+        public void RestorePreludeSceneLighting()
+        {
+            if (m_preludeLightingCaptured)
+            {
+                for (int i = 0; i < m_preludeExternalLights.Count; i++)
+                {
+                    if (m_preludeExternalLights[i] != null)
+                        m_preludeExternalLights[i].intensity = m_preludeExternalLightBase[i];
+                }
+                for (int i = 0; i < m_preludeEmissionMats.Count; i++)
+                {
+                    if (m_preludeEmissionMats[i] != null)
+                        m_preludeEmissionMats[i].SetColor("_EmissionColor", m_preludeEmissionBase[i]);
+                }
+                RenderSettings.ambientIntensity = m_savedAmbientIntensity;
+                RenderSettings.ambientLight = m_savedAmbientLight;
+                RenderSettings.ambientSkyColor = m_savedAmbientSky;
+                RenderSettings.ambientEquatorColor = m_savedAmbientEquator;
+                RenderSettings.ambientGroundColor = m_savedAmbientGround;
+                m_preludeExternalLights.Clear();
+                m_preludeExternalLightBase.Clear();
+                m_preludeEmissionMats.Clear();
+                m_preludeEmissionBase.Clear();
+                m_preludeLightingCaptured = false;
+            }
+            if (m_arenaAudienceMat != null)
+            {
+                m_arenaAudienceMat.SetColor("_BaseColor", m_arenaAudienceBaseColor);
+            }
+            m_preludeMasterLight = 1f;
+            if (m_ca != null && m_cinema) ApplyLook();
+        }
+
+        // 操作パート用の被写界深度（槌だけにピントを合わせるぼけ連動）
+        public void SetPreludeDepthOfField(bool enabled, float focusDistance, float aperture)
+        {
+            if (m_dof == null) return;
+            m_dof.active = enabled;
+            if (enabled)
+            {
+                m_dof.focusDistance.value = Mathf.Max(0.2f, focusDistance);
+                m_dof.aperture.value = Mathf.Clamp(aperture, 0.8f, 16f);
+            }
+        }
+
+        // 拾った瞬間に床の槌が画面手前・上方へ少し持ち上がる演出
+        public void SetPreludeFloorHammerLift(float liftU, Vector3 cameraLocalPos, float liftMeters)
+        {
+            if (m_arenaFloorHammer == null) return;
+            float u = Mathf.Clamp01(liftU);
+            float ease = 1f - Mathf.Pow(1f - u, 3f);
+            Vector3 restPos = new Vector3(-0.15f, 0.22f, 0.15f);
+            Quaternion restRot = Quaternion.Euler(8f, 68f, 290f);
+            Vector3 toCam = (cameraLocalPos - restPos).normalized;
+            Vector3 targetPos = restPos + Vector3.up * liftMeters + toCam * (liftMeters * 0.55f);
+            Quaternion targetRot = Quaternion.Euler(-16f, 52f, 268f);
+            m_arenaFloorHammer.localPosition = Vector3.Lerp(restPos, targetPos, ease);
+            m_arenaFloorHammer.localRotation = Quaternion.Slerp(restRot, targetRot, ease);
+        }
+
+        public void SetPreludeFadeAlpha(float alpha)
+        {
+            if (m_fadeGroup != null) m_fadeGroup.alpha = Mathf.Clamp01(alpha);
+        }
+
+        public void SetPreludeTitleAlpha(float alpha, float scale = 1f)
+        {
+            if (m_titleGroup == null) return;
+            m_titleGroup.transform.SetAsLastSibling();
+            m_titleGroup.alpha = Mathf.Clamp01(alpha);
+            ((RectTransform)m_titleGroup.transform).localScale = Vector3.one * scale;
+        }
+
+        public void SetPreludeCaptionAlpha(float alpha)
+        {
+            if (m_captionGroup != null) m_captionGroup.alpha = Mathf.Clamp01(alpha);
+        }
+
+        public void SetPreludeHintVisible(bool visible)
+        {
+            SetHint(visible);
+        }
+
+        public void SetPreludeLights(float spotCenter, float frontFill, float backRim, float boyFill)
+        {
+            m_arenaLightTargets[0] = Mathf.Max(0f, spotCenter);
+            m_arenaLightTargets[1] = Mathf.Max(0f, frontFill);
+            m_arenaLightTargets[2] = Mathf.Max(0f, backRim);
+            m_arenaLightTargets[3] = Mathf.Max(0f, boyFill);
+            for (int i = 0; i < m_arenaLights.Count && i < m_arenaLightTargets.Length; i++)
+            {
+                if (m_arenaLights[i] != null)
+                    m_arenaLights[i].intensity = m_arenaLightBase[i] * m_arenaLightTargets[i] * m_preludeMasterLight;
+            }
+        }
+
+        public void SetPreludeCamera(Vector3 localPos, Vector3 localLook, float fov)
+        {
+            m_preludeManualCamera = true;
+            m_preludeCamLocalPos = localPos;
+            m_preludeCamLocalLook = localLook;
+            m_shotFov = Mathf.Max(10f, fov);
+            m_blendDuration = 0f;
+            m_shotStart = m_time;
+            m_camPos = _ => ArenaOrigin + m_preludeCamLocalPos;
+            m_camLook = _ => ArenaOrigin + m_preludeCamLocalLook;
+            // 即座にカメラ姿勢を同期（1フレーム目のズレを防ぐ）
+            if (m_camera != null)
+            {
+                Vector3 pos = ArenaOrigin + m_preludeCamLocalPos;
+                Vector3 look = ArenaOrigin + m_preludeCamLocalLook;
+                Vector3 dir = look - pos;
+                if (dir.sqrMagnitude > 0.0001f)
+                {
+                    m_camera.transform.position = pos;
+                    m_camera.transform.rotation = Quaternion.LookRotation(dir);
+                }
+                m_camera.fieldOfView = Mathf.Max(1f, m_shotFov - m_fovPunch + m_fovExpandPunch);
+            }
+        }
+
+        public void AddPreludeCameraShake(float amount)
+        {
+            m_camShake = Mathf.Max(m_camShake, Mathf.Max(0f, amount));
+        }
+
+        // 打撃瞬間などに FOV を一時的に広げて戻す（+5度パンチ感）
+        public void AddPreludeFovPunch(float plusDegrees)
+        {
+            m_fovExpandPunch = Mathf.Max(m_fovExpandPunch, Mathf.Max(0f, plusDegrees));
+        }
+
+        public void SetPreludeMotionScale(float scale)
+        {
+            m_baseScale = Mathf.Max(0f, scale);
+        }
+
+        // 本編の Tumiki.prefab にある Effects（FireAura・SmokeTrail）をそのまま複製して飛翔積み木へ装着する
+        void AttachMatchTumikiEffects(Transform block)
+        {
+            var settings = StorySettings.Instance;
+            var tumikiPrefab = settings != null ? settings.PreludeTumikiPrefab : null;
+            if (tumikiPrefab == null || block == null) return;
+            var fxSrc = tumikiPrefab.transform.Find("Effects");
+            if (fxSrc == null) return;
+
+            var fxCopy = Instantiate(fxSrc.gameObject, block, false);
+            fxCopy.name = "Effects";
+            fxCopy.transform.localPosition = Vector3.zero;
+            fxCopy.transform.localRotation = Quaternion.identity;
+            fxCopy.transform.localScale = Vector3.one;
+
+            var fireTr = fxCopy.transform.Find("FireAura");
+            if (fireTr != null) m_arenaShotFireAura = fireTr.GetComponent<ParticleSystem>();
+            var smokeTr = fxCopy.transform.Find("SmokeTrail");
+            if (smokeTr != null) m_arenaShotSmokeTrail = smokeTr.GetComponent<ParticleSystem>();
+
+            SetShotParticlesEmitting(false, clear: true);
+        }
+
+        void SetShotParticlesEmitting(bool emitting, bool clear = false)
+        {
+            foreach (var ps in new[] { m_arenaShotSmokeTrail, m_arenaShotFireAura })
+            {
+                if (ps == null) continue;
+                var em = ps.emission;
+                em.enabled = emitting;
+                if (emitting)
+                {
+                    if (!ps.isPlaying) ps.Play(true);
+                }
+                else if (clear)
+                {
+                    ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                }
+            }
+        }
+
+        // 父の飛翔積み木（最下段）＋本編準拠エフェクト制御＋父の残り1段落下（父は2個→1個、水平姿勢のまま飛ぶ）
+        public void SetPreludeShotFlight(float u, float spinDeg, bool visible, bool emitTrail)
+        {
+            Transform fBlock0 = m_arenaFatherBlocks != null && m_arenaFatherBlocks.Length > 0 ? m_arenaFatherBlocks[0] : null;
+            Vector3 fStart = m_arenaFatherBlockBasePos != null && m_arenaFatherBlockBasePos.Length > 0
+                ? m_arenaFatherBlockBasePos[0]
+                : new Vector3(-2.3f, 0.25f, 0f);
+            Quaternion fBaseRot = m_arenaFatherBlockBaseRot != null && m_arenaFatherBlockBaseRot.Length > 0
+                ? m_arenaFatherBlockBaseRot[0]
+                : Quaternion.identity;
+
+            if (fBlock0 != null)
+            {
+                fBlock0.gameObject.SetActive(visible);
+                if (visible)
+                {
+                    float cl = Mathf.Clamp01(u);
+                    // 本編準拠：床の高さ(y=0.25)のまま水平姿勢を保って一直線に滑走する（Y軸回転のみ）
+                    Vector3 target = new Vector3(1.88f, fStart.y, 0f);
+                    fBlock0.localPosition = Vector3.Lerp(fStart, target, cl);
+                    fBlock0.localRotation = fBaseRot * Quaternion.Euler(0f, spinDeg, 0f);
+                }
+            }
+            SetShotParticlesEmitting(visible && emitTrail, clear: !visible);
+            if (u > 0.001f)
+            {
+                ApplyArenaFatherDrop(Mathf.Clamp01(u / 0.35f));
+            }
+        }
+
+        public void ClearPreludeShotTrail()
+        {
+            SetShotParticlesEmitting(false, clear: true);
+        }
+
+        public Vector3 GetPreludeShotLocalPos()
+        {
+            Transform fBlock0 = m_arenaFatherBlocks != null && m_arenaFatherBlocks.Length > 0 ? m_arenaFatherBlocks[0] : null;
+            return fBlock0 != null ? fBlock0.localPosition : new Vector3(0f, 0.25f, 0f);
+        }
+
+        // だるきんぐの積み木を上から順に1個ずつ物理発射する（topDownIndex: 0=上段 Block_1, 1=下段 Block_0）
+        public Vector3 LaunchPreludeKingBlock(int topDownIndex, Vector3 velocity, Vector3 angularVelocity)
+        {
+            if (m_arenaKingBlocks == null || m_arenaKingBlocks.Length == 0) return new Vector3(2.3f, 0.5f, 0f);
+            int arrayIdx = (m_arenaKingBlocks.Length - 1) - Mathf.Clamp(topDownIndex, 0, m_arenaKingBlocks.Length - 1);
+            var block = m_arenaKingBlocks[arrayIdx];
+            if (block == null) return new Vector3(2.3f, 0.5f, 0f);
+
+            var col = m_arenaKingBlockColliders != null && arrayIdx < m_arenaKingBlockColliders.Length ? m_arenaKingBlockColliders[arrayIdx] : null;
+            var rb = m_arenaKingBlockBodies != null && arrayIdx < m_arenaKingBlockBodies.Length ? m_arenaKingBlockBodies[arrayIdx] : null;
+            block.gameObject.SetActive(true);
+            if (col != null) col.enabled = true;
+            if (rb != null)
+            {
+                rb.isKinematic = false;
+                rb.linearVelocity = velocity;
+                rb.angularVelocity = angularVelocity;
+            }
+            return block.localPosition;
+        }
+
+        // 崩壊した積み木破片を一定時間後に静止・スリープさせる（だるきんぐ本体と重ならないよう外側へ退避保証）
+        public void SleepPreludeKingBlocks()
+        {
+            if (m_arenaKingBlockBodies == null) return;
+            Vector2 kingXZ = new Vector2(2.3f, 0f);
+            const float minClearDist = 1.35f;
+            for (int i = 0; i < m_arenaKingBlockBodies.Length; i++)
+            {
+                var rb = m_arenaKingBlockBodies[i];
+                if (rb == null || rb.isKinematic) continue;
+                rb.linearVelocity = Vector3.zero;
+                rb.angularVelocity = Vector3.zero;
+                if (m_arenaKingBlocks != null && i < m_arenaKingBlocks.Length && m_arenaKingBlocks[i] != null)
+                {
+                    Vector3 lp = m_arenaKingBlocks[i].localPosition;
+                    Vector2 delta = new Vector2(lp.x, lp.z) - kingXZ;
+                    if (delta.magnitude < minClearDist)
+                    {
+                        // 常に王の後ろ側（+X, +Z の奥・右脇）へ退避させ、カメラ手前（王の前面）に出ないようにする
+                        Vector2 pushDir = (delta.sqrMagnitude > 0.001f && delta.x > 0f && delta.y >= -0.1f)
+                            ? delta.normalized
+                            : new Vector2(0.95f, 0.30f);
+                        Vector2 safeXZ = kingXZ + pushDir * minClearDist;
+                        m_arenaKingBlocks[i].localPosition = new Vector3(safeXZ.x, Mathf.Max(0.25f, lp.y), safeXZ.y);
+                    }
+                }
+                rb.Sleep();
+            }
+        }
+
+        // だるきんぐ本体（頭）を積み木2個分すべて失った床の高さ(y=0.45)までイーズイン落下させる
+        public void SetPreludeKingBodyDrop(float normalizedDrop)
+        {
+            float u = Mathf.Clamp01(normalizedDrop);
+            float easeIn = u * u;
+            float totalDrop = Nakahira.TumikiBlock.kHeight * 2f; // 積み木2段分(1.0m)失い床に着く
+            if (m_arenaKingHead != null)
+            {
+                m_arenaKingHead.localPosition = m_arenaKingHeadBasePos - Vector3.up * (totalDrop * easeIn);
+            }
+            if (m_arenaKingWeaponPivot != null)
+            {
+                m_arenaKingWeaponPivot.localPosition = m_arenaKingWeaponBasePos - Vector3.up * (0.28f * easeIn);
+            }
+        }
+
+        // swingPhase: -1〜0 は振りかぶり（構え）、0〜1 は振り抜き
+        public void SetPreludeFatherHammerPose(float swingPhase)
+        {
+            if (m_arenaFatherHammerPivot == null) return;
+            Quaternion baseRot = m_arenaFatherHammerBaseRot;
+            Quaternion cockedRot = Quaternion.Euler(-95f, -24f, 18f);
+            Quaternion followRot = Quaternion.Euler(42f, 20f, -14f);
+            if (swingPhase <= 0f)
+            {
+                float u = Mathf.Clamp01(-swingPhase);
+                m_arenaFatherHammerPivot.localRotation = Quaternion.Slerp(baseRot, cockedRot, u);
+            }
+            else
+            {
+                float u = Mathf.Clamp01(swingPhase);
+                m_arenaFatherHammerPivot.localRotation = Quaternion.Slerp(cockedRot, followRot, u);
+            }
+        }
+
+        // progress: 0=初期(両方2段)、0〜0.28=父の最下段(Block_0)飛翔＆父が2段→1段へ落下、0.28〜1.0=王の最下段1個だけ吹き飛び＆王も2段→1段へ落下
+        public void SetPreludeCollapseProgress(float progress)
+        {
+            float p = Mathf.Clamp01(progress);
+            Transform fBlock0 = m_arenaFatherBlocks != null && m_arenaFatherBlocks.Length > 0 ? m_arenaFatherBlocks[0] : null;
+            Vector3 fStart = m_arenaFatherBlockBasePos != null && m_arenaFatherBlockBasePos.Length > 0
+                ? m_arenaFatherBlockBasePos[0]
+                : new Vector3(-2.3f, 0.25f, 0f);
+
+            if (p <= 0.001f)
+            {
+                if (fBlock0 != null)
+                {
+                    fBlock0.gameObject.SetActive(true);
+                    fBlock0.localPosition = fStart;
+                }
+                ApplyArenaFatherDrop(0f);
+                ApplyArenaCollapseVisual(0f);
+                return;
+            }
+            if (p < 0.28f)
+            {
+                float u = Mathf.Clamp01(p / 0.28f);
+                if (fBlock0 != null)
+                {
+                    fBlock0.gameObject.SetActive(true);
+                    // 父の足元から水平にだるきんぐの最下段へ直進する（本編の股抜きショット準拠）
+                    fBlock0.localPosition = Vector3.Lerp(fStart, new Vector3(1.55f, 0.25f, 0f), u);
+                }
+                ApplyArenaFatherDrop(Mathf.Clamp01(u / 0.55f));
+                ApplyArenaCollapseVisual(0f);
+            }
+            else
+            {
+                // 命中時に飛んできた父の積み木は砕けて消滅（本編の ReceiveProjectile 準拠）
+                if (fBlock0 != null && fBlock0.gameObject.activeSelf)
+                    fBlock0.gameObject.SetActive(false);
+                ApplyArenaFatherDrop(1f);
+                float u = Mathf.Clamp01((p - 0.28f) / 0.72f);
+                ApplyArenaCollapseVisual(u);
+            }
+        }
+
+        public void SetPreludePostBlackoutStage(bool showFloorHammer, float rollProgress)
+        {
+            ClearArenaStageActors();
+            if (m_arenaFloorHammer != null)
+            {
+                m_arenaFloorHammer.gameObject.SetActive(showFloorHammer);
+                if (showFloorHammer) ApplyArenaFloorHammerRoll(rollProgress);
+            }
+        }
+
+        public void TriggerPreludeVfx(string key, Vector3 arenaLocalPos, float scale = 1f)
+        {
+            if (string.IsNullOrEmpty(key)) return;
+            var player = EnsureVfxPlayer();
+            if (player == null) return;
+            player.PlayAt(key, ArenaOrigin + arenaLocalPos, Quaternion.identity, null, Mathf.Max(0.1f, scale));
+        }
+
+        public Vector3 GetPreludeFloorHammerWorldPos()
+        {
+            if (m_arenaFloorHammer != null) return m_arenaFloorHammer.position;
+            return ArenaOrigin + new Vector3(-0.15f, 0.22f, 0.15f);
+        }
+
+        public bool TryProjectPreludeWorldToViewport(Vector3 worldPos, out Vector2 viewportPos)
+        {
+            viewportPos = new Vector2(0.5f, 0.5f);
+            if (m_camera == null) return false;
+            Vector3 vp = m_camera.WorldToViewportPoint(worldPos);
+            if (vp.z <= 0.01f) return false;
+            viewportPos = new Vector2(vp.x, vp.y);
+            return true;
         }
 
         //========================================

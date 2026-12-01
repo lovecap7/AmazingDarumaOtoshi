@@ -18,8 +18,12 @@ public class AkadaruHeroCutIn : MonoBehaviour
 {
     const int Layer = 30;
     const float Total = 3.5f;
+    const float ShortTotal = 1.25f;
+    const float ShortShotDAt = 0.30f;
     const float ShotB = 0.55f, ShotC = 1.75f, ShotD = 2.7f;
     const float LetterStart = 0.62f;
+    const float ShortLetterStart = 0.12f;
+    const float ShortLetterInterval = 0.055f;
     const int HammerCount = 5;                    // 紅蓮乱舞の本数（AkadaruHammerStorm と同じ）
     static readonly float[] HitTimes = { 2.84f, 2.98f, 3.12f };   // 乱舞の3連撃
     static readonly float[] HitAngles = { -12f, 14f, -3f };       // 横なぎの閃光の傾き
@@ -28,9 +32,12 @@ public class AkadaruHeroCutIn : MonoBehaviour
     public static float DebugFreezeAt = -1f;
 
     static AkadaruHeroCutIn s_instance;
+    // ストーリー用・対戦用(Yurube): 初回のみフル尺、2回目以降は短縮版にするための試合追跡
+    static Nakahira.DarumaMatch s_lastFullMatch;
+    static bool s_lastFullLab;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { s_instance = null; DebugFreezeAt = -1f; }
+    static void ResetStatics() { s_instance = null; DebugFreezeAt = -1f; s_lastFullMatch = null; s_lastFullLab = false; }
 
     internal static bool IsPlaying => s_instance != null && s_instance.m_active;
 
@@ -62,6 +69,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
 
     // ---------------- 状態 ----------------
     bool m_active;
+    bool m_short;
     string m_name = "";
     string m_charaName = "";
     int m_lettersShown, m_hitsDone, m_hammersShown;
@@ -102,6 +110,14 @@ public class AkadaruHeroCutIn : MonoBehaviour
         else Nakahira.TimeStop.Begin(this, 0f);
 
         m_active = true;
+        var match = Nakahira.DarumaMatch.Current;
+        bool alreadyFull = match != null ? ReferenceEquals(s_lastFullMatch, match) : s_lastFullLab;
+        m_short = MatchVfxSettings.Current.akadaruShortRepeat && alreadyFull;
+        if (!m_short)
+        {
+            if (match != null) s_lastFullMatch = match;
+            else s_lastFullLab = true;
+        }
         m_age = 0f;
         m_name = string.IsNullOrEmpty(specialName) ? "紅蓮乱舞" : specialName;
         m_charaName = CharacterName(character, "あつだる");
@@ -110,6 +126,13 @@ public class AkadaruHeroCutIn : MonoBehaviour
         m_shake = 0.6f;
         m_fireCarry = 0f;
         Build(visual);
+        if (m_short)
+        {
+            m_cutB = true;
+            m_chargeSe = true;
+            m_cutC = true;
+            m_hammersShown = HammerCount;
+        }
         m_audio.pitch = 1f;
         PlaySe(DaruKingHeroCutIn.Clip(MatchVfxSettings.Current.cutInChargeSe, ref s_whooshSe, DaruKingHeroCutIn.MakeWhoosh), 0.8f);
         return true;
@@ -339,6 +362,16 @@ public class AkadaruHeroCutIn : MonoBehaviour
         return ps;
     }
 
+    float Duration => m_short ? ShortTotal : Total;
+
+    float ToTimelineAge(float age)
+    {
+        if (!m_short) return age;
+        if (age < ShortShotDAt) return (age / ShortShotDAt) * ShotB;
+        float u = Mathf.Clamp01((age - ShortShotDAt) / Mathf.Max(0.01f, ShortTotal - ShortShotDAt));
+        return Mathf.Lerp(ShotD, Total, u);
+    }
+
     // ---------------- 毎フレーム ----------------
     void Update()
     {
@@ -347,18 +380,19 @@ public class AkadaruHeroCutIn : MonoBehaviour
         float dt = DebugFreezeAt >= 0f ? 1f / 60f : Mathf.Min(Time.unscaledDeltaTime, 0.05f);
         if (DebugFreezeAt < 0f) m_age += dt;
         float age = DebugFreezeAt >= 0f ? DebugFreezeAt : m_age;
-        if (age >= Total) { End(); return; }
+        if (age >= Duration) { End(); return; }
+        float sceneAge = ToTimelineAge(age);
         m_shake = Mathf.MoveTowards(m_shake, 0f, dt * 2.2f);
 
-        Events(age);
-        AnimateHero(age);
-        AnimateCamera(age);
-        AnimateBackground(age);
-        AnimateHammers(age);
-        AnimateEffects(age, dt);
+        Events(age, sceneAge);
+        AnimateHero(sceneAge);
+        AnimateCamera(sceneAge);
+        AnimateBackground(sceneAge);
+        AnimateHammers(sceneAge);
+        AnimateEffects(sceneAge, dt);
     }
 
-    void Events(float age)
+    void Events(float rawAge, float age)
     {
         var s = MatchVfxSettings.Current;
         if (!m_cutB && age >= ShotB) { m_cutB = true; m_shake = 0.4f; SpawnRing(age); }
@@ -370,8 +404,9 @@ public class AkadaruHeroCutIn : MonoBehaviour
         }
 
         // 技名を1文字ずつ（効果音つき）
-        float interval = Mathf.Max(0.03f, s.cutInLetterInterval);
-        int want = Mathf.Clamp(Mathf.FloorToInt((age - LetterStart) / interval) + 1, 0, m_name.Length);
+        float letterStart = m_short ? ShortLetterStart : LetterStart;
+        float interval = m_short ? ShortLetterInterval : Mathf.Max(0.03f, s.cutInLetterInterval);
+        int want = Mathf.Clamp(Mathf.FloorToInt((rawAge - letterStart) / interval) + 1, 0, m_name.Length);
         while (m_lettersShown < want)
         {
             m_lettersShown++;
@@ -379,7 +414,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
             DaruKingHeroCutIn.PlayLetter(m_letterAudio, DaruKingHeroCutIn.Clip(s.cutInLetterSe, ref s_letterSe, DaruKingHeroCutIn.MakeLetter));
             m_shake = Mathf.Max(m_shake, 0.22f);
         }
-        if (!m_nameSe && m_lettersShown >= m_name.Length && age >= LetterStart + interval * m_name.Length)
+        if (!m_nameSe && m_lettersShown >= m_name.Length && rawAge >= letterStart + interval * m_name.Length)
         {
             m_nameSe = true;
             m_audio.pitch = 1f;
@@ -388,10 +423,10 @@ public class AkadaruHeroCutIn : MonoBehaviour
         }
 
         if (!m_cutC && age >= ShotC) { m_cutC = true; m_shake = 0.5f; m_giant.gameObject.SetActive(true); SpawnRing(age); }
-        if (!m_cutD && age >= ShotD) { m_cutD = true; m_shake = 0.4f; m_giant.gameObject.SetActive(false); }
+        if (!m_cutD && age >= ShotD) { m_cutD = true; m_shake = 0.4f; if (m_giant != null) m_giant.gameObject.SetActive(false); if (m_short) SpawnRing(age); }
 
         // 炎のハンマーが1本ずつ現れる（現れるたびに火花と音）
-        int hammers = Mathf.Clamp(Mathf.FloorToInt((age - ShotC - 0.08f) / 0.13f) + 1, 0, HammerCount);
+        int hammers = m_short ? HammerCount : Mathf.Clamp(Mathf.FloorToInt((age - ShotC - 0.08f) / 0.13f) + 1, 0, HammerCount);
         while (m_hammersShown < hammers)
         {
             int i = m_hammersShown++;
@@ -684,8 +719,9 @@ public class AkadaruHeroCutIn : MonoBehaviour
     void OnGUI()
     {
         if (!m_active || Event.current.type != EventType.Repaint) return;
-        float age = DebugFreezeAt >= 0f ? DebugFreezeAt : m_age;
-        if (age >= Total) return;
+        float rawAge = DebugFreezeAt >= 0f ? DebugFreezeAt : m_age;
+        if (rawAge >= Duration) return;
+        float age = ToTimelineAge(rawAge);
         EnsureStyles();
 
         GUI.depth = -2000;
@@ -736,7 +772,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
         for (int i = 0; i < HitTimes.Length; i++) DrawSweep(age, HitTimes[i], HitAngles[i], h * (0.38f + 0.07f * i), w, h, scale, i == HitTimes.Length - 1);
 
         // 技名（閃光より手前。最後まで読めるように）
-        DrawName(age, w, h);
+        DrawName(rawAge, age, w, h);
 
         // カットの切り替わりと、当たった瞬間の光
         float flash = Mathf.Max(Spike(age, 0f, 0.12f), Mathf.Max(Spike(age, ShotB, 0.1f), Mathf.Max(Spike(age, ShotC, 0.14f), Spike(age, ShotD, 0.08f))));
@@ -775,10 +811,11 @@ public class AkadaruHeroCutIn : MonoBehaviour
 
     static float Spike(float age, float at, float len) => age >= at && age < at + len ? 1f - (age - at) / len : 0f;
 
-    void DrawName(float age, float w, float h)
+    void DrawName(float rawAge, float age, float w, float h)
     {
-        if (m_name.Length == 0 || age < LetterStart) return;
-        float interval = Mathf.Max(0.03f, MatchVfxSettings.Current.cutInLetterInterval);
+        float letterStart = m_short ? ShortLetterStart : LetterStart;
+        if (m_name.Length == 0 || rawAge < letterStart) return;
+        float interval = m_short ? ShortLetterInterval : Mathf.Max(0.03f, MatchVfxSettings.Current.cutInLetterInterval);
         float scale = GUI.matrix.m00;
 
         float total = 0f;
@@ -788,8 +825,14 @@ public class AkadaruHeroCutIn : MonoBehaviour
             widths[i] = m_letterStyle.CalcSize(new GUIContent(m_name[i].ToString())).x * 0.92f;
             total += widths[i];
         }
+        // 画面右下・下端の黒帯で見切れないよう横幅収容と高さを調整
+        float maxTotal = w * 0.84f;
+        float fit = total > maxTotal ? maxTotal / Mathf.Max(1f, total) : 1f;
+        for (int i = 0; i < widths.Length; i++) widths[i] *= fit;
+        total *= fit;
+
         float x = w * 0.5f - total * 0.5f;
-        float baseY = h * 0.66f;
+        float baseY = h * 0.605f;
         float letterH = m_letterStyle.fontSize * 1.35f;
 
         Matrix4x4 m0 = GUI.matrix;
@@ -797,18 +840,21 @@ public class AkadaruHeroCutIn : MonoBehaviour
         bool flashWhite = age >= HitTimes[2] && age < HitTimes[2] + 0.12f;
         for (int i = 0; i < m_name.Length; i++)
         {
-            float e = age - (LetterStart + i * interval - DaruKingHeroCutIn.LetterLand);   // 音より少し早く出はじめ、音の瞬間に着地する
+            float e = rawAge - (letterStart + i * interval - DaruKingHeroCutIn.LetterLand);   // 音より少し早く出はじめ、音の瞬間に着地する
             if (e < 0f) break;
             // 叩きつける：大きく出て、行きすぎて戻る
-            float pop = DaruKingHeroCutIn.LetterPop(e, 2.6f);
+            float pop = DaruKingHeroCutIn.LetterPop(e, 2.6f) * fit;
             float alpha = Mathf.Clamp01(e / 0.025f);
-            float jy = Mathf.Sin(i * 2.7f) * 12f;
-            float rot = Mathf.Sin(i * 1.9f + 0.5f) * 6f;
+            float jy = Mathf.Sin(i * 2.7f) * 10f;
+            float rot = Mathf.Sin(i * 1.9f + 0.5f) * 5f;
             var center = new Vector2(x + widths[i] * 0.5f, baseY + letterH * 0.5f + jy);
             Matrix4x4 m1 = GUI.matrix;
             GUIUtility.ScaleAroundPivot(new Vector2(pop, pop), center * scale);
             GUIUtility.RotateAroundPivot(rot, center * scale);
-            var rect = new Rect(center.x - widths[i], center.y - letterH * 0.5f, widths[i] * 2f, letterH);
+            // BeginGroup による右・下の縁取り見切れを防ぐため十分な余白を持たせる
+            float boxW = widths[i] * 2.2f + 80f;
+            float boxH = letterH + 64f;
+            var rect = new Rect(center.x - boxW * 0.5f, center.y - boxH * 0.5f, boxW, boxH);
             // 炎の色：下は赤、上は黄色のグラデーション
             Color fill = flashWhite ? Color.white : new Color(0.93f, 0.12f, 0.03f);
             Color top = flashWhite ? Color.white : new Color(1f, 0.75f, 0.15f);
@@ -867,7 +913,7 @@ public class AkadaruHeroCutIn : MonoBehaviour
         var font = MatchVfxSettings.Current.cutInFont;
         if (m_letterStyle != null && m_font == font) return;
         m_font = font;
-        m_letterStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 190, fontStyle = FontStyle.Bold, clipping = TextClipping.Overflow, wordWrap = false };
+        m_letterStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 158, fontStyle = FontStyle.Bold, clipping = TextClipping.Overflow, wordWrap = false };
         m_plateStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, fontSize = 40, fontStyle = FontStyle.Bold, clipping = TextClipping.Overflow, wordWrap = false };
         if (font != null) { m_letterStyle.font = font; m_plateStyle.font = font; }
     }

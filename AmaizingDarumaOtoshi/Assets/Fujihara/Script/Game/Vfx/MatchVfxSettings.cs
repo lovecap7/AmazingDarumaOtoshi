@@ -126,7 +126,7 @@ public class MatchVfxSettings : ScriptableObject
     [Tooltip("抉れた跡：岩の並ぶ密度（倍率。大きいほどすき間なく並ぶ）")]
     public float excaliburRockDensity = 0.7f;
 
-    [Header("6. クールだるの必殺技「疾風連撃」の斬撃（稲妻をまとったプラズマの斬撃。色はプレイヤーの色）")]
+    [Header("6. だるクールの必殺技「疾風連撃」の斬撃（稲妻をまとったプラズマの斬撃。色はプレイヤーの色）")]
     public bool aodaruPlasma = true;
     [Tooltip("もとの斬撃の見た目（水色の三日月）を隠して、プラズマの見た目だけにする")]
     public bool aodaruHideOriginal = true;
@@ -156,7 +156,9 @@ public class MatchVfxSettings : ScriptableObject
     [Range(1, 10)] public int akadaruSweepTurns = 5;
     [Tooltip("紅蓮乱舞の5本の炎のハンマーが回る速さ（倍率。1 = 最初に作ったときの速さ）")]
     [Range(0.2f, 4f)] public float akadaruHammerSpin = 1.8f;
-    [Tooltip("クールだるの必殺技「疾風連撃」で、新しいカットインを使う。オフで前のカットイン")]
+    [Tooltip("紅蓮乱舞のカットインは初回のみフル尺、2回目以降は短縮版にする")]
+    public bool akadaruShortRepeat = true;
+    [Tooltip("だるクールの必殺技「疾風連撃」で、新しいカットインを使う。オフで前のカットイン")]
     public bool aodaruHeroCutIn = true;
     [Tooltip("疾風連撃のカットインで、雷をまとったハンマーを振りまくる回数（多いほど速い）")]
     [Range(3, 10)] public int aodaruSlashCount = 7;

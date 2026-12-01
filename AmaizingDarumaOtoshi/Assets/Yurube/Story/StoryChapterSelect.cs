@@ -193,8 +193,9 @@ namespace Yurube.Story
                 m_states.Add(state);
             }
 
-            var hint = ToyKit.UIText("Hint", panel, m_font, "↑↓：えらぶ　A：けってい　B：もどる", 24f, new Color(0.35f, 0.22f, 0.14f));
+            var hint = ToyKit.UIText("Hint", panel, m_font, "", 24f, new Color(0.35f, 0.22f, 0.14f));
             ToyKit.Anchor(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 34f), new Vector2(900f, 38f));
+            StoryButtonPrompt.Apply(hint, "{btn:NavigateUpDown}：えらぶ　{btn:Submit}：けってい　{btn:Cancel}：もどる");
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             var devHint = ToyKit.UIText("DevHint", panel, m_font, "[開発用] F8：全章解放　F9：セーブ初期化", 18f, new Color(0.45f, 0.35f, 0.28f));
@@ -343,7 +344,7 @@ namespace Yurube.Story
                 m_states[i].text = placeholder
                     ? PlaceholderState(i)
                     : !unlocked ? "前の章をクリアで解放"
-                    : cleared ? "★ クリア済み（Aで再プレイ）" : "あそべる！";
+                    : cleared ? "◆ クリア済み（Aで再プレイ）" : "あそべる！";
             }
         }
 

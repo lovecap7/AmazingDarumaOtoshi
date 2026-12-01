@@ -42,3 +42,93 @@ MonoBehaviour:
   m_overrideCpuLevel: 0
   m_overrideCpuBlockLimit: 0
   m_vfxCatalog: {fileID: 11400000, guid: 1d183a77f4463cb4d84f987b4a404685, type: 2}
+  m_bandHeightRatio: 0.18
+  m_bandColor: {r: 0.043137256, g: 0.043137256, b: 0.078431375, a: 0.6}
+  m_bandTopGradientRatio: 0.2
+  m_bandTextColor: {r: 0.9607843, g: 0.93333334, b: 0.8627451, a: 1}
+  m_bandBodyFontSize: 48
+  m_bandOutlineWidth: 0.15
+  m_bandSideMarginRatio: 0.1
+  m_bandSpeakerLineHeight: 3
+  m_bandFadeSeconds: 0.15
+  m_bandShowPortrait: 0
+  m_defaultSpeakerColor: {r: 0.72156864, g: 0.69803923, b: 0.627451, a: 1}
+  m_speakerColors:
+  - speakerName: "\u7236"
+    color: {r: 0.5568628, g: 0.105882354, b: 0.105882354, a: 1}
+  - speakerName: "\u5E7C\u304D\u3042\u3064\u3060\u308B"
+    color: {r: 0.8509804, g: 0.20784314, b: 0.16862746, a: 1}
+  - speakerName: "\u3042\u3064\u3060\u308B"
+    color: {r: 0.8509804, g: 0.20784314, b: 0.16862746, a: 1}
+  - speakerName: "\u3060\u308B\u304D\u3093\u3050"
+    color: {r: 0.47843137, g: 0.24705882, b: 0.627451, a: 1}
+  - speakerName: "\u3060\u308B\u3052\u3093\u304D"
+    color: {r: 0.9098039, g: 0.7254902, b: 0.1882353, a: 1}
+  - speakerName: "\u3060\u308B\u30AF\u30FC\u30EB"
+    color: {r: 0.22745098, g: 0.43529412, b: 0.84705883, a: 1}
+  - speakerName: "\u3061\u3048\u3060\u308B"
+    color: {r: 0.24705882, g: 0.6431373, b: 0.41568628, a: 1}
+  - speakerName: "\u3044\u308F\u3060\u308B"
+    color: {r: 0.5411765, g: 0.56078434, b: 0.5882353, a: 1}
+  - speakerName: "\u3078\u3073\u3060\u308B"
+    color: {r: 0.18039216, g: 0.54509807, b: 0.54509807, a: 1}
+  m_preludeWindupSeconds: 0.45
+  m_preludeFlyDurationSeconds: 0.82
+  m_preludeFlySlowScale: 0.3
+  m_preludeImpactHitStopSeconds: 0.1
+  m_preludeImpactSlowHoldSeconds: 0.5
+  m_preludeSlowEaseOutSeconds: 0.4
+  m_preludeChainDelaySeconds: 0.12
+  m_preludeKingDropSeconds: 0.15
+  m_preludeAftermathSeconds: 1.2
+  m_preludeKingCloseupPreSeconds: 0.5
+  m_preludeDebrisSleepSeconds: 3
+  m_preludeImpactFovPunch: 5
+  m_preludeImpactShakeAmount: 0.55
+  m_preludeLaunchDistanceScale: 1
+  m_preludeLaunchSpinScale: 1
+  m_preludeKingBlockLaunches:
+  - velocity: {x: 4.2, y: 3.3, z: 2.6}
+    angularVelocity: {x: 6.5, y: 4, z: -9}
+  - velocity: {x: 2.4, y: 1.35, z: 0.25}
+    angularVelocity: {x: 4.5, y: -3.2, z: -6.5}
+  m_preludeTumikiPrefab: {fileID: 4710477447778846597, guid: fe206d19834ed2e4f8fa6f2e5318eebf, type: 3}
+  m_preludeStrikeCamPos: {x: -4.15, y: 1.32, z: -2.55}
+  m_preludeStrikeCamLook: {x: 0.55, y: 0.72, z: 0}
+  m_preludeStrikeCamFov: 46
+  m_preludeHitCamPos: {x: 0.55, y: 1.12, z: -3.65}
+  m_preludeHitCamLook: {x: 2.3, y: 0.62, z: 0}
+  m_preludeHitCamFov: 36
+  m_preludeCollapseCamPos: {x: 0.1, y: 1.48, z: -4.75}
+  m_preludeCollapseCamLook: {x: 2.15, y: 0.42, z: 0}
+  m_preludeCollapseCamFov: 40
+  m_preludeKingFaceCamPos: {x: 0.45, y: 0.52, z: -3.15}
+  m_preludeKingFaceCamLook: {x: 2.15, y: 0.25, z: -0.15}
+  m_preludeKingFaceCamFov: 35
+  m_preludePickupPromptDelaySeconds: 0.8
+  m_preludePickupPromptFadeSeconds: 0.2
+  m_preludePickupInputIgnoreSeconds: 0.3
+  m_preludePickupReleaseReturnSeconds: 0.3
+  m_preludePickupBaseVignette: 0.24
+  m_preludePickupHoldCameraForwardRatio: 0.1
+  m_preludePickupDofLightAperture: 9
+  m_preludePickupDofStrongAperture: 1.6
+  m_preludePickupHeartbeatStartInterval: 1
+  m_preludePickupHeartbeatEndInterval: 0.5
+  m_preludePickupEnableHaptics: 1
+  m_preludePickupHapticsMin: 0.08
+  m_preludePickupHapticsMax: 0.42
+  m_preludePickupWhiteFlashAlpha: 0.8
+  m_preludePickupWhiteFlashSeconds: 0.3
+  m_preludePickupCameraDipMeters: 0.05
+  m_preludePickupCameraDipReturnSeconds: 0.15
+  m_preludePickupHammerLiftMeters: 0.28
+  m_preludePickupVignetteClearSeconds: 0.3
+  m_preludePickupBlackFadeDelaySeconds: 0.5
+  m_preludePickupBlackFadeSeconds: 0.3
+  m_preludeFlickerDropIntensity: 0.6
+  m_preludeFlickerDropSeconds: 0.15
+  m_preludeFlickerRecoverIntensity: 0.8
+  m_preludeFlickerRecoverSeconds: 0.2
+  m_preludeLightsOutShakeAmount: 0.22
+  m_preludeLightsOutDarkHoldSeconds: 0.65

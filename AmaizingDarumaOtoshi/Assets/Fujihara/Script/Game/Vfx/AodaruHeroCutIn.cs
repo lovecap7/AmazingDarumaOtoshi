@@ -100,7 +100,7 @@ public class AodaruHeroCutIn : MonoBehaviour
         m_active = true;
         m_age = 0f;
         m_name = string.IsNullOrEmpty(specialName) ? "疾風連撃" : specialName;
-        m_charaName = AkadaruHeroCutIn.CharacterName(character, "クールだる");
+        m_charaName = AkadaruHeroCutIn.CharacterName(character, "だるクール");
         m_lettersShown = m_swingsDone = 0;
         m_swingCount = Mathf.Clamp(MatchVfxSettings.Current.aodaruSlashCount, 3, CutFrom.Length);
         m_nameSe = m_chargeSe = m_struck = m_finishDone = m_cutB = m_cutD = m_hitDone = false;

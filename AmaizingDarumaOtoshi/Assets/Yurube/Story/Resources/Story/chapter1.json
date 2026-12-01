@@ -23,10 +23,10 @@
     { "character": "daruking", "level": 1, "stocks": 2, "displayName": "巌高校 選手B" }
   ],
   "speakers": [
-    { "id": "akadaru", "name": "あかだる", "color": "#E8544B" },
-    { "id": "aodaru", "name": "あおだる", "color": "#4B8BE8" },
-    { "id": "midaru", "name": "みだる", "color": "#4BA85A" },
-    { "id": "kidaru", "name": "きだる", "color": "#E8C64B" },
+    { "id": "akadaru", "name": "あつだる", "color": "#E8544B" },
+    { "id": "aodaru", "name": "だるクール", "color": "#4B8BE8" },
+    { "id": "midaru", "name": "ちえだる", "color": "#4BA85A" },
+    { "id": "kidaru", "name": "だるげんき", "color": "#E8C64B" },
     { "id": "iwadaru", "name": "いわだる", "color": "#80786B" }
   ],
   "cutscene": {
@@ -41,7 +41,7 @@
     ]
   },
   "before": [
-    { "speaker": "", "direction": true, "text": "（夏。地区予選の会場。あかだるが黙々と素振りをしている）" },
+    { "speaker": "", "direction": true, "text": "（夏。地区予選の会場。あつだるが黙々と素振りをしている）" },
     { "speaker": "midaru", "text": "決勝の相手は巌高校。主将のいわだるの積み木は、他の積み木に当たっても壊れません。ただし、壁に当たると砕けます" },
     { "speaker": "kidaru", "text": "かべ、ですか？" },
     { "speaker": "midaru", "text": "去年の大会で、いわだるは準決勝の『壁』に砕けて敗退しています。会場図面にそんな壁はなかった、という記録もあります" },
@@ -83,7 +83,7 @@
     },
     {
       "speaker": "midaru",
-      "text": "X：ハンマー　飛んでくる積み木に、ハンマーを合わせよう",
+      "text": "{btn:Sweep}：ハンマー　飛んでくる積み木に、ハンマーを合わせよう",
       "condition": "Reflect",
       "count": 1,
       "cpu": "iwadaru"
@@ -116,7 +116,7 @@
   "newspaper": {
     "header": "だるま新聞",
     "headline": "七転高校、地区予選を制す",
-    "body": "七転高校だるま落とし部が、王冠大会の地区予選決勝を制した。主将のあかだるは勝利後、静かに拳を握ったという。一方、敗れた巌高校は、敗者復活からの全国大会進出を目指す。",
+    "body": "七転高校だるま落とし部が、王冠大会の地区予選決勝を制した。主将のあつだるは勝利後、静かに拳を握ったという。一方、敗れた巌高校は、敗者復活からの全国大会進出を目指す。",
     "image": "",
     "caption": "地区予選 決勝 七転高校だるま落とし部",
     "subHeader": "去年の壁は、誰が置いたのか",

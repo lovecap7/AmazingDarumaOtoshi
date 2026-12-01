@@ -16,6 +16,12 @@ public class LevelHud : MonoBehaviour
         go.AddComponent<LevelHud>();
     }
 
+    // ストーリー用(Yurube): チュートリアル中は Lv / LEVEL UP 表示を抑える
+    public static bool Suppress { get; set; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() => Suppress = false;
+
     class Label
     {
         public RectTransform rect;
@@ -56,7 +62,7 @@ public class LevelHud : MonoBehaviour
             foreach (var l in m_labels.Values) if (l.rect != null) Destroy(l.rect.gameObject);
             m_labels.Clear();
         }
-        bool show = match != null && Yurube.LevelParams.Instance.showLevel && !Yurube.DarumaLevel.LegacyPassives;
+        bool show = match != null && !Suppress && Yurube.LevelParams.Instance.showLevel && !Yurube.DarumaLevel.LegacyPassives;
         if (m_canvas != null) m_canvas.gameObject.SetActive(show);
         if (!show) return;
         if (m_canvas == null) Build();
