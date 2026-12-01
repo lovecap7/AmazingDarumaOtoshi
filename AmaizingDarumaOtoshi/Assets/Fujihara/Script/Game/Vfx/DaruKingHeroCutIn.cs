@@ -70,6 +70,7 @@ public class DaruKingHeroCutIn : MonoBehaviour
     ParticleSystem m_motes, m_wind, m_sparks;
     Volume m_volume;
     AudioSource m_audio, m_letterAudio;
+    Color m_letterFill, m_letterTop, m_letterOuter;   // 技名の文字の色（プレイヤーの色）
     readonly List<Object> m_owned = new List<Object>();
 
     static Texture2D s_rays, s_gradient;
@@ -100,6 +101,10 @@ public class DaruKingHeroCutIn : MonoBehaviour
         m_nameSe = m_chargeSe = m_slashDone = m_cutB = m_cutC = m_cutD = false;
         m_shake = 0.6f;
         m_lastAge = 0f;
+        // 技名の文字はプレイヤーの色（試合でなければ元の金色）
+        var player = MatchVfx.PlayerOf(caster);
+        if (player != null) LetterColors(MatchVfx.ColorOf(player), out m_letterFill, out m_letterTop, out m_letterOuter);
+        else { m_letterFill = new Color(1f, 0.55f, 0.08f); m_letterTop = new Color(1f, 0.93f, 0.35f); m_letterOuter = new Color(0.16f, 0.04f, 0f); }
         Build(visual);
         PlaySe(Clip(MatchVfxSettings.Current.cutInChargeSe, ref s_whooshSe, MakeWhoosh), 0.8f);
         return true;
@@ -254,7 +259,14 @@ public class DaruKingHeroCutIn : MonoBehaviour
             src[i].GetPropertyBlock(block); dst[i].SetPropertyBlock(block);
             for (int m = 0; m < src[i].sharedMaterials.Length; m++) { src[i].GetPropertyBlock(block, m); dst[i].SetPropertyBlock(block, m); }
         }
-        // 積み木の数で頭の高さが変わるので、積み木が無いときの高さにそろえる（積み木は複製しない。頭＝王様だけ）
+        StripOutlineMaterials(go);
+        // 積んでいる積み木は消す（本体＝頭だけ映す。積み木の中にだるきんぐが埋もれないように）。
+        // 色を写したあとで消す（先に消すと、上の Renderer の並びがずれて色が合わなくなる）
+        var stack = FindChild(go.transform, "Stack");
+        if (stack != null)
+            for (int i = stack.childCount - 1; i >= 0; i--)
+                if (stack.GetChild(i).name != "Head") DestroyImmediate(stack.GetChild(i).gameObject);
+        // 積み木の数で頭の高さが変わるので、積み木が無いときの高さにそろえる
         var head = FindChild(go.transform, "Head");
         if (head != null) head.localPosition = new Vector3(0f, 0.45f, 0f);
         go.transform.localPosition = Vector3.zero;
@@ -297,6 +309,23 @@ public class DaruKingHeroCutIn : MonoBehaviour
         l.intensity = intensity;
         l.range = range;
         l.shadows = LightShadows.None;
+    }
+
+    // 複製したキャラから、試合のプレイヤーの輪郭（Nakagawa/PlayerOutline。後ろに付け足された材質）を外す。
+    //  残すとカットインの中でも、体がプレイヤーの色一色のシルエットで塗りつぶされる
+    internal static void StripOutlineMaterials(GameObject go)
+    {
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+        {
+            var mats = r.sharedMaterials;
+            int keep = mats.Length;
+            while (keep > 0 && mats[keep - 1] != null && mats[keep - 1].shader != null
+                   && mats[keep - 1].shader.name.StartsWith("Nakagawa/PlayerOutline")) keep--;
+            if (keep == mats.Length || keep == 0) continue;
+            var kept = new Material[keep];
+            System.Array.Copy(mats, kept, keep);
+            r.sharedMaterials = kept;
+        }
     }
 
     // 複製したキャラからスクリプトを全部外す。
@@ -653,6 +682,7 @@ public class DaruKingHeroCutIn : MonoBehaviour
         float age = DebugFreezeAt >= 0f ? DebugFreezeAt : m_age;
         if (age >= Total) return;
         EnsureStyles();
+        RequestGlyphs(m_letterStyle, m_name, m_plateStyle, "だるきんぐ");
 
         GUI.depth = -2000;
         var oldMatrix = GUI.matrix;
@@ -774,14 +804,51 @@ public class DaruKingHeroCutIn : MonoBehaviour
             GUIUtility.RotateAroundPivot(rot, center * scale);
             var rect = new Rect(center.x - widths[i], center.y - letterH * 0.5f, widths[i] * 2f, letterH);
             string ch = m_name[i].ToString();
-            Color fill = flashWhite ? Color.white : new Color(1f, 0.55f, 0.08f);
-            Color top = flashWhite ? Color.white : new Color(1f, 0.93f, 0.35f);
-            // 外の縁（こげ茶）→ 内の縁（白）→ 文字（下は橙、上は黄色のグラデーション）
-            DrawOutlined(rect, ch, m_letterStyle, fill, new Color(0.16f, 0.04f, 0f, alpha), 16f, alpha, Color.white, 8f, top);
+            Color fill = flashWhite ? Color.white : m_letterFill;
+            Color top = flashWhite ? Color.white : m_letterTop;
+            // 外の縁（暗いプレイヤー色）→ 内の縁（白）→ 文字（下は濃い、上は明るいプレイヤー色のグラデーション）
+            DrawOutlined(rect, ch, m_letterStyle, fill, new Color(m_letterOuter.r, m_letterOuter.g, m_letterOuter.b, alpha), 16f, alpha, Color.white, 8f, top);
             GUI.matrix = m1;
             x += widths[i];
         }
         GUI.matrix = m0;
+    }
+
+    // 技名の文字の色をプレイヤーの色から作る（下：濃いプレイヤー色 → 上：明るいプレイヤー色、外の縁：ごく暗いプレイヤー色）
+    //  色の薄いプレイヤー（白・灰）は、銀色のグラデーションにする
+    internal static void LetterColors(Color player, out Color fill, out Color top, out Color outer)
+    {
+        Color.RGBToHSV(player, out float h, out float s, out float v);
+        if (s < 0.15f)
+        {
+            fill = new Color(0.62f, 0.64f, 0.7f);
+            top = new Color(1f, 1f, 1f);
+            outer = new Color(0.06f, 0.06f, 0.09f);
+            return;
+        }
+        fill = Color.HSVToRGB(h, Mathf.Max(s, 0.85f), 0.95f);
+        top = Color.HSVToRGB(h, Mathf.Min(s, 0.85f) * 0.45f, 1f);
+        outer = Color.HSVToRGB(h, 0.95f, 0.16f);
+    }
+
+    // 文字が白く飛ぶ対策：筆文字のフォントは「使う文字だけを1枚の画像に描いておく」方式（Dynamic）で、
+    //  大きな文字（190px）を何文字も使うと画像が足りなくなって作り直される。描いている途中に作り直されると、
+    //  それより前に描いた文字の位置がずれて、白いかたまりになる（「舞」「カリ」など、ときどき起きていた）。
+    //  毎フレーム、描く前に使う文字をまとめて頼んでおけば、作り直しは描く前に済む
+    internal static void RequestGlyphs(GUIStyle letter, string name, GUIStyle plate, string plateText)
+    {
+        if (Event.current == null || Event.current.type != EventType.Repaint) return;
+        if (letter != null && letter.font != null && letter.font.dynamic && !string.IsNullOrEmpty(name))
+            letter.font.RequestCharactersInTexture(name, letter.fontSize, letter.fontStyle);
+        if (plate != null && plate.font != null && plate.font.dynamic && !string.IsNullOrEmpty(plateText))
+            plate.font.RequestCharactersInTexture(plateText, plate.fontSize, plate.fontStyle);
+    }
+
+    // そのキャラのプレイヤーの色（試合でなければ fallback）
+    internal static Color PlayerColor(Component character, Color fallback)
+    {
+        var p = MatchVfx.PlayerOf(character);
+        return p != null ? MatchVfx.ColorOf(p) : fallback;
     }
 
     // 縁取りした文字。outer の縁、（あれば）inner の縁、文字（topColor があれば上半分をその色に）

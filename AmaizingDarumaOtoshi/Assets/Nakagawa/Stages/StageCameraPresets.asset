@@ -13,35 +13,391 @@ MonoBehaviour:
   m_Name: StageCameraPresets
   m_EditorClassIdentifier: Assembly-CSharp::Nakagawa.StageCameraPresets
   m_presets:
+  - StageId: DebugStage01
+    Position: {x: 0, y: 21.6, z: -22.8}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage02
+    Position: {x: 0, y: 23.26154, z: -24.553844}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage03
+    Position: {x: 0, y: 18.276924, z: -19.292305}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage04
+    Position: {x: 0, y: 26.584618, z: -28.061539}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage05
+    Position: {x: 0, y: 23.26154, z: -24.553844}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage06
+    Position: {x: 0, y: 27.36, z: -28.879995}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage07
+    Position: {x: 0, y: 24.48, z: -25.839996}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage08
+    Position: {x: 0, y: 29.907694, z: -31.56923}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage09
+    Position: {x: 0, y: 22.43077, z: -23.676924}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage10
+    Position: {x: 0, y: 24.923077, z: -26.30769}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage11
+    Position: {x: 0, y: 18.720001, z: -19.259998}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage12
+    Position: {x: 0, y: 23.26154, z: -24.553844}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage13
+    Position: {x: 0, y: 24.923077, z: -26.30769}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage14
+    Position: {x: 0, y: 23.040003, z: -24.320002}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage15
+    Position: {x: 0, y: 24.48, z: -25.839996}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage16
+    Position: {x: 0, y: 16.615385, z: -17.538462}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage17
+    Position: {x: 0, y: 27.36, z: -28.879995}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage18
+    Position: {x: 0, y: 24.48, z: -25.839996}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage19
+    Position: {x: 0, y: 26.584618, z: -28.061539}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage20
+    Position: {x: 0, y: 26.584618, z: -28.061539}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
   - StageId: DebugStage21
     Position: {x: 0, y: 21.6, z: -22.8}
     Euler: {x: 40, y: -0, z: -0}
     Fov: 45
   - StageId: DebugStage22
-    Position: {x: 0, y: 23.097656, z: -27.143414}
+    Position: {x: 0, y: 26.584618, z: -28.061539}
     Euler: {x: 40.000008, y: 0, z: 0}
     Fov: 45
   - StageId: DebugStage23
-    Position: {x: 0, y: 20.79508, z: -23.15516}
+    Position: {x: 0, y: 24.48, z: -25.839996}
     Euler: {x: 40.000008, y: 0, z: 0}
     Fov: 45
   - StageId: DebugStage24
-    Position: {x: 0, y: 20.145731, z: -24.173346}
+    Position: {x: 0, y: 23.26154, z: -24.553844}
     Euler: {x: 40.000008, y: 0, z: 0}
     Fov: 45
   - StageId: DebugStage25
-    Position: {x: 0, y: 22.216936, z: -24.975046}
+    Position: {x: 0, y: 23.26154, z: -24.553844}
     Euler: {x: 40.000008, y: 0, z: 0}
     Fov: 45
   - StageId: DebugStage26
-    Position: {x: 0, y: 21.830683, z: -23.722677}
+    Position: {x: 0, y: 24.48, z: -25.839996}
     Euler: {x: 40.000008, y: 0, z: 0}
     Fov: 45
   - StageId: DebugStage27
-    Position: {x: 0, y: 20.122406, z: -24.472254}
+    Position: {x: 0, y: 24.923077, z: -26.30769}
     Euler: {x: 40.000008, y: 0, z: 0}
     Fov: 45
   - StageId: DebugStage28
-    Position: {x: 0, y: 23.074339, z: -28.108982}
+    Position: {x: 0, y: 28.246155, z: -29.815382}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage29
+    Position: {x: 0, y: 25.920002, z: -27.36}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage30
+    Position: {x: 0, y: 26.584618, z: -28.061539}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage31
+    Position: {x: 0, y: 20.160002, z: -21.279999}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage32
+    Position: {x: 0, y: 21.6, z: -22.8}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage33
+    Position: {x: 0, y: 19.938463, z: -21.046154}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage34
+    Position: {x: 0, y: 20.160002, z: -20.779999}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage35
+    Position: {x: 0, y: 21.6, z: -22.8}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage36
+    Position: {x: 0, y: 24.48, z: -25.839996}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage37
+    Position: {x: 0, y: 21.6, z: -22.8}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage38
+    Position: {x: 0, y: 24.48, z: -25.839996}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage39
+    Position: {x: 0, y: 20.160002, z: -21.279999}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage40
+    Position: {x: 0, y: 23.040003, z: -24.320002}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage41
+    Position: {x: 0, y: 16.615385, z: -17.538462}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage42
+    Position: {x: 0, y: 21.6, z: -22.8}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage43
+    Position: {x: 0, y: 21.6, z: -22.8}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage44
+    Position: {x: 0, y: 19.938463, z: -21.046154}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage45
+    Position: {x: 0, y: 21.6, z: -22.8}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage46
+    Position: {x: 0, y: 23.040003, z: -24.320002}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage47
+    Position: {x: 0, y: 23.040003, z: -24.320002}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage48
+    Position: {x: 0, y: 23.040003, z: -24.320002}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage49
+    Position: {x: 0, y: 21.6, z: -22.8}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage50
+    Position: {x: 0, y: 20.160002, z: -21.279999}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage51
+    Position: {x: 0, y: 21.6, z: -22.8}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage52
+    Position: {x: 0, y: 21.6, z: -22.3}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage53
+    Position: {x: 0, y: 20.160002, z: -21.279999}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage54
+    Position: {x: 0, y: 21.6, z: -22.3}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage55
+    Position: {x: 0, y: 21.6, z: -22.8}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage56
+    Position: {x: 0, y: 20.160002, z: -21.279999}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage57
+    Position: {x: -0.5, y: 22.320002, z: -23.56}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage58
+    Position: {x: 0, y: 23.26154, z: -24.553844}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage59
+    Position: {x: 0, y: 24.48, z: -25.839996}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage60
+    Position: {x: 0, y: 21.6, z: -22.8}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage61
+    Position: {x: 0, y: 21.6, z: -22.8}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage62
+    Position: {x: 0, y: 23.26154, z: -24.553844}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage63
+    Position: {x: 0, y: 18.276924, z: -19.292305}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage64
+    Position: {x: 0, y: 21.6, z: -22.8}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage65
+    Position: {x: 0, y: 23.26154, z: -24.553844}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage66
+    Position: {x: 0, y: 21.6, z: -22.8}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage67
+    Position: {x: 0, y: 23.26154, z: -24.553844}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage68
+    Position: {x: 0, y: 23.040003, z: -24.320002}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage69
+    Position: {x: 0, y: 27.36, z: -28.879995}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: DebugStage70
+    Position: {x: 0, y: 21.6, z: -22.8}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: GimmickDebugStage01
+    Position: {x: 0, y: 28.246155, z: -29.815382}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage01
+    Position: {x: 0, y: 18.720001, z: -19.759998}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage02
+    Position: {x: 0, y: 19.938463, z: -21.046154}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage03
+    Position: {x: 0, y: 28.246155, z: -29.815382}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage04
+    Position: {x: 0, y: 21.6, z: -22.8}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage05
+    Position: {x: 0, y: 23.040003, z: -23.820002}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage06
+    Position: {x: 0, y: 18.720001, z: -19.759998}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage07
+    Position: {x: 0, y: 19.938463, z: -21.046154}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage08
+    Position: {x: -0.5, y: 20.880001, z: -22.039999}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage09
+    Position: {x: 0, y: 23.040003, z: -24.320002}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage10
+    Position: {x: 0, y: 24.48, z: -25.839996}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage11
+    Position: {x: 0, y: 21.6, z: -22.8}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage12
+    Position: {x: 0, y: 25.920002, z: -26.86}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage13
+    Position: {x: 0, y: 23.040003, z: -24.320002}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage14
+    Position: {x: 0, y: 23.26154, z: -24.553844}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage15
+    Position: {x: 0, y: 21.6, z: -22.3}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage16
+    Position: {x: 0, y: 17.28, z: -18.24}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage17
+    Position: {x: 0, y: 19.938463, z: -21.046154}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage18
+    Position: {x: -0.5, y: 20.880001, z: -22.039999}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage19
+    Position: {x: 0, y: 25.920002, z: -27.36}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage20
+    Position: {x: 0, y: 26.916925, z: -28.412308}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage21
+    Position: {x: 0, y: 19.569511, z: -20.656704}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage22
+    Position: {x: 0, y: 23.26154, z: -24.553844}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage23
+    Position: {x: 0, y: 20.160002, z: -21.279999}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage24
+    Position: {x: 0, y: 23.26154, z: -24.553844}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage25
+    Position: {x: 0, y: 20.160002, z: -21.279999}
+    Euler: {x: 40.000008, y: 0, z: 0}
+    Fov: 45
+  - StageId: Stage26
+    Position: {x: 0, y: 21.6, z: -22.3}
     Euler: {x: 40.000008, y: 0, z: 0}
     Fov: 45

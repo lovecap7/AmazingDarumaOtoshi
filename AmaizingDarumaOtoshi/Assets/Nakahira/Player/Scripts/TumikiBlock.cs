@@ -813,10 +813,16 @@ namespace Nakahira
                 hitPos.y = transform.position.y;
 
                 // 攻撃判定なし: キャラクターを押さずに跳ね返る
-                if (!IsHarmful)
+                // 自分の撃った弾(連鎖で飛んだものも含む)は自分には当たらず、同じように跳ね返る(自爆なし)(Fujihara)
+                bool ownShot = ReferenceEquals(Owner, character) && DarumaAttackerUtil.IsAlive(Owner);
+                if (!IsHarmful || ownShot)
                 {
                     float before = Speed;
-                    if (ReflectFrom(hitPos)) RaiseHit(character, ContactPoint(collision), before);
+                    if (ReflectFrom(hitPos))
+                    {
+                        if (ownShot) Hit?.Invoke(new TumikiHitInfo(this, character, ContactPoint(collision), before, false));   // 攻撃判定なしとして知らせる
+                        else RaiseHit(character, ContactPoint(collision), before);
+                    }
                     return;
                 }
 
