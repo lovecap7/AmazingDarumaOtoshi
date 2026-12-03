@@ -25,6 +25,9 @@ public class MatchVfx : MonoBehaviour
         go.AddComponent<KillExplosionVfx>();
         go.AddComponent<ExcaliburVfx>();
         go.AddComponent<AodaruPlasmaVfx>();
+        go.AddComponent<KidaruQuakeVfx>();
+        go.AddComponent<MidaruTriangleVfx>();
+        go.AddComponent<IwadaruMeteorVfx>();
     }
 
     // 体（生きている体・幽霊）から、そのプレイヤーを探す（試合が無い・見つからなければ null）

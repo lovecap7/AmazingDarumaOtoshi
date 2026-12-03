@@ -166,12 +166,48 @@ public class MatchVfxSettings : ScriptableObject
     public bool midaruHeroCutIn = true;
     [Tooltip("だるげんきの必殺技「烈震跳撃」で、新しいカットインを使う。オフで前のカットイン")]
     public bool kidaruHeroCutIn = true;
+    [Tooltip("いわだるの必殺技「いわだる崩し」で、新しいカットインを使う。オフで前のカットイン")]
+    public bool iwadaruHeroCutIn = true;
+    [Tooltip("へびだるの必殺技「反転毒沼」で、新しいカットインを使う。オフで前のカットイン")]
+    public bool hebidaruHeroCutIn = true;
+    [Tooltip("反転毒沼のカットインの最後に、画面を左右反転させる")]
+    public bool hebidaruFlipScreen = true;
     [Tooltip("技名の文字（筆文字。Font/YujiSyuku-Regular）")]
     public Font cutInFont;
     [Tooltip("技名が1文字ずつ出る間隔（秒）")]
     public float cutInLetterInterval = 0.17f;
     [Tooltip("効果音（空ならプログラムで作った仮の音）：1文字ごと・技名がそろったとき・力をためる・斬る")]
     public AudioClip cutInLetterSe, cutInNameSe, cutInChargeSe, cutInSlashSe;
+
+    [Header("8. だるげんきの必殺技「烈震跳撃」の試合中の演出（色はプレイヤーの色）")]
+    [Tooltip("必殺技の間、体のまわりの力のオーラ・足元の光の輪・ハンマーの光を出す")]
+    public bool kidaruQuakeAura = true;
+    [Tooltip("着地の衝撃波を、地割れ・二重の衝撃波・土煙・岩・光の柱の演出にする")]
+    public bool kidaruQuakeBlast = true;
+    [Tooltip("もとの衝撃波の見た目（黄色い輪）を隠す（当たり判定は変わらない）")]
+    public bool kidaruHideOriginal = true;
+    [Tooltip("衝撃波の地割れの本数")]
+    [Range(4, 16)] public int kidaruCracks = 10;
+    [Tooltip("衝撃波で飛び散る岩・土煙の量（倍率）")]
+    public float kidaruDebris = 1f;
+
+    [Header("9. いわだるの必殺技「いわだる崩し」の試合中の演出")]
+    [Tooltip("予告円に、回る警告の輪・地面のひび・立ちのぼる火の粉を足す")]
+    public bool iwadaruWarningVfx = true;
+    [Tooltip("隕石に、燃える炎・光・火の粉の尾を足す")]
+    public bool iwadaruMeteorVfx = true;
+    [Tooltip("着弾に、火柱・炎の衝撃波・火の粉の爆発を足す")]
+    public bool iwadaruImpactVfx = true;
+
+    [Header("10. ちえだるの必殺技「分身三角形」の見た目（色はプレイヤーの色）")]
+    [Tooltip("三角形を新しい見た目（光る結界・頂点の光の柱・流れる光）にする")]
+    public bool midaruTriangleVfx = true;
+    [Tooltip("もとの三角形と分身の見た目を隠す（当たり判定は変わらない）")]
+    public bool midaruHideOriginal = true;
+    [Tooltip("開始点にも分身を出す（分身が2体になる）")]
+    public bool midaruStartGhost = true;
+    [Tooltip("分身の明るさ（0〜1）")]
+    [Range(0f, 1f)] public float midaruGhostAlpha = 0.7f;
 
     static MatchVfxSettings s_current;
     public static MatchVfxSettings Current

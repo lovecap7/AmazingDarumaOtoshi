@@ -52,8 +52,13 @@ namespace Yurube
         GUIStyle m_titleStyle;
         bool m_stylesReady;
 
+        // 差し替え用(Fujihara): true を返したら、このカットインは出さない(別の演出が出る)
+        public static System.Func<string, GameObject, bool> Override;
+        public static System.Func<bool> OverridePlaying;
+
         public static void Show(string specialName, GameObject subject)
         {
+            if (Override != null && Override(specialName, subject)) return;   // 差し替え用(Fujihara)
             if (s_instance == null)
             {
                 var go = new GameObject("HebidaruCutIn");
@@ -62,7 +67,8 @@ namespace Yurube
             s_instance.Play(specialName, subject);
         }
 
-        public static bool IsPlaying => s_instance != null && s_instance.m_active;
+        public static bool IsPlaying => (s_instance != null && s_instance.m_active)
+            || (OverridePlaying != null && OverridePlaying());   // 差し替え用(Fujihara)
 
         private void Awake()
         {
