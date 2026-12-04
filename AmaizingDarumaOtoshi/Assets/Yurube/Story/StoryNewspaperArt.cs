@@ -36,6 +36,14 @@ namespace Yurube.Story
             s_overrides[artId] = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f));
         }
 
+        public static bool TryGetOverride(string artId, out Sprite sprite)
+        {
+            if (!string.IsNullOrEmpty(artId) && s_overrides.TryGetValue(artId, out sprite) && sprite != null)
+                return true;
+            sprite = null;
+            return false;
+        }
+
         public static Sprite Resolve(string artId, string resourcePath)
         {
             if (!string.IsNullOrEmpty(artId) && s_overrides.TryGetValue(artId, out var ov) && ov != null)

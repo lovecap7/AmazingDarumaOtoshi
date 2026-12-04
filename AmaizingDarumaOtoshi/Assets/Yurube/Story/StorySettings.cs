@@ -58,7 +58,7 @@ namespace Yurube.Story
         };
 
         // 既定の帯スタイル・話者色（StorySettings.asset が無い／未保存でも同じ見た目で動作させる）
-        public static readonly Color DefaultBandColor = new Color(11f / 255f, 11f / 255f, 20f / 255f, 0.60f);       // #0B0B14 a=0.60
+        public static readonly Color DefaultBandColor = new Color(10f / 255f, 10f / 255f, 18f / 255f, 0.78f);       // #0A0A12 a=0.78
         public static readonly Color DefaultBandTextColor = new Color(245f / 255f, 238f / 255f, 220f / 255f, 1f);     // #F5EEDC
         public static readonly Color DefaultNarrationColor = new Color(184f / 255f, 178f / 255f, 160f / 255f, 1f);    // #B8B2A0
 
@@ -78,16 +78,16 @@ namespace Yurube.Story
         [Header("会話帯（全場面共通）")]
         [Tooltip("画面高さに対する帯の高さ割合（既定 0.18 = 画面下約18%、2行まで収まる）")]
         [SerializeField, Range(0.10f, 0.35f)] float m_bandHeightRatio = 0.18f;
-        [Tooltip("帯の背景色と不透明度（既定 #0B0B14、不透明度 0.60）")]
-        [SerializeField] Color m_bandColor = new Color(11f / 255f, 11f / 255f, 20f / 255f, 0.60f);
+        [Tooltip("帯の背景色と不透明度（既定 #0A0A12、不透明度 0.78）")]
+        [SerializeField] Color m_bandColor = new Color(10f / 255f, 10f / 255f, 18f / 255f, 0.78f);
         [Tooltip("帯の上端に向かって不透明度が下がるグラデーションの高さ割合（既定 0.20 = 帯高さの20%）")]
         [SerializeField, Range(0f, 0.5f)] float m_bandTopGradientRatio = 0.20f;
         [Tooltip("本文・話者名の文字色（既定 生成り #F5EEDC）")]
         [SerializeField] Color m_bandTextColor = new Color(245f / 255f, 238f / 255f, 220f / 255f, 1f);
         [Tooltip("本文の文字サイズ（既定 48 = 従来の約1.3倍・1行約30文字で折り返し）")]
         [SerializeField, Min(20f)] float m_bandBodyFontSize = 48f;
-        [Tooltip("本文・話者名のTMP黒アウトライン太さ（既定 0.15）")]
-        [SerializeField, Range(0f, 0.4f)] float m_bandOutlineWidth = 0.15f;
+        [Tooltip("本文・話者名のTMP黒アウトライン太さ（既定 0.30）")]
+        [SerializeField, Range(0f, 0.4f)] float m_bandOutlineWidth = 0.30f;
         [Tooltip("画面幅に対する左右余白の割合（既定 0.10 = 左右各10%）")]
         [SerializeField, Range(0.02f, 0.25f)] float m_bandSideMarginRatio = 0.10f;
         [Tooltip("話者名の下に引く話者色ラインの高さ（px、既定 3）")]
@@ -483,7 +483,7 @@ namespace Yurube.Story
         public float BandTopGradientRatio => m_bandHeightRatio > 0.01f ? Mathf.Clamp(m_bandTopGradientRatio, 0f, 0.5f) : 0.20f;
         public Color BandTextColor => m_bandTextColor.a > 0.001f ? m_bandTextColor : DefaultBandTextColor;
         public float BandBodyFontSize => m_bandBodyFontSize > 1f ? Mathf.Max(20f, m_bandBodyFontSize) : 48f;
-        public float BandOutlineWidth => m_bandHeightRatio > 0.01f ? Mathf.Clamp(m_bandOutlineWidth, 0f, 0.4f) : 0.15f;
+        public float BandOutlineWidth => m_bandHeightRatio > 0.01f ? Mathf.Clamp(m_bandOutlineWidth, 0f, 0.4f) : 0.30f;
         public float BandSideMarginRatio => m_bandSideMarginRatio > 0.001f ? Mathf.Clamp(m_bandSideMarginRatio, 0.02f, 0.25f) : 0.10f;
         public float BandSpeakerLineHeight => m_bandSpeakerLineHeight > 0.1f ? Mathf.Clamp(m_bandSpeakerLineHeight, 1f, 6f) : 3f;
         public float BandFadeSeconds => m_bandFadeSeconds > 0.005f ? Mathf.Max(0.02f, m_bandFadeSeconds) : 0.15f;

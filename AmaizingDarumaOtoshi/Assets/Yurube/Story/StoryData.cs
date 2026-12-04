@@ -76,6 +76,8 @@ namespace Yurube.Story
         public string se;
         // 演出キュー（例：tower_collapse / blackout / keep_blackout / lights_on_hammer）。空なら何もしない
         public string cue;
+        // 発話者の視線先の上書き指定（例："akadaru" / "kidaru" / "old_hammer" / "camera"）。空なら自動ルールを適用
+        public string lookTarget;
         // 汎用VFX演出キュー一覧（発火タイミング・遅延・位置・色・大きさをJSONで調整可能）
         public List<StoryVfxCue> vfxCues = new List<StoryVfxCue>();
         // 2択の選択肢（会話の途中に差し込む汎用ブロック）。null または options が空なら通常の行として扱う
@@ -98,6 +100,7 @@ namespace Yurube.Story
         public string shot;
         public string se;
         public string cue;
+        public string lookTarget;
         public List<StoryVfxCue> vfxCues = new List<StoryVfxCue>();
 
         public StoryLine ToStoryLine()
@@ -114,6 +117,7 @@ namespace Yurube.Story
                 shot = shot,
                 se = se,
                 cue = cue,
+                lookTarget = lookTarget,
                 vfxCues = vfxCues != null ? new List<StoryVfxCue>(vfxCues) : new List<StoryVfxCue>(),
             };
         }
@@ -262,19 +266,51 @@ namespace Yurube.Story
         public List<StoryShot> shots = new List<StoryShot>();
     }
 
-    // 新聞（1枚絵）
+    // 新聞の写真撮影設定（ゲーム内カメラ＋RenderTextureで指定キャラ・小道具を撮影する）
+    [Serializable]
+    public class StoryNewspaperPhotoShot
+    {
+        public string preset;           // プリセット名（例："kidaru_onigiri"）
+        public string character;        // 撮影対象キャラID（例："kidaru" / "akadaru" 等）
+        public string prop;             // 小道具ID（例："onigiri" / "old_hammer"）
+        public Vector3 cameraOffset;    // 任意カメラ位置調整（0ならプリセット標準）
+        public Vector3 lookOffset;      // 任意注視点調整
+        public float fov;               // 画角上書き（0以下なら標準）
+    }
+
+    // 新聞の写真上に重ねる任意赤丸マーク（正規化座標：左下(0,0)〜右上(1,1)）
+    [Serializable]
+    public class StoryNewspaperAccentMark
+    {
+        public bool enabled;
+        public float x = 0.5f;
+        public float y = 0.5f;
+        public float radius = 0.16f;    // 写真高さに対する割合（例：0.16）
+    }
+
+    // 新聞（章ごとに内容を差し替えられるテンプレートデータ）
     [Serializable]
     public class StoryNewspaper
     {
         public string header = "だるま新聞";
-        public string headline;         // 見出し
-        public string body;             // 本文（空でもよい）
-        public string image;            // 画像（Resources のパス。空なら新聞用の絵を作る）
-        public string art;              // コード描画の種類（空なら通常 / "prelude" ならプロローグ用）
+        public string headline;         // 見出し（\n で改行位置を手動指定できる）
+        public string subhead;          // 小見出し（空なら非表示）
+        public string body;             // 本文（1〜2文）
+        public string image;            // 静止画スプライト差し替え（Resources パス。撮影の代わりに表示できる）
+        public string art;              // 従来のコード描画フォールバック種別（例："prelude"）
+        public StoryNewspaperPhotoShot photoShot; // ゲーム内撮影設定（静止画指定が無ければこちらを優先撮影）
+        public StoryNewspaperAccentMark accentMark; // 写真上の任意赤丸マーク
         public string caption;          // 写真のキャプション（空なら出さない）
-        // 紙面の隅の小さな囲み記事（最終章）。空なら出さない
+        // 囲み記事（columnTitle / columnBody、旧JSON互換として subHeader / subBody も読める）
+        public string columnTitle;
+        public string columnBody;
         public string subHeader;
         public string subBody;
+        public bool isGogai;            // 赤い「号外」スタンプの有無
+
+        public string ResolvedColumnTitle => !string.IsNullOrEmpty(columnTitle) ? columnTitle : subHeader;
+        public string ResolvedColumnBody => !string.IsNullOrEmpty(columnBody) ? columnBody : subBody;
+        public bool EffectiveIsGogai => isGogai || (!string.IsNullOrEmpty(header) && header.Contains("号外"));
     }
 
     // 対戦中に「そのキャラが脱落したとき」の台詞（他章の互換用）

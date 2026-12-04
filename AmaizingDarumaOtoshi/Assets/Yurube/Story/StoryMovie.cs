@@ -116,10 +116,16 @@ namespace Yurube.Story
         class Member
         {
             public Transform root, head;
+            public StoryCharacterLookAt lookAt;
             public float phase;
             public Vector3 basePos;
+            public Quaternion baseRot = Quaternion.identity;
         }
         readonly List<Member> m_members = new List<Member>();
+        StoryCharacterLookAt m_messengerLookAt;
+        string m_currentDialogueSpeaker = "";
+        string m_lastDialogueSpeaker = "";
+        string m_lastDialogueListener = "";
 
         bool m_built, m_visible, m_skipped, m_sunset;
         bool m_opening, m_advance;
@@ -173,7 +179,15 @@ namespace Yurube.Story
         Vector3 m_arenaKingHeadBasePos;
         Transform m_arenaKingWeaponPivot;
         Vector3 m_arenaKingWeaponBasePos;
+        Quaternion m_arenaKingWeaponBaseRot = Quaternion.Euler(-30f, 0f, 0f);
         Transform m_arenaFloorHammer;
+        // プロローグ戦闘モーション状態（対峙・台詞・振りかぶり・打撃踏み込み・被弾のけぞり・呆然）
+        public enum PreludeBattleState { ReadyStance, FatherSpeak, FatherWindup, FatherStrike, KingHitStagger, KingShocked }
+        PreludeBattleState m_preludeBattleState = PreludeBattleState.ReadyStance;
+        float m_preludeBattleStateStart;
+        float m_preludeWindup01;
+        float m_preludeStrikeFollow01;
+        float m_preludeKingSquashTime = -1f;
         readonly List<Light> m_arenaLights = new List<Light>();
         readonly List<float> m_arenaLightBase = new List<float>();
         readonly float[] m_arenaLightTargets = { 1f, 1f, 1f, 1f };
@@ -544,12 +558,15 @@ namespace Yurube.Story
             Quad("Floor", new Vector3(0f, 0f, 0f), new Vector2(12f, 10f), m_floorMat, 0f, 90f);
             Quad("Ceiling", new Vector3(0f, 5f, 0f), new Vector2(12f, 10f), m_wallMat, 0f, -90f);
             Quad("WallBack", new Vector3(0f, 2.5f, 4.9f), new Vector2(12f, 5f), m_wallMat);
+            Quad("WallFront", new Vector3(0f, 2.5f, -4.95f), new Vector2(12f, 5f), m_wallMat, 180f);
             Quad("WallLeft", new Vector3(-5.9f, 2.5f, 0f), new Vector2(10f, 5f), m_wallMat, -90f);
             Quad("WallRight", new Vector3(5.9f, 2.5f, 0f), new Vector2(10f, 5f), m_wallMat, 90f);
 
             // 巾木
             Box("BaseBack", new Vector3(0f, 0.12f, 4.86f), new Vector3(12f, 0.24f, 0.06f), m_woodMat);
+            Box("BaseFront", new Vector3(0f, 0.12f, -4.91f), new Vector3(12f, 0.24f, 0.06f), m_woodMat);
             Box("BaseLeft", new Vector3(-5.86f, 0.12f, 0f), new Vector3(0.06f, 0.24f, 10f), m_woodMat);
+            Box("BaseRight", new Vector3(5.86f, 0.12f, 0f), new Vector3(0.06f, 0.24f, 10f), m_woodMat);
 
             // 窓（夕方の空）
             m_skyQuad = Quad("Window", new Vector3(1.9f, 2.9f, 4.86f), new Vector2(4.4f, 2.2f), m_skyDay);
@@ -589,9 +606,13 @@ namespace Yurube.Story
             Box("Banner", new Vector3(-1.5f, 3.55f, 4.84f), new Vector3(1.1f, 2.2f, 0.04f), Unlit(new Color(0.78f, 0.14f, 0.12f)));
             Box("BannerBand", new Vector3(-1.5f, 3.55f, 4.80f), new Vector3(0.3f, 1.7f, 0.04f), m_whiteMat);
 
-            // ポスター
+            // ポスター・手前壁の掲示板
             Box("PosterA", new Vector3(-3.7f, 3.2f, 4.85f), new Vector3(1.3f, 1.8f, 0.04f), Unlit(new Color(0.95f, 0.75f, 0.2f)));
             Box("PosterB", new Vector3(3.9f, 2.4f, 4.85f), new Vector3(1.1f, 1.5f, 0.04f), Unlit(new Color(0.25f, 0.5f, 0.8f)));
+            Box("FrontBoardFrame", new Vector3(-2.1f, 2.55f, -4.91f), new Vector3(2.4f, 1.5f, 0.05f), m_woodMat);
+            Box("FrontBoard", new Vector3(-2.1f, 2.55f, -4.88f), new Vector3(2.2f, 1.3f, 0.04f), Unlit(new Color(0.76f, 0.59f, 0.41f)));
+            Box("FrontFlyerA", new Vector3(-2.6f, 2.68f, -4.85f), new Vector3(0.72f, 0.90f, 0.02f), m_whiteMat, 4f);
+            Box("FrontFlyerB", new Vector3(-1.65f, 2.48f, -4.85f), new Vector3(0.78f, 0.70f, 0.02f), Unlit(new Color(0.96f, 0.84f, 0.42f)), -5f);
 
             // 時計
             var clock = ToyKit.Primitive(PrimitiveType.Cylinder, "Clock", m_root);
@@ -957,6 +978,9 @@ namespace Yurube.Story
             seal.localScale = new Vector3(0.18f, 0.42f, 0.26f);
             seal.GetComponent<Renderer>().sharedMaterial = sealMat;
 
+            m_messengerLookAt = messenger.gameObject.AddComponent<StoryCharacterLookAt>();
+            m_messengerLookAt.Initialize(messenger, head, messenger.localPosition, messenger.localRotation, 0.7f, true);
+
             return messenger;
         }
 
@@ -992,6 +1016,10 @@ namespace Yurube.Story
 
             m.root = root;
             m.head = head.root;
+            m.baseRot = root.localRotation;
+            var lookAt = root.gameObject.AddComponent<StoryCharacterLookAt>();
+            lookAt.Initialize(root, head.root, pos, m.baseRot, m.phase, true);
+            m.lookAt = lookAt;
             m_members.Add(m);
             if (!string.IsNullOrEmpty(id))
             {
@@ -1009,11 +1037,22 @@ namespace Yurube.Story
             AddLegacyRoomMember(new Vector3(-0.2f, 0f, 2.45f), 2f, new Color(0.85f, 0.22f, 0.18f), 0.95f, true);
             AddLegacyRoomMember(new Vector3(2.9f, 0f, 2.25f), -10f, new Color(0.2f, 0.42f, 0.85f), 0.95f, false);
 
-            // 部室の4人（本編と同じ見た目のだるま・積み木・ハンマー。+Z が正面なので旧向き + 180°）
-            AddGameRoomMember("kidaru", new Vector3(-1.9f, 0f, 0.05f), 194f, Nakahira.TumikiColor.Yellow, new Color(0.95f, 0.78f, 0.18f));
-            AddGameRoomMember("midaru", new Vector3(1.4f, 0f, 0.35f), 166f, Nakahira.TumikiColor.Green, new Color(0.28f, 0.62f, 0.32f));
-            AddGameRoomMember("akadaru", new Vector3(-0.2f, 0f, 2.45f), 182f, Nakahira.TumikiColor.Red, new Color(0.85f, 0.22f, 0.18f));
-            AddGameRoomMember("aodaru", new Vector3(2.9f, 0f, 2.25f), 170f, Nakahira.TumikiColor.Blue, new Color(0.2f, 0.42f, 0.85f));
+            // 部室の4人（本編と同じ見た目のだるま・積み木・ハンマー。+Z が正面）
+            if (IsPrologueChapter)
+            {
+                // 序章：机を挟んで奥にあつだる・ちえだる・だるクールを扇状（内向き15〜30°）、手前にだるげんき（先輩側向き）を配置
+                AddGameRoomMember("kidaru", new Vector3(-0.45f, 0f, -0.35f), 14f, Nakahira.TumikiColor.Yellow, new Color(0.95f, 0.78f, 0.18f));
+                AddGameRoomMember("midaru", new Vector3(-1.95f, 0f, 2.25f), 152f, Nakahira.TumikiColor.Green, new Color(0.28f, 0.62f, 0.32f));
+                AddGameRoomMember("akadaru", new Vector3(0.05f, 0f, 2.65f), 186f, Nakahira.TumikiColor.Red, new Color(0.85f, 0.22f, 0.18f));
+                AddGameRoomMember("aodaru", new Vector3(2.10f, 0f, 2.25f), 208f, Nakahira.TumikiColor.Blue, new Color(0.2f, 0.42f, 0.85f));
+            }
+            else
+            {
+                AddGameRoomMember("kidaru", new Vector3(-1.9f, 0f, 0.05f), 194f, Nakahira.TumikiColor.Yellow, new Color(0.95f, 0.78f, 0.18f));
+                AddGameRoomMember("midaru", new Vector3(1.4f, 0f, 0.35f), 166f, Nakahira.TumikiColor.Green, new Color(0.28f, 0.62f, 0.32f));
+                AddGameRoomMember("akadaru", new Vector3(-0.2f, 0f, 2.45f), 182f, Nakahira.TumikiColor.Red, new Color(0.85f, 0.22f, 0.18f));
+                AddGameRoomMember("aodaru", new Vector3(2.9f, 0f, 2.25f), 170f, Nakahira.TumikiColor.Blue, new Color(0.2f, 0.42f, 0.85f));
+            }
         }
 
         void AddLegacyRoomMember(Vector3 pos, float yaw, Color color, float scale, bool happy)
@@ -1234,6 +1273,10 @@ namespace Yurube.Story
 
             m.root = root;
             m.head = head;
+            m.baseRot = root.localRotation;
+            var lookAt = root.gameObject.AddComponent<StoryCharacterLookAt>();
+            lookAt.Initialize(root, head, pos, m.baseRot, m.phase, true);
+            m.lookAt = lookAt;
             if (id == "akadaru" && parent == m_root) m_akadaruHeadRenderer = headMr;
             m_members.Add(m);
             return m;
@@ -1261,15 +1304,48 @@ namespace Yurube.Story
             m_shots.Clear();
             m_shotList.Clear();
 
-            // S_ROOM_WIDE：4人が並ぶ全景（本編サイズ3段＋頭に合わせて高さ・引きを調整）
+            // S_ROOM_WIDE：4人が並ぶ全景（序章は机を挟んだ対面配置を斜め前から頭上余白つきで撮る）
             RegisterShot(new ShotDefinition
             {
                 id = "S_ROOM_WIDE",
                 target = m_root,
-                positionOffset = new Vector3(0.1f, 2.15f, -5.0f),
-                lookOffset = new Vector3(0f, 0.85f, 2.2f),
-                fov = 44f,
+                positionOffset = IsPrologueChapter ? new Vector3(3.15f, 2.42f, -2.85f) : new Vector3(0.1f, 2.15f, -5.0f),
+                lookOffset = IsPrologueChapter ? new Vector3(-0.15f, 1.42f, 1.35f) : new Vector3(0f, 0.85f, 2.2f),
+                fov = IsPrologueChapter ? 45f : 44f,
                 sway = true,
+                memberVisibility = 1,
+            });
+
+            // S_2SHOT_KIDARU：あつだる肩越しにだるげんき＆机のおにぎりを見る斜め2人ショット
+            RegisterShot(new ShotDefinition
+            {
+                id = "S_2SHOT_KIDARU",
+                target = m_root,
+                positionOffset = new Vector3(1.52f, 2.38f, 4.35f),
+                lookOffset = new Vector3(-0.55f, 1.46f, 0.35f),
+                fov = 42f,
+                memberVisibility = 1,
+            });
+
+            // S_2SHOT_AKA：だるげんき肩越しにあつだる＆先輩たちを見る斜め2人ショット
+            RegisterShot(new ShotDefinition
+            {
+                id = "S_2SHOT_AKA",
+                target = m_root,
+                positionOffset = new Vector3(-1.68f, 2.38f, -1.78f),
+                lookOffset = new Vector3(-0.02f, 1.56f, 2.25f),
+                fov = 40f,
+                memberVisibility = 1,
+            });
+
+            // S_2SHOT_MESSENGER_AKA：使者肩越しにあつだるを見る斜め2人ショット
+            RegisterShot(new ShotDefinition
+            {
+                id = "S_2SHOT_MESSENGER_AKA",
+                target = m_root,
+                positionOffset = new Vector3(5.35f, 2.24f, -3.35f),
+                lookOffset = new Vector3(1.15f, 1.50f, 1.85f),
+                fov = 44f,
                 memberVisibility = 1,
             });
 
@@ -1529,12 +1605,13 @@ namespace Yurube.Story
 
             if (!m_arenaMode && !m_ch4FinalMode && !m_finalMode)
             {
+                bool showMessenger = shotId == "S_MESSENGER" || shotId == "S_2SHOT_MESSENGER_AKA";
                 if (m_doll != null)
                     m_doll.gameObject.SetActive(!ShouldHideDoll);
                 if (m_messenger != null)
-                    m_messenger.gameObject.SetActive(shotId == "S_MESSENGER");
+                    m_messenger.gameObject.SetActive(showMessenger);
                 if (m_doorLight != null)
-                    m_doorLight.enabled = shotId == "S_MESSENGER";
+                    m_doorLight.enabled = showMessenger;
                 if (m_longShadow != null)
                     m_longShadow.gameObject.SetActive(IsPrologueChapter && shotId == "S_EMPTY_ROOM");
                 if (m_lowSunsetLight != null)
@@ -1689,13 +1766,25 @@ namespace Yurube.Story
 
         void AnimateMembers()
         {
+            float dt = Time.unscaledDeltaTime;
             for (int i = 0; i < m_members.Count; i++)
             {
                 var m = m_members[i];
                 if (m.root == null || !m.root.gameObject.activeInHierarchy) continue;
-                m.root.localPosition = m.basePos + Vector3.up * (0.012f * Mathf.Sin(m_time * 1.7f + m.phase));
-                if (m.head != null)
-                    m.head.localRotation = Quaternion.Euler(0f, 0f, 1.2f * Mathf.Sin(m_time * 0.8f + m.phase));
+                if (m.lookAt != null)
+                {
+                    m.lookAt.Evaluate(dt, m_time);
+                }
+                else
+                {
+                    m.root.localPosition = m.basePos + Vector3.up * (0.012f * Mathf.Sin(m_time * 1.7f + m.phase));
+                    if (m.head != null)
+                        m.head.localRotation = Quaternion.Euler(0f, 0f, 1.2f * Mathf.Sin(m_time * 0.8f + m.phase));
+                }
+            }
+            if (m_messengerLookAt != null && m_messenger != null && m_messenger.gameObject.activeInHierarchy)
+            {
+                m_messengerLookAt.Evaluate(dt, m_time);
             }
 
             // だるま人形の小さな往復揺れ（m_dollShakeSeconds 秒で往復して止まる）
@@ -2093,6 +2182,7 @@ namespace Yurube.Story
             m_nightRoomMode = false;
             SetNightRoom(false);
             StopDialogueFade();
+            ResetDialogueGazeState();
             SetRoomMembersVisible(true);
             m_stageMode = false;
             m_opening = false;
@@ -2106,12 +2196,14 @@ namespace Yurube.Story
 
             // 最初の行にショットIDがあれば最初からその画にしておく（暗転明けの一瞬の画飛びを防ぐ）
             string initialShot = "S_ROOM_WIDE";
+            StoryLine firstLine = null;
             var lines = m_chapter != null ? (sunset ? m_chapter.after : m_chapter.before) : null;
             if (lines != null)
             {
                 foreach (var l in lines)
                 {
                     if (l == null) continue;
+                    firstLine = l;
                     if (!string.IsNullOrEmpty(l.shot) && m_shots.ContainsKey(l.shot)) initialShot = l.shot;
                     break;
                 }
@@ -2127,6 +2219,10 @@ namespace Yurube.Story
                     lt => P(0f, 0.55f, 2.2f),
                     42f);
             }
+            if (firstLine != null)
+            {
+                ApplyDialogueGazeAndMotion(firstLine, snap: true);
+            }
         }
 
         // 会話が終わったとき（B でスキップされたときも含む）に、途中のブレンドや演出を正しい終端状態に整える
@@ -2136,6 +2232,7 @@ namespace Yurube.Story
             StopEmptyRoomSequence();
             StopTouchOldHammer(true);
             StopDialogueFade();
+            ClearAllLookAt(immediate: false);
             m_dollShakeStart = -1f;
             if (m_doll != null) m_doll.localRotation = Quaternion.identity;
             SetDarkMood(false);
@@ -2316,8 +2413,18 @@ namespace Yurube.Story
             SetHint(true);
             SetMemory(false);
             SetCinema(false);
-            // フェードインの前から、最初のカットのカメラにしておく（原点の映像を見せない）
-            SetShot(lt => P(0f, 2.0f - lt * 0.05f, -4.8f + lt * 0.15f), lt => P(0f, 0.65f, 2.4f), 44f);
+            ResetDialogueGazeState();
+            if (IsPrologueChapter)
+            {
+                // 序章オープニング中は先輩3人とだるげんきが机を挟んで視線を向け合う
+                ApplyPrologueOpeningGaze(snap: true);
+                SetShot(lt => P(2.95f - lt * 0.22f, 2.52f - lt * 0.04f, -3.55f + lt * 0.12f), lt => P(-0.15f, 1.40f, 1.35f), 45f);
+            }
+            else
+            {
+                // フェードインの前から、最初のカットのカメラにしておく（原点の映像を見せない）
+                SetShot(lt => P(0f, 2.0f - lt * 0.05f, -4.8f + lt * 0.15f), lt => P(0f, 0.65f, 2.4f), 44f);
+            }
             yield return FadeTo(0f, 0.35f);
             SetCaption(true);
 
@@ -2341,10 +2448,13 @@ namespace Yurube.Story
             yield return At(4.2f);
             if (m_skipped) { yield return FinishOpening(); yield break; }
 
-            // 3. 部員たち → 4. 暗転 → タイトル
+            // 3. 部員たち（4人が映るワイドショットは最初のこの1回のみ。だるげんき頭上余白あり） → 4. 暗転 → タイトル
             SetCaption(false);
             SetCinema(true);
-            SetShot(lt => P(0.1f, 1.85f - lt * 0.03f, -4.4f + lt * 0.12f), lt => P(0f, 0.5f, 2.2f), 43f);
+            if (IsPrologueChapter)
+                SetShot(lt => P(3.15f - lt * 0.08f, 2.42f - lt * 0.03f, -2.85f + lt * 0.10f), lt => P(-0.15f, 1.42f, 1.35f), 45f);
+            else
+                SetShot(lt => P(0.1f, 1.85f - lt * 0.03f, -4.4f + lt * 0.12f), lt => P(0f, 0.5f, 2.2f), 43f);
             yield return At(6.2f);
             if (m_skipped) { yield return FinishOpening(); yield break; }
 
@@ -3109,10 +3219,12 @@ namespace Yurube.Story
             }
         }
 
-        // 行の文字送り完了時に呼ぶ（vfxCues の timing="end" を発火）
+        // 行の文字送り完了時に呼ぶ（聞き手のうなずき＋vfxCues の timing="end" を発火）
         public void OnDialogueLineTextCompleted(StoryLine line)
         {
-            if (!m_visible || line == null || line.vfxCues == null || line.vfxCues.Count == 0) return;
+            if (!m_visible || line == null) return;
+            TriggerDialogueLineCompletedMotion(line);
+            if (line.vfxCues == null || line.vfxCues.Count == 0) return;
             DispatchStructuredVfxCues(line, "end");
         }
 
@@ -3284,6 +3396,7 @@ namespace Yurube.Story
                 {
                     ApplyConversationShot(line.shot);
                 }
+                if (!m_arenaMode) ApplyDialogueGazeAndMotion(line, snap: false);
                 if (!string.IsNullOrEmpty(line.cue))
                 {
                     if (m_arenaMode) ApplyPreludeCue(line.cue);
@@ -3291,6 +3404,7 @@ namespace Yurube.Story
                 }
                 return;
             }
+            if (!m_arenaMode) ApplyDialogueGazeAndMotion(line, snap: false);
             if (line != null && !string.IsNullOrEmpty(line.cue))
             {
                 if (m_arenaMode) ApplyPreludeCue(line.cue);
@@ -3300,6 +3414,220 @@ namespace Yurube.Story
             if (m_venueMode || m_finalMode)
             {
                 FocusSpeaker(line != null ? line.speaker : null);
+            }
+        }
+
+        bool m_speakTiltToggle;
+
+        Dictionary<string, Member> ActiveDialogueMemberDict()
+        {
+            return m_venueMode ? m_venueMembers : m_roomMembers;
+        }
+
+        void ResetDialogueGazeState()
+        {
+            m_currentDialogueSpeaker = "";
+            m_lastDialogueSpeaker = "";
+            m_lastDialogueListener = "";
+            m_speakTiltToggle = false;
+        }
+
+        void ClearAllLookAt(bool immediate)
+        {
+            foreach (var kv in m_roomMembers)
+            {
+                if (kv.Value != null && kv.Value.lookAt != null) kv.Value.lookAt.ClearTarget(immediate);
+            }
+            foreach (var kv in m_venueMembers)
+            {
+                if (kv.Value != null && kv.Value.lookAt != null) kv.Value.lookAt.ClearTarget(immediate);
+            }
+            if (m_messengerLookAt != null) m_messengerLookAt.ClearTarget(immediate);
+        }
+
+        void ApplyPrologueOpeningGaze(bool snap)
+        {
+            var dict = m_roomMembers;
+            if (!dict.TryGetValue("akadaru", out var aka) || aka == null) return;
+            if (!dict.TryGetValue("kidaru", out var kidaru) || kidaru == null) return;
+            Transform akaAim = aka.head != null ? aka.head : aka.root;
+            Transform kidaruAim = kidaru.head != null ? kidaru.head : kidaru.root;
+
+            foreach (var kv in dict)
+            {
+                var m = kv.Value;
+                if (m == null || m.lookAt == null) continue;
+                if (kv.Key == "kidaru") m.lookAt.SetTarget(akaAim);
+                else m.lookAt.SetTarget(kidaruAim);
+                if (snap) m.lookAt.SnapToTarget();
+            }
+        }
+
+        bool TryResolveLookTarget(string targetId, out Transform targetTransform, out Vector3 localOffset)
+        {
+            targetTransform = null;
+            localOffset = Vector3.zero;
+            if (string.IsNullOrEmpty(targetId)) return false;
+
+            switch (targetId)
+            {
+                case "old_hammer":
+                    if (m_oldHammer != null)
+                    {
+                        targetTransform = m_oldHammer;
+                        return true;
+                    }
+                    return false;
+
+                case "onigiri":
+                    if (m_onigiriPlate != null)
+                    {
+                        targetTransform = m_onigiriPlate;
+                        localOffset = new Vector3(0f, 0.08f, 0f);
+                        return true;
+                    }
+                    return false;
+
+                case "camera":
+                    if (m_camera != null)
+                    {
+                        targetTransform = m_camera.transform;
+                        return true;
+                    }
+                    return false;
+
+                case "messenger":
+                    if (m_messenger != null && m_messenger.gameObject.activeInHierarchy)
+                    {
+                        var head = m_messenger.Find("Head");
+                        targetTransform = head != null ? head : m_messenger;
+                        return true;
+                    }
+                    return false;
+            }
+
+            var dict = ActiveDialogueMemberDict();
+            if (dict.TryGetValue(targetId, out var m) && m != null && m.root != null)
+            {
+                targetTransform = m.head != null ? m.head : m.root;
+                return true;
+            }
+            if (!m_venueMode && m_roomMembers.TryGetValue(targetId, out var rm) && rm != null && rm.root != null)
+            {
+                targetTransform = rm.head != null ? rm.head : rm.root;
+                return true;
+            }
+            return false;
+        }
+
+        // 台詞の開始時に「聞き手全員が発話者を見る／発話者は直前の聞き手（または lookTarget）を見る」を自動適用する
+        void ApplyDialogueGazeAndMotion(StoryLine line, bool snap)
+        {
+            if (line == null) return;
+            var dict = ActiveDialogueMemberDict();
+            string speaker = !string.IsNullOrEmpty(line.speaker) && !line.direction ? line.speaker : "";
+            string overrideTarget = line.lookTarget;
+
+            if (string.IsNullOrEmpty(speaker))
+            {
+                if (!string.IsNullOrEmpty(overrideTarget) && TryResolveLookTarget(overrideTarget, out var ot, out var oo))
+                {
+                    SetLookAtForAll(dict, null, null, default, ot, oo, snap);
+                }
+                return;
+            }
+
+            string speakerTargetId = overrideTarget;
+            if (string.IsNullOrEmpty(speakerTargetId))
+            {
+                if (!string.IsNullOrEmpty(m_lastDialogueSpeaker) && m_lastDialogueSpeaker != speaker)
+                    speakerTargetId = m_lastDialogueSpeaker;
+                else if (!string.IsNullOrEmpty(m_lastDialogueListener) && m_lastDialogueListener != speaker)
+                    speakerTargetId = m_lastDialogueListener;
+                else if (speaker != "akadaru" && TryResolveLookTarget("akadaru", out _, out _))
+                    speakerTargetId = "akadaru";
+                else if (TryResolveLookTarget("kidaru", out _, out _))
+                    speakerTargetId = "kidaru";
+                else if (TryResolveLookTarget("aodaru", out _, out _))
+                    speakerTargetId = "aodaru";
+            }
+
+            TryResolveLookTarget(speakerTargetId, out var speakerLookTr, out var speakerLookOff);
+            TryResolveLookTarget(speaker, out var listenersLookTr, out var listenersLookOff);
+
+            SetLookAtForAll(dict, speaker, speakerLookTr, speakerLookOff, listenersLookTr, listenersLookOff, snap);
+
+            if (!snap)
+            {
+                m_speakTiltToggle = !m_speakTiltToggle;
+                float tiltSign = m_speakTiltToggle ? 1f : -1f;
+                if (speaker == "messenger" && m_messengerLookAt != null && m_messenger != null && m_messenger.gameObject.activeInHierarchy)
+                {
+                    m_messengerLookAt.TriggerSpeakMotion(tiltSign);
+                }
+                else if (dict.TryGetValue(speaker, out var spMember) && spMember != null && spMember.lookAt != null)
+                {
+                    spMember.lookAt.TriggerSpeakMotion(tiltSign);
+                }
+
+                if (m_currentDialogueSpeaker != speaker)
+                {
+                    if (!string.IsNullOrEmpty(m_currentDialogueSpeaker))
+                        m_lastDialogueSpeaker = m_currentDialogueSpeaker;
+                    m_currentDialogueSpeaker = speaker;
+                }
+                if (!string.IsNullOrEmpty(speakerTargetId) && speakerTargetId != speaker)
+                {
+                    m_lastDialogueListener = speakerTargetId;
+                }
+            }
+        }
+
+        void SetLookAtForAll(
+            Dictionary<string, Member> dict,
+            string speakerId,
+            Transform speakerTarget, Vector3 speakerTargetOffset,
+            Transform listenerTarget, Vector3 listenerTargetOffset,
+            bool snap)
+        {
+            foreach (var kv in dict)
+            {
+                var m = kv.Value;
+                if (m == null || m.lookAt == null || m.root == null || !m.root.gameObject.activeInHierarchy) continue;
+                bool isSpeaker = !string.IsNullOrEmpty(speakerId) && kv.Key == speakerId;
+                Transform t = isSpeaker ? speakerTarget : listenerTarget;
+                Vector3 off = isSpeaker ? speakerTargetOffset : listenerTargetOffset;
+                if (t != null) m.lookAt.SetTarget(t, off);
+                if (snap) m.lookAt.SnapToTarget();
+            }
+            if (m_messengerLookAt != null && m_messenger != null && m_messenger.gameObject.activeInHierarchy)
+            {
+                bool isSpeaker = speakerId == "messenger";
+                Transform t = isSpeaker ? speakerTarget : listenerTarget;
+                Vector3 off = isSpeaker ? speakerTargetOffset : listenerTargetOffset;
+                if (t != null) m_messengerLookAt.SetTarget(t, off);
+                if (snap) m_messengerLookAt.SnapToTarget();
+            }
+        }
+
+        // 台詞の区切りで聞き手が小さく頷く
+        void TriggerDialogueLineCompletedMotion(StoryLine line)
+        {
+            if (m_arenaMode || m_ch4FinalMode || m_finalMode) return;
+            if (line == null || line.direction) return;
+            string speaker = !string.IsNullOrEmpty(line.speaker) ? line.speaker : m_currentDialogueSpeaker;
+            if (string.IsNullOrEmpty(speaker)) return;
+
+            var dict = ActiveDialogueMemberDict();
+            foreach (var kv in dict)
+            {
+                var m = kv.Value;
+                if (kv.Key == speaker || m == null || m.lookAt == null || m.root == null || !m.root.gameObject.activeInHierarchy) continue;
+                m.lookAt.TriggerNod();
+            }
+            if (speaker != "messenger" && m_messengerLookAt != null && m_messenger != null && m_messenger.gameObject.activeInHierarchy)
+            {
+                m_messengerLookAt.TriggerNod();
             }
         }
 
@@ -4157,6 +4485,7 @@ namespace Yurube.Story
             m_arenaKingHeadBasePos = m_arenaKingHead != null ? m_arenaKingHead.localPosition : new Vector3(0f, 1.45f, 0f);
             m_arenaKingWeaponPivot = kingMember.root.Find("HammerPivot");
             m_arenaKingWeaponBasePos = m_arenaKingWeaponPivot != null ? m_arenaKingWeaponPivot.localPosition : new Vector3(0.6f, 0.6f, 0f);
+            if (m_arenaKingWeaponPivot != null) m_arenaKingWeaponBaseRot = m_arenaKingWeaponPivot.localRotation;
 
             // 明転時に床を転がる一本の古い槌（あかだるの既存ハンマーモデルを使用。無ければ仮モデル）
             var floorHammer = new GameObject("FloorHammer").transform;
@@ -4265,7 +4594,13 @@ namespace Yurube.Story
             if (m_preludeBlackoutCleanupRoutine != null) { StopCoroutine(m_preludeBlackoutCleanupRoutine); m_preludeBlackoutCleanupRoutine = null; }
             m_preludeFadeDelegatedToVfx = false;
 
-            if (m_arenaFatherShadow != null) m_arenaFatherShadow.gameObject.SetActive(true);
+            if (m_arenaFatherShadow != null)
+            {
+                m_arenaFatherShadow.gameObject.SetActive(true);
+                m_arenaFatherShadow.localPosition = new Vector3(-2.3f, 0f, 0f);
+                m_arenaFatherShadow.localRotation = Quaternion.Euler(0f, 90f, 0f);
+                m_arenaFatherShadow.localScale = Vector3.one;
+            }
             if (m_arenaFatherHammerPivot != null) m_arenaFatherHammerPivot.localRotation = m_arenaFatherHammerBaseRot;
             if (m_arenaFatherBlocks != null)
             {
@@ -4279,19 +4614,38 @@ namespace Yurube.Story
                         : Quaternion.identity;
                 }
             }
-            if (m_arenaFatherHead != null) m_arenaFatherHead.localPosition = m_arenaFatherHeadBasePos;
+            if (m_arenaFatherHead != null)
+            {
+                m_arenaFatherHead.localPosition = m_arenaFatherHeadBasePos;
+                m_arenaFatherHead.localRotation = Quaternion.identity;
+            }
             ClearPreludeShotTrail();
             if (m_arenaKingShadow != null)
             {
                 m_arenaKingShadow.gameObject.SetActive(true);
                 m_arenaKingShadow.localPosition = new Vector3(2.3f, 0f, 0f);
+                m_arenaKingShadow.localRotation = Quaternion.Euler(0f, -90f, 0f);
+                m_arenaKingShadow.localScale = Vector3.one;
             }
             if (m_arenaKingMember != null)
                 m_arenaKingMember.basePos = new Vector3(2.3f, 0f, 0f);
             if (m_arenaBoyShadow != null) m_arenaBoyShadow.gameObject.SetActive(true);
             ResetArenaKingPhysicsBlocks();
-            if (m_arenaKingHead != null) m_arenaKingHead.localPosition = m_arenaKingHeadBasePos;
-            if (m_arenaKingWeaponPivot != null) m_arenaKingWeaponPivot.localPosition = m_arenaKingWeaponBasePos;
+            if (m_arenaKingHead != null)
+            {
+                m_arenaKingHead.localPosition = m_arenaKingHeadBasePos;
+                m_arenaKingHead.localRotation = Quaternion.identity;
+            }
+            if (m_arenaKingWeaponPivot != null)
+            {
+                m_arenaKingWeaponPivot.localPosition = m_arenaKingWeaponBasePos;
+                m_arenaKingWeaponPivot.localRotation = m_arenaKingWeaponBaseRot;
+            }
+            m_preludeBattleState = PreludeBattleState.ReadyStance;
+            m_preludeBattleStateStart = 0f;
+            m_preludeWindup01 = 0f;
+            m_preludeStrikeFollow01 = 0f;
+            m_preludeKingSquashTime = -1f;
             if (m_arenaFloorHammer != null) m_arenaFloorHammer.gameObject.SetActive(false);
             m_fovExpandPunch = 0f;
             SetArenaLightsScale(1f);
@@ -4514,6 +4868,207 @@ namespace Yurube.Story
                 float u = Mathf.Clamp01((m_time - m_arenaHammerRollStart) / 1.35f);
                 ApplyArenaFloorHammerRoll(u);
                 if (u >= 1f) m_arenaHammerRollStart = -1f;
+            }
+
+            // プロローグ新演出中：父・だるきんぐ・客席少年のダイナミックな戦闘／感情モーションを適用
+            if (m_preludeManualCamera)
+            {
+                AnimatePreludeBattleActors();
+            }
+        }
+
+        public void SetPreludeBattleState(PreludeBattleState state)
+        {
+            m_preludeBattleState = state;
+            m_preludeBattleStateStart = m_time;
+            if (state == PreludeBattleState.FatherWindup) m_preludeWindup01 = 0f;
+            if (state == PreludeBattleState.FatherStrike) m_preludeStrikeFollow01 = 0f;
+        }
+
+        public void SetPreludeBattleWindup(float u01)
+        {
+            m_preludeWindup01 = Mathf.Clamp01(u01);
+        }
+
+        public void SetPreludeBattleStrikeFollow(float u01)
+        {
+            m_preludeStrikeFollow01 = Mathf.Clamp01(u01);
+        }
+
+        public void TriggerPreludeKingLandSquash()
+        {
+            m_preludeKingSquashTime = m_time;
+        }
+
+        void AnimatePreludeBattleActors()
+        {
+            float t = m_time;
+            float st = Mathf.Max(0f, t - m_preludeBattleStateStart);
+
+            // 1. おやだる（父）：構えの重心リズム・台詞時の振り返り・渾身の溜め＆踏み込みフォロースルー
+            if (m_arenaFatherShadow != null && m_arenaFatherShadow.gameObject.activeSelf)
+            {
+                Vector3 fPos = new Vector3(-2.3f, 0f, 0f);
+                Vector3 fEuler = new Vector3(0f, 90f, 0f);
+                Vector3 fHeadEuler = Vector3.zero;
+                Vector3 fScale = Vector3.one;
+
+                switch (m_preludeBattleState)
+                {
+                    case PreludeBattleState.ReadyStance:
+                    {
+                        // 決勝戦の戦闘構え：力強い呼吸バウンド＋わずかな前後ステップ＋前傾
+                        float bob = Mathf.Abs(Mathf.Sin(t * 3.2f)) * 0.055f;
+                        float swayX = Mathf.Sin(t * 1.6f) * 0.08f;
+                        fPos += new Vector3(swayX, bob, Mathf.Sin(t * 1.1f) * 0.04f);
+                        fEuler += new Vector3(6f + Mathf.Sin(t * 3.2f) * 3f, Mathf.Sin(t * 1.4f) * 5f, Mathf.Sin(t * 1.6f) * 3f);
+                        fHeadEuler = new Vector3(-4f + Mathf.Sin(t * 3.2f) * 2.5f, Mathf.Sin(t * 1.3f) * 4f, 0f);
+                        if (m_arenaFatherHammerPivot != null)
+                        {
+                            m_arenaFatherHammerPivot.localRotation = m_arenaFatherHammerBaseRot * Quaternion.Euler(Mathf.Sin(t * 3.2f) * 6f, 0f, 0f);
+                        }
+                        break;
+                    }
+                    case PreludeBattleState.FatherSpeak:
+                    {
+                        // 「見てろよ、息子。」で客席の少年側へ顔を向け、「一撃入魂だ！」で王へ鋭く向き直る
+                        float lookBoy = st < 0.75f
+                            ? Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(st / 0.25f))
+                            : 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((st - 0.75f) / 0.30f));
+                        float speakBounce = Mathf.Abs(Mathf.Sin(st * 7.5f)) * 0.045f * Mathf.Clamp01(1f - st * 0.3f);
+                        fPos += new Vector3(0.05f * (1f - lookBoy), speakBounce, 0f);
+                        fEuler += new Vector3(4f - lookBoy * 5f, lookBoy * 28f, -lookBoy * 4f);
+                        fHeadEuler = new Vector3(-3f, lookBoy * 34f, Mathf.Sin(st * 6f) * 3f);
+                        break;
+                    }
+                    case PreludeBattleState.FatherWindup:
+                    {
+                        // 渾身の振りかぶり：体を後ろへ引き、腰をひねって大きく溜める
+                        float u = Mathf.SmoothStep(0f, 1f, m_preludeWindup01);
+                        fPos += new Vector3(-0.34f * u, -0.05f * u, -0.06f * u);
+                        fEuler += new Vector3(-16f * u, -26f * u, -8f * u);
+                        fHeadEuler = new Vector3(10f * u, 22f * u, 0f);
+                        fScale = new Vector3(1f + 0.05f * u, 1f - 0.06f * u, 1f + 0.05f * u);
+                        break;
+                    }
+                    case PreludeBattleState.FatherStrike:
+                    case PreludeBattleState.KingHitStagger:
+                    case PreludeBattleState.KingShocked:
+                    {
+                        // 打撃の踏み込み＆フォロースルー → じわっと戦闘構えへ戻す
+                        float follow = Mathf.Clamp01(m_preludeStrikeFollow01);
+                        float ease = 1f - Mathf.Pow(1f - follow, 3f);
+                        float settle = m_preludeBattleState == PreludeBattleState.FatherStrike
+                            ? 1f - Mathf.Clamp01((st - 0.35f) / 1.4f) * 0.45f
+                            : 0.45f;
+                        float lunge = Mathf.Lerp(-0.18f, 0.46f, ease) * settle;
+                        float recoilBob = Mathf.Sin(Mathf.Clamp01(st / 0.25f) * Mathf.PI) * 0.07f;
+                        fPos += new Vector3(lunge, recoilBob, 0.05f * settle);
+                        fEuler += new Vector3(18f * settle, 28f * settle, 6f * settle);
+                        fHeadEuler = new Vector3(-12f * settle, -20f * settle, 0f);
+                        break;
+                    }
+                }
+
+                m_arenaFatherShadow.localPosition = fPos;
+                m_arenaFatherShadow.localRotation = Quaternion.Euler(fEuler);
+                m_arenaFatherShadow.localScale = fScale;
+                if (m_arenaFatherHead != null) m_arenaFatherHead.localRotation = Quaternion.Euler(fHeadEuler);
+            }
+
+            // 2. だるきんぐ：威厳ある戦闘構え → 警戒 → 被弾のけぞり＆着地スカッシュ → 呆然の微震
+            if (m_arenaKingShadow != null && m_arenaKingShadow.gameObject.activeSelf)
+            {
+                Vector3 kPos = new Vector3(2.3f, 0f, 0f);
+                Vector3 kEuler = new Vector3(0f, -90f, 0f);
+                Vector3 kHeadEuler = Vector3.zero;
+                Vector3 kScale = Vector3.one;
+                Quaternion kWeaponRot = m_arenaKingWeaponBaseRot;
+
+                switch (m_preludeBattleState)
+                {
+                    case PreludeBattleState.ReadyStance:
+                    {
+                        // 王者らしい重厚な呼吸と剣の構え
+                        float bob = Mathf.Sin(t * 2.1f + 0.8f) * 0.035f;
+                        float swayZ = Mathf.Sin(t * 1.2f) * 0.06f;
+                        kPos += new Vector3(Mathf.Sin(t * 0.9f) * 0.04f, Mathf.Max(0f, bob), swayZ);
+                        kEuler += new Vector3(-5f + Mathf.Sin(t * 2.1f) * 2.5f, Mathf.Sin(t * 1.1f) * 5f, Mathf.Sin(t * 1.2f) * 2.5f);
+                        kHeadEuler = new Vector3(-6f, Mathf.Sin(t * 1.4f) * 5f, 0f);
+                        kWeaponRot = m_arenaKingWeaponBaseRot * Quaternion.Euler(-10f + Mathf.Sin(t * 2.1f) * 7f, 12f, 0f);
+                        break;
+                    }
+                    case PreludeBattleState.FatherSpeak:
+                    case PreludeBattleState.FatherWindup:
+                    {
+                        // 父の気迫に身構えて腰を落とし、剣を前へ構える
+                        float brace = m_preludeBattleState == PreludeBattleState.FatherWindup
+                            ? Mathf.SmoothStep(0f, 1f, m_preludeWindup01)
+                            : 0.35f;
+                        kPos += new Vector3(0.08f * brace, -0.03f * brace + Mathf.Sin(t * 2.8f) * 0.02f, 0f);
+                        kEuler += new Vector3(5f * brace, -6f * brace, 0f);
+                        kHeadEuler = new Vector3(-2f, 4f * brace, 0f);
+                        kWeaponRot = m_arenaKingWeaponBaseRot * Quaternion.Euler(-22f * brace + Mathf.Sin(t * 3f) * 4f, 18f * brace, 0f);
+                        break;
+                    }
+                    case PreludeBattleState.FatherStrike:
+                    {
+                        // 飛んでくる積み木にハッとしてわずかに身を引く
+                        float react = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(st / 0.55f));
+                        kPos += new Vector3(0.14f * react, 0.02f * Mathf.Sin(st * 8f), 0f);
+                        kEuler += new Vector3(-10f * react, 0f, 0f);
+                        kHeadEuler = new Vector3(8f * react, 0f, 0f);
+                        kWeaponRot = m_arenaKingWeaponBaseRot * Quaternion.Euler(-35f * react, 10f, 0f);
+                        break;
+                    }
+                    case PreludeBattleState.KingHitStagger:
+                    {
+                        // 命中衝撃でのけぞり＆グラつき → 床へ着地した瞬間のスカッシュ＆息を呑む震え
+                        float hitDecay = Mathf.Exp(-st * 2.2f);
+                        float staggerBack = 0.22f * Mathf.Sin(Mathf.Clamp01(st / 0.45f) * Mathf.PI * 0.5f) * (0.4f + 0.6f * hitDecay);
+                        float wobble = Mathf.Sin(st * 18f) * 9f * hitDecay;
+                        kPos += new Vector3(staggerBack, 0f, Mathf.Sin(st * 12f) * 0.04f * hitDecay);
+                        kEuler += new Vector3(-24f * hitDecay - 4f, wobble * 0.6f, wobble);
+                        kHeadEuler = new Vector3(-14f * hitDecay + 6f * (1f - hitDecay), wobble * 0.8f, wobble * 0.5f);
+                        kWeaponRot = m_arenaKingWeaponBaseRot * Quaternion.Euler(-55f * hitDecay + 28f * (1f - hitDecay), -18f, 14f);
+
+                        if (m_preludeKingSquashTime >= 0f)
+                        {
+                            float sqT = t - m_preludeKingSquashTime;
+                            if (sqT >= 0f && sqT < 0.28f)
+                            {
+                                float sq = Mathf.Sin((sqT / 0.28f) * Mathf.PI) * 0.16f;
+                                kScale = new Vector3(1f + sq, 1f - sq * 1.1f, 1f + sq);
+                            }
+                        }
+                        break;
+                    }
+                    case PreludeBattleState.KingShocked:
+                    {
+                        // 呆然と床に落ちた王：信じられないという微細な震え＋重い呼吸＋力なく垂れた剣
+                        float tremble = Mathf.Sin(t * 24f) * 1.2f * Mathf.Clamp01(1.3f - st * 0.35f);
+                        float breath = Mathf.Sin(t * 2.4f) * 0.015f;
+                        float lookDown = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(st / 0.45f));
+                        kPos += new Vector3(0.10f, breath, 0f);
+                        kEuler += new Vector3(4f * lookDown, tremble * 0.6f, tremble * 0.4f);
+                        kHeadEuler = new Vector3(10f * lookDown + Mathf.Sin(t * 2.4f) * 1.8f, tremble * 1.4f + Mathf.Sin(t * 1.3f) * 3.5f, 0f);
+                        kWeaponRot = m_arenaKingWeaponBaseRot * Quaternion.Euler(34f, -12f, 16f);
+                        break;
+                    }
+                }
+
+                m_arenaKingShadow.localPosition = kPos;
+                m_arenaKingShadow.localRotation = Quaternion.Euler(kEuler);
+                m_arenaKingShadow.localScale = kScale;
+                if (m_arenaKingHead != null) m_arenaKingHead.localRotation = Quaternion.Euler(kHeadEuler);
+                if (m_arenaKingWeaponPivot != null) m_arenaKingWeaponPivot.localRotation = kWeaponRot;
+            }
+
+            // 3. 客席の幼きあかだる：試合を見守る小さな動き
+            if (m_arenaBoyShadow != null && m_arenaBoyShadow.gameObject.activeSelf)
+            {
+                float boyBob = Mathf.Abs(Mathf.Sin(t * 3.6f)) * 0.03f;
+                m_arenaBoyShadow.localPosition = new Vector3(-6.4f, 0.95f + boyBob, -4.6f);
             }
         }
 

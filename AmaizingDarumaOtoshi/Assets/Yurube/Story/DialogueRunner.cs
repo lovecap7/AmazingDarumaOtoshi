@@ -29,6 +29,8 @@ namespace Yurube.Story
         [SerializeField, Min(0.5f)] float m_smallSeconds = 3.0f;
         // 背景を暗くする濃さ（大きいウィンドウのとき）
         [SerializeField, Range(0f, 0.9f)] float m_dimAlpha = 0.62f;
+        // 新聞の表示完了後に微小Z回転の揺れを続けるか（false なら 0° 水平固定＋微細な上下浮遊・呼吸のみでジャギーを防ぐ）
+        [SerializeField] bool m_newsIdleTiltSway = false;
 
         static readonly Color PanelColor = new Color(1f, 0.98f, 0.94f, 0.97f);
         static readonly Color Ink = ToyKit.Ink;
@@ -40,6 +42,7 @@ namespace Yurube.Story
         RectTransform m_speakerLineRect, m_smallSpeakerLineRect;
         Texture2D m_bandGradTex;
         Sprite m_bandGradSprite;
+        Material m_bandTextMat;
         TextMeshProUGUI m_bigName, m_bigText, m_smallName, m_smallText, m_hint;
         RectTransform m_hintPlate;
         RectTransform m_gaugeHintPanel;
@@ -50,15 +53,23 @@ namespace Yurube.Story
         CanvasGroup m_victoryGroup;
         Image m_victoryAccent;
         TextMeshProUGUI m_victoryMain, m_victorySub;
-        TextMeshProUGUI m_newsHeader, m_newsHeadline, m_newsBody;
+        TextMeshProUGUI m_newsHeader, m_newsHeadline, m_newsSubhead, m_newsBody;
         TextMeshProUGUI m_objectiveText, m_koMain, m_koSub;
-        Image m_newsImage;
+        Image m_newsImage, m_newsAccentMark;
+        RawImage m_newsPhotoRaw;
+        RectTransform m_newsPhotoFrame, m_newsPhotoClip, m_newsSubheadBar, m_newsColumnLine, m_newsGogaiRect;
+        GameObject m_newsGogaiStamp;
+        Material m_newsHeadlineMat, m_newsSubMat, m_newsBodyPrintMat, m_newsPhotoMat;
+        Texture2D m_newsAccentTex, m_newsSoftRectTex, m_newsSoftLineTex, m_newsSoftBarTex, m_newsSoftBorderTex, m_newsSoftShadowTex;
+        Sprite m_newsAccentSprite, m_newsSoftRectSprite, m_newsSoftLineSprite, m_newsSoftBarSprite, m_newsSoftBorderSprite, m_newsSoftShadowSprite;
+        RenderTexture m_newsPhotoRt;
         TextMeshProUGUI m_newsCaption;
+        LayoutElement m_newsCaptionLayout;
         GameObject m_newsCaptionBg;
         RectTransform m_newsSubBg;
         TextMeshProUGUI m_newsSubHeader, m_newsSubBody;
         CanvasGroup m_bigGroup, m_smallGroup, m_newsGroup, m_objectiveGroup, m_koGroup, m_hintGroup;
-        CanvasGroup m_newsHeadlineGroup, m_newsImageGroup, m_newsCaptionBgGroup, m_newsCaptionGroup, m_newsBodyGroup;
+        CanvasGroup m_newsHeadlineGroup, m_newsSubheadGroup, m_newsSubheadBarGroup, m_newsImageGroup, m_newsCaptionBgGroup, m_newsCaptionGroup, m_newsBodyGroup, m_newsSubBgGroup, m_newsGogaiGroup;
 
         // 全場面共通の会話帯スタイル（StorySettings から読み込み）
         float m_bandHeightRatio = 0.18f;
@@ -66,7 +77,7 @@ namespace Yurube.Story
         float m_bandTopGradRatio = 0.20f;
         Color m_bandTextColor = StorySettings.DefaultBandTextColor;
         float m_bandBodyFontSize = 48f;
-        float m_bandOutlineWidth = 0.15f;
+        float m_bandOutlineWidth = 0.30f;
         float m_bandSideMarginRatio = 0.10f;
         float m_bandSpeakerLineHeight = 3f;
         float m_bandFadeSeconds = 0.15f;
@@ -174,6 +185,24 @@ namespace Yurube.Story
             }
             if (m_bandGradSprite != null) { Destroy(m_bandGradSprite); m_bandGradSprite = null; }
             if (m_bandGradTex != null) { Destroy(m_bandGradTex); m_bandGradTex = null; }
+            if (m_bandTextMat != null) { Destroy(m_bandTextMat); m_bandTextMat = null; }
+            if (m_newsHeadlineMat != null) { Destroy(m_newsHeadlineMat); m_newsHeadlineMat = null; }
+            if (m_newsSubMat != null) { Destroy(m_newsSubMat); m_newsSubMat = null; }
+            if (m_newsBodyPrintMat != null) { Destroy(m_newsBodyPrintMat); m_newsBodyPrintMat = null; }
+            if (m_newsPhotoMat != null) { Destroy(m_newsPhotoMat); m_newsPhotoMat = null; }
+            if (m_newsAccentSprite != null) { Destroy(m_newsAccentSprite); m_newsAccentSprite = null; }
+            if (m_newsAccentTex != null) { Destroy(m_newsAccentTex); m_newsAccentTex = null; }
+            if (m_newsSoftRectSprite != null) { Destroy(m_newsSoftRectSprite); m_newsSoftRectSprite = null; }
+            if (m_newsSoftRectTex != null) { Destroy(m_newsSoftRectTex); m_newsSoftRectTex = null; }
+            if (m_newsSoftLineSprite != null) { Destroy(m_newsSoftLineSprite); m_newsSoftLineSprite = null; }
+            if (m_newsSoftLineTex != null) { Destroy(m_newsSoftLineTex); m_newsSoftLineTex = null; }
+            if (m_newsSoftBarSprite != null) { Destroy(m_newsSoftBarSprite); m_newsSoftBarSprite = null; }
+            if (m_newsSoftBarTex != null) { Destroy(m_newsSoftBarTex); m_newsSoftBarTex = null; }
+            if (m_newsSoftBorderSprite != null) { Destroy(m_newsSoftBorderSprite); m_newsSoftBorderSprite = null; }
+            if (m_newsSoftBorderTex != null) { Destroy(m_newsSoftBorderTex); m_newsSoftBorderTex = null; }
+            if (m_newsSoftShadowSprite != null) { Destroy(m_newsSoftShadowSprite); m_newsSoftShadowSprite = null; }
+            if (m_newsSoftShadowTex != null) { Destroy(m_newsSoftShadowTex); m_newsSoftShadowTex = null; }
+            if (m_newsPhotoRt != null) { StoryNewspaperPhoto.Release(m_newsPhotoRt); m_newsPhotoRt = null; }
         }
 
         // 進行中のUI（新聞・会話・暗幕）を即座に非表示にする（シーンを跨がない終了時用）
@@ -230,6 +259,9 @@ namespace Yurube.Story
                 m_narrationTextColor = settings.DefaultSpeakerColor;
             }
 
+            // TMP Mobile/Distance Field は OUTLINE_ON を明示有効化したマテリアルでないと黒縁が描画されないため共通生成する
+            m_bandTextMat = CreateBandTextMaterial(m_font, Mathf.Clamp(Mathf.Max(0.28f, m_bandOutlineWidth), 0f, 0.4f));
+
             var canvas = ToyKit.CreateOverlayCanvas("StoryUI", 60);
             m_root = canvas;
 
@@ -261,11 +293,10 @@ namespace Yurube.Story
             hintRect.sizeDelta = new Vector2(460f, 34f);
             m_hintPlate = hintRect;
             m_hintGroup = hintGo.GetComponent<CanvasGroup>();
-            m_hint = ToyKit.UIText("Hint", hintRect, m_font, "", 22f, new Color(1f, 1f, 1f, 0.80f));
-            m_hint.outlineWidth = Mathf.Max(0.12f, m_bandOutlineWidth);
-            m_hint.outlineColor = new Color32(0, 0, 0, 220);
+            m_hint = ToyKit.UIText("Hint", hintRect, m_font, "", 22f, new Color(1f, 1f, 1f, 0.88f));
+            ApplyBandTextOutline(m_hint);
             var hintShadow = m_hint.gameObject.AddComponent<Shadow>();
-            hintShadow.effectColor = new Color(0f, 0f, 0f, 0.7f);
+            hintShadow.effectColor = new Color(0f, 0f, 0f, 0.82f);
             hintShadow.effectDistance = new Vector2(1.5f, -1.5f);
             ToyKit.Stretch(m_hint.rectTransform);
             m_hint.alignment = TextAlignmentOptions.Right;
@@ -286,6 +317,7 @@ namespace Yurube.Story
             m_objectiveGroup = plate.gameObject.AddComponent<CanvasGroup>();
 
             m_objectiveText = ToyKit.UIText("Text", plate, m_font, "", 32f, Color.white);
+            ApplyBandTextOutline(m_objectiveText);
             m_objectiveText.alignment = TextAlignmentOptions.Center;
             m_objectiveText.textWrappingMode = TextWrappingModes.Normal;
             m_objectiveText.enableAutoSizing = true;
@@ -427,6 +459,40 @@ namespace Yurube.Story
             panel.gameObject.SetActive(false);
         }
 
+        static Material CreateBandTextMaterial(TMP_FontAsset font, float outlineWidth)
+        {
+            if (font == null || font.material == null) return null;
+            var mat = new Material(font.material) { name = "StoryBandTextOutline" };
+            mat.SetColor(ShaderUtilities.ID_FaceColor, Color.white);
+            mat.SetColor(ShaderUtilities.ID_OutlineColor, new Color(0.02f, 0.02f, 0.04f, 1f));
+            mat.SetFloat(ShaderUtilities.ID_OutlineWidth, outlineWidth);
+            mat.SetFloat(ShaderUtilities.ID_OutlineSoftness, 0.02f);
+            mat.EnableKeyword("OUTLINE_ON");
+            mat.EnableKeyword("UNDERLAY_ON");
+            mat.SetColor(ShaderUtilities.ID_UnderlayColor, new Color(0f, 0f, 0f, 0.92f));
+            mat.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0.45f);
+            mat.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -0.45f);
+            mat.SetFloat(ShaderUtilities.ID_UnderlayDilate, 0.40f);
+            mat.SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0.25f);
+            return mat;
+        }
+
+        void ApplyBandTextOutline(TextMeshProUGUI text)
+        {
+            if (text == null) return;
+            text.extraPadding = true;
+            if (m_bandTextMat != null)
+            {
+                text.fontSharedMaterial = m_bandTextMat;
+            }
+            else
+            {
+                text.outlineWidth = Mathf.Clamp(Mathf.Max(0.28f, m_bandOutlineWidth), 0f, 0.4f);
+                text.outlineColor = new Color32(5, 5, 10, 245);
+            }
+            text.UpdateMeshPadding();
+        }
+
         Sprite CreateBandGradientSprite(float topGradientRatio)
         {
             const int height = 64;
@@ -505,13 +571,13 @@ namespace Yurube.Story
             m_portraitFace.enabled = false;
             portrait.gameObject.SetActive(false);
 
-            // 話者名（帯の上端のすぐ上に配置。文字は生成り、下に話者色の細いライン）
+            // 話者名（帯の上端に近接配置。文字は生成り＋黒縁、下に話者色の細いライン）
             var headerGo = new GameObject("SpeakerHeader", typeof(RectTransform));
             headerGo.transform.SetParent(panel, false);
             var plate = (RectTransform)headerGo.transform;
             plate.anchorMin = plate.anchorMax = new Vector2(0f, 1f);
             plate.pivot = new Vector2(0f, 0f);
-            plate.anchoredPosition = new Vector2(sideMargin, 6f);
+            plate.anchoredPosition = new Vector2(sideMargin, 2f);
             plate.sizeDelta = new Vector2(640f, 52f);
             m_bigPlate = plate;
 
@@ -519,10 +585,9 @@ namespace Yurube.Story
             m_bigName.alignment = TextAlignmentOptions.BottomLeft;
             m_bigName.fontStyle = FontStyles.Bold;
             m_bigName.textWrappingMode = TextWrappingModes.NoWrap;
-            m_bigName.outlineWidth = Mathf.Max(0.15f, m_bandOutlineWidth);
-            m_bigName.outlineColor = new Color32(0, 0, 0, 235);
+            ApplyBandTextOutline(m_bigName);
             var nameShadow = m_bigName.gameObject.AddComponent<Shadow>();
-            nameShadow.effectColor = new Color(0f, 0f, 0f, 0.8f);
+            nameShadow.effectColor = new Color(0f, 0f, 0f, 0.88f);
             nameShadow.effectDistance = new Vector2(2f, -2f);
             var nameRect = m_bigName.rectTransform;
             nameRect.anchorMin = nameRect.anchorMax = new Vector2(0f, 0f);
@@ -535,6 +600,9 @@ namespace Yurube.Story
             lineRect.pivot = new Vector2(0f, 0f);
             lineRect.anchoredPosition = Vector2.zero;
             lineRect.sizeDelta = new Vector2(180f, m_bandSpeakerLineHeight);
+            var lineOutline = lineRect.gameObject.AddComponent<Outline>();
+            lineOutline.effectColor = new Color(0f, 0f, 0f, 0.85f);
+            lineOutline.effectDistance = new Vector2(1.5f, -1.5f);
             m_speakerLineRect = lineRect;
             m_speakerLine = lineRect.GetComponent<Image>();
 
@@ -546,10 +614,9 @@ namespace Yurube.Story
             m_bigText.fontSizeMin = 26f;
             m_bigText.fontSizeMax = m_bandBodyFontSize;
             m_bigText.lineSpacing = 8f;
-            m_bigText.outlineWidth = m_bandOutlineWidth;
-            m_bigText.outlineColor = new Color32(0, 0, 0, 235);
+            ApplyBandTextOutline(m_bigText);
             var bodyShadow = m_bigText.gameObject.AddComponent<Shadow>();
-            bodyShadow.effectColor = new Color(0f, 0f, 0f, 0.78f);
+            bodyShadow.effectColor = new Color(0f, 0f, 0f, 0.86f);
             bodyShadow.effectDistance = new Vector2(2f, -2f);
             ApplyBandContentRect(showPortrait: false);
 
@@ -718,7 +785,7 @@ namespace Yurube.Story
             var plate = (RectTransform)headerGo.transform;
             plate.anchorMin = plate.anchorMax = new Vector2(0f, 1f);
             plate.pivot = new Vector2(0f, 0f);
-            plate.anchoredPosition = new Vector2(sideMargin, 6f);
+            plate.anchoredPosition = new Vector2(sideMargin, 2f);
             plate.sizeDelta = new Vector2(640f, 52f);
             m_smallPlate = plate;
 
@@ -726,10 +793,9 @@ namespace Yurube.Story
             m_smallName.alignment = TextAlignmentOptions.BottomLeft;
             m_smallName.fontStyle = FontStyles.Bold;
             m_smallName.textWrappingMode = TextWrappingModes.NoWrap;
-            m_smallName.outlineWidth = Mathf.Max(0.15f, m_bandOutlineWidth);
-            m_smallName.outlineColor = new Color32(0, 0, 0, 235);
+            ApplyBandTextOutline(m_smallName);
             var nameShadow = m_smallName.gameObject.AddComponent<Shadow>();
-            nameShadow.effectColor = new Color(0f, 0f, 0f, 0.8f);
+            nameShadow.effectColor = new Color(0f, 0f, 0f, 0.88f);
             nameShadow.effectDistance = new Vector2(2f, -2f);
             var nameRect = m_smallName.rectTransform;
             nameRect.anchorMin = nameRect.anchorMax = new Vector2(0f, 0f);
@@ -742,6 +808,9 @@ namespace Yurube.Story
             lineRect.pivot = new Vector2(0f, 0f);
             lineRect.anchoredPosition = Vector2.zero;
             lineRect.sizeDelta = new Vector2(180f, m_bandSpeakerLineHeight);
+            var lineOutline = lineRect.gameObject.AddComponent<Outline>();
+            lineOutline.effectColor = new Color(0f, 0f, 0f, 0.85f);
+            lineOutline.effectDistance = new Vector2(1.5f, -1.5f);
             m_smallSpeakerLineRect = lineRect;
             m_smallSpeakerLine = lineRect.GetComponent<Image>();
 
@@ -752,10 +821,9 @@ namespace Yurube.Story
             m_smallText.fontSizeMin = 24f;
             m_smallText.fontSizeMax = m_bandBodyFontSize;
             m_smallText.lineSpacing = 8f;
-            m_smallText.outlineWidth = m_bandOutlineWidth;
-            m_smallText.outlineColor = new Color32(0, 0, 0, 235);
+            ApplyBandTextOutline(m_smallText);
             var bodyShadow = m_smallText.gameObject.AddComponent<Shadow>();
-            bodyShadow.effectColor = new Color(0f, 0f, 0f, 0.78f);
+            bodyShadow.effectColor = new Color(0f, 0f, 0f, 0.86f);
             bodyShadow.effectDistance = new Vector2(2f, -2f);
             var textRect = m_smallText.rectTransform;
             textRect.anchorMin = new Vector2(0f, 0f);
@@ -835,100 +903,554 @@ namespace Yurube.Story
             band.gameObject.SetActive(false);
         }
 
+        const float NewsWidth = 1340f;
+        const float NewsHeight = 860f;
+        const float NewsMarginX = 42f;          // 紙面の左右約 3% 余白
+        const float NewsMarginY = 26f;          // 紙面の上下約 3% 余白
+        const float NewsContentWidth = NewsWidth - NewsMarginX * 2f; // 1256f
+        const float NewsPhotoWidth = 744f;      // 下段の約 60%
+        const float NewsColumnGap = 26f;
+        const float NewsRightX = NewsMarginX + NewsPhotoWidth + NewsColumnGap; // 812f
+        const float NewsRightWidth = NewsWidth - NewsMarginX - NewsRightX;     // 486f
+        const float NewsBottomY = -(NewsHeight - NewsMarginY - 16f);           // -818f（下罫線の直上）
+        const float NewsPhotoBorderInset = 9f; // 外枠3px + 生成りマット4px + 内枠2px
+        const float NewsHeadlineFontMax = 88f;
+        const float NewsSubheadFontMax = 36f;
+        const float NewsBodyFontMax = 30f;
+
+        static Material CreateNewsTextMaterial(TMP_FontAsset font, string name, float faceDilate, float weightBold, Color outlineInk)
+        {
+            if (font == null || font.material == null) return null;
+            var mat = new Material(font.material) { name = name };
+            mat.SetFloat(ShaderUtilities.ID_FaceDilate, faceDilate);
+            mat.SetFloat(ShaderUtilities.ID_WeightBold, weightBold);
+            mat.SetColor(ShaderUtilities.ID_OutlineColor, outlineInk);
+            mat.SetFloat(ShaderUtilities.ID_OutlineWidth, 0.015f);
+            mat.SetFloat(ShaderUtilities.ID_OutlineSoftness, 0.08f);
+            mat.EnableKeyword("OUTLINE_ON");
+            return mat;
+        }
+
         void BuildNews()
         {
-            var panel = ToyKit.UIRounded("News", m_root, new Color(0.99f, 0.97f, 0.92f, 1f), 14f);
-            ToyKit.Anchor(panel, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1300f, 820f));
-            var outline = panel.gameObject.AddComponent<Outline>();
-            outline.effectColor = Ink;
-            outline.effectDistance = new Vector2(4f, -4f);
+            EnsureNewsUiSprites();
+
+            // 紙面ルート（回転・ズームはこのルートで行い、影・紙端・二重枠をすべて同一姿勢で滑らかに描く）
+            var panelGo = new GameObject("News", typeof(RectTransform), typeof(CanvasGroup));
+            panelGo.transform.SetParent(m_root, false);
+            var panel = (RectTransform)panelGo.transform;
+            ToyKit.Anchor(panel, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(NewsWidth, NewsHeight));
             m_newsPanel = panel;
-            m_newsGroup = panel.gameObject.AddComponent<CanvasGroup>();
+            m_newsGroup = panelGo.GetComponent<CanvasGroup>();
 
-            m_newsHeader = ToyKit.UIText("Header", panel, m_font, "だるま新聞", 30f, Ink);
-            m_newsHeader.alignment = TextAlignmentOptions.Left;
+            // ソフトドロップシャドウ（UI.Shadow の角ばった複製ではなく 9-Slice のぼかし影）
+            var shadowRect = ToyKit.UIImage("PaperShadow", panel, new Color(0f, 0f, 0f, 0.54f), m_newsSoftShadowSprite);
+            ToyKit.Anchor(shadowRect, new Vector2(0.5f, 0.5f), new Vector2(10f, -12f), new Vector2(NewsWidth + 28f, NewsHeight + 28f));
+
+            // 古紙本体（四辺に 2px 透明パディング＋滑らかな AA 縁を持つ Texture）
+            var paperRect = ToyKit.UIImage("Paper", panel, Color.white);
+            ToyKit.Stretch(paperRect);
+            var paperImg = paperRect.GetComponent<Image>();
+            paperImg.sprite = StoryNewspaperPaper.Resolve();
+            paperImg.type = Image.Type.Simple;
+
+            // 外周の黒い二重線（Outline コンポーネントの4方向複製を廃止し、9-Slice ソフト枠 Sprite で途切れゼロにする）
+            var outerBorderRect = ToyKit.UIImage("PaperOuterBorder", panel, Ink, m_newsSoftBorderSprite);
+            ToyKit.Stretch(outerBorderRect);
+            outerBorderRect.offsetMin = new Vector2(8f, 8f);
+            outerBorderRect.offsetMax = new Vector2(-8f, -8f);
+            var outerBorderImg = outerBorderRect.GetComponent<Image>();
+            outerBorderImg.pixelsPerUnitMultiplier = 1.5f;
+            outerBorderImg.fillCenter = false;
+
+            var innerBorderRect = ToyKit.UIImage("PaperInnerBorder", panel, new Color(Ink.r, Ink.g, Ink.b, 0.80f), m_newsSoftBorderSprite);
+            ToyKit.Stretch(innerBorderRect);
+            innerBorderRect.offsetMin = new Vector2(14f, 14f);
+            innerBorderRect.offsetMax = new Vector2(-14f, -14f);
+            var innerBorderImg = innerBorderRect.GetComponent<Image>();
+            innerBorderImg.pixelsPerUnitMultiplier = 2.2f;
+            innerBorderImg.fillCenter = false;
+
+            // 記事内容のクリップ領域（padding 18px で紙のソフト縁や二重枠を切らずに中身のはみ出しだけ防止する）
+            var contentGo = new GameObject("ContentClip", typeof(RectTransform), typeof(RectMask2D));
+            contentGo.transform.SetParent(panel, false);
+            var contentRoot = (RectTransform)contentGo.transform;
+            ToyKit.Stretch(contentRoot);
+            contentGo.GetComponent<RectMask2D>().padding = new Vector4(18f, 18f, 18f, 18f);
+
+            // 上部題字エリア（「だるま新聞」を大きく中央に＋ソフトエッジ二重線）
+            var topRule = ToyKit.UIImage("TopRule", contentRoot, Ink);
+            var topRuleImg = topRule.GetComponent<Image>();
+            topRuleImg.sprite = m_newsSoftLineSprite;
+            topRuleImg.type = Image.Type.Simple;
+            ToyKit.Anchor(topRule, new Vector2(0.5f, 1f), new Vector2(0f, -NewsMarginY), new Vector2(NewsContentWidth, 6.5f));
+
+            // 新聞用 TMP マテリアル（既存フォントを壊さず別マテリアルへわずかな SDF ソフトネスを付与）
+            m_newsHeadlineMat = CreateNewsTextMaterial(m_font, "StoryNewspaperHeadline", 0.14f, 0.72f, Ink);
+            m_newsSubMat = CreateNewsTextMaterial(m_font, "StoryNewspaperSubArticle", 0.06f, 0.42f, Ink);
+            m_newsBodyPrintMat = CreateNewsTextMaterial(m_font, "StoryNewspaperBody", 0.015f, 0.20f, Ink);
+
+            m_newsHeader = ToyKit.UIText("Header", contentRoot, m_font, "だるま新聞", 58f, Ink);
+            m_newsHeader.alignment = TextAlignmentOptions.Center;
             m_newsHeader.fontStyle = FontStyles.Bold;
-            ToyKit.Anchor(m_newsHeader.rectTransform, new Vector2(0f, 1f), new Vector2(60f, -40f), new Vector2(500f, 44f));
-            m_newsHeader.rectTransform.pivot = new Vector2(0f, 1f);
+            m_newsHeader.extraPadding = true;
+            if (m_newsSubMat != null) m_newsHeader.fontSharedMaterial = m_newsSubMat;
+            ToyKit.Anchor(m_newsHeader.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -64f), new Vector2(860f, 66f));
 
-            var line = ToyKit.UIImage("Line", panel, Ink);
-            ToyKit.Anchor(line, new Vector2(0.5f, 1f), new Vector2(0f, -92f), new Vector2(1180f, 3f));
+            var subRule1 = ToyKit.UIImage("HeaderRuleMain", contentRoot, Ink);
+            var subRule1Img = subRule1.GetComponent<Image>();
+            subRule1Img.sprite = m_newsSoftLineSprite;
+            subRule1Img.type = Image.Type.Simple;
+            ToyKit.Anchor(subRule1, new Vector2(0.5f, 1f), new Vector2(0f, -102f), new Vector2(NewsContentWidth, 8f));
+            var subRule2 = ToyKit.UIImage("HeaderRuleSub", contentRoot, Ink);
+            var subRule2Img = subRule2.GetComponent<Image>();
+            subRule2Img.sprite = m_newsSoftLineSprite;
+            subRule2Img.type = Image.Type.Simple;
+            ToyKit.Anchor(subRule2, new Vector2(0.5f, 1f), new Vector2(0f, -110f), new Vector2(NewsContentWidth, 5f));
 
-            m_newsHeadline = ToyKit.UIText("Headline", panel, m_font, "", 68f, Ink);
-            m_newsHeadline.alignment = TextAlignmentOptions.Left;
+            m_newsHeadline = ToyKit.UIText("Headline", contentRoot, m_font, "", NewsHeadlineFontMax, Ink);
+            m_newsHeadline.alignment = TextAlignmentOptions.Top;
             m_newsHeadline.fontStyle = FontStyles.Bold;
             m_newsHeadline.textWrappingMode = TextWrappingModes.Normal;
             m_newsHeadline.enableAutoSizing = true;
-            m_newsHeadline.fontSizeMin = 28f;
-            m_newsHeadline.fontSizeMax = 68f;
+            m_newsHeadline.fontSizeMin = 34f;
+            m_newsHeadline.fontSizeMax = NewsHeadlineFontMax;
+            m_newsHeadline.characterSpacing = 0f;
+            m_newsHeadline.lineSpacing = -10f;
+            m_newsHeadline.extraPadding = true;
+            if (m_newsHeadlineMat != null) m_newsHeadline.fontSharedMaterial = m_newsHeadlineMat;
             var headRect = m_newsHeadline.rectTransform;
             headRect.anchorMin = headRect.anchorMax = new Vector2(0f, 1f);
             headRect.pivot = new Vector2(0f, 1f);
-            headRect.anchoredPosition = new Vector2(60f, -110f);
-            headRect.sizeDelta = new Vector2(1180f, 148f);
+            headRect.anchoredPosition = new Vector2(NewsMarginX, -122f);
+            headRect.sizeDelta = new Vector2(NewsContentWidth, 200f);
             m_newsHeadlineGroup = m_newsHeadline.gameObject.AddComponent<CanvasGroup>();
 
-            // 1枚絵（空なら新聞用の絵を作る）
-            var frame = ToyKit.UIRounded("Image", panel, new Color(0.88f, 0.84f, 0.78f, 1f), 10f);
-            ToyKit.Anchor(frame, new Vector2(0.5f, 1f), new Vector2(0f, -438f), new Vector2(1180f, 300f));
-            m_newsImage = frame.GetComponent<Image>();
-            m_newsImageGroup = frame.gameObject.AddComponent<CanvasGroup>();
+            // 小見出し（縦の朱赤アクセント線＋太字。空のときはバーごと非表示）
+            var subheadAccent = ToyKit.UIImage("SubheadBar", contentRoot, new Color(0.74f, 0.15f, 0.13f, 0.92f));
+            var subBarImg = subheadAccent.GetComponent<Image>();
+            subBarImg.sprite = m_newsSoftBarSprite;
+            subBarImg.type = Image.Type.Simple;
+            subheadAccent.anchorMin = subheadAccent.anchorMax = new Vector2(0f, 1f);
+            subheadAccent.pivot = new Vector2(0f, 1f);
+            subheadAccent.anchoredPosition = new Vector2(NewsMarginX - 1f, -322f);
+            subheadAccent.sizeDelta = new Vector2(11f, 38f);
+            m_newsSubheadBar = subheadAccent;
+            m_newsSubheadBarGroup = subheadAccent.gameObject.AddComponent<CanvasGroup>();
+            m_newsSubheadBar.gameObject.SetActive(false);
 
-            // 写真のキャプション（画像の下端に重ねる）
-            var captionBg = ToyKit.UIImage("CaptionBg", panel, new Color(0.07f, 0.06f, 0.05f, 0.72f));
-            captionBg.pivot = new Vector2(0f, 1f);
-            ToyKit.Anchor(captionBg, new Vector2(0f, 1f), new Vector2(66f, -550f), new Vector2(320f, 34f));
+            m_newsSubhead = ToyKit.UIText("Subhead", contentRoot, m_font, "", NewsSubheadFontMax, Ink);
+            m_newsSubhead.alignment = TextAlignmentOptions.MidlineLeft;
+            m_newsSubhead.fontStyle = FontStyles.Bold;
+            m_newsSubhead.textWrappingMode = TextWrappingModes.NoWrap;
+            m_newsSubhead.enableAutoSizing = true;
+            m_newsSubhead.fontSizeMin = 22f;
+            m_newsSubhead.fontSizeMax = NewsSubheadFontMax;
+            m_newsSubhead.extraPadding = true;
+            if (m_newsSubMat != null) m_newsSubhead.fontSharedMaterial = m_newsSubMat;
+            var subheadRect = m_newsSubhead.rectTransform;
+            subheadRect.anchorMin = subheadRect.anchorMax = new Vector2(0f, 1f);
+            subheadRect.pivot = new Vector2(0f, 1f);
+            subheadRect.anchoredPosition = new Vector2(NewsMarginX + 18f, -319f);
+            subheadRect.sizeDelta = new Vector2(NewsContentWidth - 18f, 44f);
+            m_newsSubheadGroup = m_newsSubhead.gameObject.AddComponent<CanvasGroup>();
+            m_newsSubhead.gameObject.SetActive(false);
+
+            // 左カラム：写真枠（ソフト影＋ソフトエッジ二重枠＋内側 RectMask2D）
+            var frame = new GameObject("PhotoFrame", typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
+            frame.SetParent(contentRoot, false);
+            frame.anchorMin = frame.anchorMax = new Vector2(0f, 1f);
+            frame.pivot = new Vector2(0f, 1f);
+            frame.anchoredPosition = new Vector2(NewsMarginX, -376f);
+            frame.sizeDelta = new Vector2(NewsPhotoWidth, 442f);
+            m_newsPhotoFrame = frame;
+            m_newsImageGroup = frame.GetComponent<CanvasGroup>();
+
+            var photoShadow = ToyKit.UIImage("PhotoShadow", frame, new Color(0f, 0f, 0f, 0.34f), m_newsSoftShadowSprite);
+            ToyKit.Stretch(photoShadow);
+            photoShadow.offsetMin = new Vector2(-4f, -10f);
+            photoShadow.offsetMax = new Vector2(10f, 4f);
+
+            var frameOuterImgRect = ToyKit.UIImage("PhotoOuter", frame, Ink, m_newsSoftRectSprite);
+            ToyKit.Stretch(frameOuterImgRect);
+            frameOuterImgRect.GetComponent<Image>().pixelsPerUnitMultiplier = 1.6f;
+
+            var matRect = ToyKit.UIImage("PhotoMat", frame, new Color(0.95f, 0.90f, 0.79f, 1f), m_newsSoftRectSprite);
+            ToyKit.Stretch(matRect);
+            matRect.offsetMin = new Vector2(3f, 3f);
+            matRect.offsetMax = new Vector2(-3f, -3f);
+            matRect.GetComponent<Image>().pixelsPerUnitMultiplier = 2f;
+
+            var photoInnerBorderRect = ToyKit.UIImage("PhotoInnerBorder", matRect, new Color(0.12f, 0.10f, 0.09f, 1f), m_newsSoftRectSprite);
+            ToyKit.Stretch(photoInnerBorderRect);
+            photoInnerBorderRect.offsetMin = new Vector2(4f, 4f);
+            photoInnerBorderRect.offsetMax = new Vector2(-4f, -4f);
+            photoInnerBorderRect.GetComponent<Image>().pixelsPerUnitMultiplier = 2.4f;
+
+            var clipGo = new GameObject("PhotoClip", typeof(RectTransform), typeof(RectMask2D));
+            clipGo.transform.SetParent(photoInnerBorderRect, false);
+            var clipRect = (RectTransform)clipGo.transform;
+            ToyKit.Stretch(clipRect);
+            clipRect.offsetMin = new Vector2(2f, 2f);
+            clipRect.offsetMax = new Vector2(-2f, -2f);
+            m_newsPhotoClip = clipRect;
+
+            var photoShader = Resources.Load<Shader>("NewspaperPhoto") ?? Shader.Find("Yurube/NewspaperPhoto");
+            if (photoShader != null)
+            {
+                m_newsPhotoMat = new Material(photoShader) { name = "StoryNewspaperPhotoRuntime" };
+            }
+
+            var rawGo = new GameObject("PhotoRaw", typeof(RectTransform), typeof(RawImage));
+            rawGo.transform.SetParent(clipRect, false);
+            var rawRect = (RectTransform)rawGo.transform;
+            ToyKit.Stretch(rawRect);
+            m_newsPhotoRaw = rawGo.GetComponent<RawImage>();
+            m_newsPhotoRaw.raycastTarget = false;
+            if (m_newsPhotoMat != null) m_newsPhotoRaw.material = m_newsPhotoMat;
+
+            // 従来の静止画パス（イラスト等そのまま出したいとき用）
+            var imgGo = new GameObject("PhotoSprite", typeof(RectTransform), typeof(Image));
+            imgGo.transform.SetParent(clipRect, false);
+            var imgRect = (RectTransform)imgGo.transform;
+            ToyKit.Stretch(imgRect);
+            m_newsImage = imgGo.GetComponent<Image>();
+            m_newsImage.raycastTarget = false;
+            m_newsImage.preserveAspect = true;
+            m_newsImage.gameObject.SetActive(false);
+
+            // 赤丸アクセントマーク（指定対象がある写真の上だけに表示）
+            EnsureAccentCircleSprite();
+            var markGo = new GameObject("PhotoAccentMark", typeof(RectTransform), typeof(Image));
+            markGo.transform.SetParent(clipRect, false);
+            var markRect = (RectTransform)markGo.transform;
+            markRect.anchorMin = markRect.anchorMax = Vector2.zero;
+            markRect.pivot = new Vector2(0.5f, 0.5f);
+            m_newsAccentMark = markGo.GetComponent<Image>();
+            m_newsAccentMark.sprite = m_newsAccentSprite;
+            m_newsAccentMark.preserveAspect = true;
+            m_newsAccentMark.color = new Color(0.84f, 0.14f, 0.11f, 0.92f);
+            m_newsAccentMark.raycastTarget = false;
+            markGo.SetActive(false);
+
+            // 写真キャプション（写真内の左下、左揃え・幅は文字に合わせ、最大で写真幅以内・超過時は折り返す）
+            var captionBg = ToyKit.UIImage("CaptionBg", clipRect, new Color(0.08f, 0.07f, 0.06f, 0.86f), m_newsSoftRectSprite);
+            captionBg.GetComponent<Image>().pixelsPerUnitMultiplier = 2f;
+            captionBg.anchorMin = captionBg.anchorMax = new Vector2(0f, 0f);
+            captionBg.pivot = new Vector2(0f, 0f);
+            captionBg.anchoredPosition = new Vector2(10f, 10f);
+            var capHlg = captionBg.gameObject.AddComponent<HorizontalLayoutGroup>();
+            capHlg.padding = new RectOffset(12, 12, 5, 5);
+            capHlg.childAlignment = TextAnchor.MiddleLeft;
+            capHlg.childControlWidth = true;
+            capHlg.childControlHeight = true;
+            capHlg.childForceExpandWidth = false;
+            capHlg.childForceExpandHeight = false;
+            var capFitter = captionBg.gameObject.AddComponent<ContentSizeFitter>();
+            capFitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            capFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             m_newsCaptionBg = captionBg.gameObject;
             m_newsCaptionBgGroup = m_newsCaptionBg.AddComponent<CanvasGroup>();
-            m_newsCaption = ToyKit.UIText("Caption", panel, m_font, "", 24f, Color.white);
+
+            m_newsCaption = ToyKit.UIText("Caption", captionBg, m_font, "", 20f, new Color(0.97f, 0.94f, 0.86f, 1f));
             m_newsCaption.alignment = TextAlignmentOptions.Left;
-            m_newsCaption.rectTransform.pivot = new Vector2(0f, 1f);
-            ToyKit.Anchor(m_newsCaption.rectTransform, new Vector2(0f, 1f), new Vector2(80f, -554f), new Vector2(300f, 30f));
+            m_newsCaption.textWrappingMode = TextWrappingModes.Normal;
+            m_newsCaption.enableAutoSizing = false;
+            m_newsCaption.lineSpacing = 2f;
+            m_newsCaption.extraPadding = true;
+            m_newsCaptionLayout = m_newsCaption.gameObject.AddComponent<LayoutElement>();
+            m_newsCaptionLayout.preferredWidth = -1f;
             m_newsCaptionGroup = m_newsCaption.gameObject.AddComponent<CanvasGroup>();
             m_newsCaptionBg.SetActive(false);
-            m_newsCaption.gameObject.SetActive(false);
 
-            m_newsBody = ToyKit.UIText("Body", panel, m_font, "", 30f, Ink);
+            // 右カラム：本文（フォントを大きめにして上から詰める）
+            m_newsBody = ToyKit.UIText("Body", contentRoot, m_font, "", NewsBodyFontMax, new Color(0.11f, 0.09f, 0.08f, 1f));
             m_newsBody.alignment = TextAlignmentOptions.TopLeft;
             m_newsBody.textWrappingMode = TextWrappingModes.Normal;
             m_newsBody.enableAutoSizing = true;
-            m_newsBody.fontSizeMin = 18f;
-            m_newsBody.fontSizeMax = 30f;
+            m_newsBody.fontSizeMin = 20f;
+            m_newsBody.fontSizeMax = NewsBodyFontMax;
+            m_newsBody.lineSpacing = 8f;
+            m_newsBody.extraPadding = true;
+            if (m_newsBodyPrintMat != null) m_newsBody.fontSharedMaterial = m_newsBodyPrintMat;
             var bodyRect = m_newsBody.rectTransform;
             bodyRect.anchorMin = bodyRect.anchorMax = new Vector2(0f, 1f);
             bodyRect.pivot = new Vector2(0f, 1f);
-            bodyRect.anchoredPosition = new Vector2(60f, -606f);
-            bodyRect.sizeDelta = new Vector2(1180f, 94f);
+            bodyRect.anchoredPosition = new Vector2(NewsRightX, -376f);
+            bodyRect.sizeDelta = new Vector2(NewsRightWidth, 250f);
             m_newsBodyGroup = m_newsBody.gameObject.AddComponent<CanvasGroup>();
 
-            // 紙面の隅の小さな囲み記事（subBody があるときだけ出す。大見出しより小さく控える）
-            var subBg = ToyKit.UIRounded("SubArticle", panel, new Color(0.97f, 0.94f, 0.87f, 1f), 10f);
+            // 右下：囲み記事（明るい生成り＋9-Slice ソフト枠で回転時のもや・欠けを防ぐ）
+            var subBg = ToyKit.UIImage("SubArticle", contentRoot, new Color(0.98f, 0.95f, 0.88f, 0.94f), m_newsSoftRectSprite);
+            subBg.GetComponent<Image>().pixelsPerUnitMultiplier = 2f;
+            subBg.anchorMin = subBg.anchorMax = new Vector2(0f, 1f);
             subBg.pivot = new Vector2(0f, 1f);
-            ToyKit.Anchor(subBg, new Vector2(0f, 1f), new Vector2(60f, -720f), new Vector2(540f, 82f));
-            subBg.gameObject.AddComponent<Outline>().effectColor = Ink;
+            subBg.anchoredPosition = new Vector2(NewsRightX, -650f);
+            subBg.sizeDelta = new Vector2(NewsRightWidth, 168f);
             m_newsSubBg = subBg;
-            m_newsSubHeader = ToyKit.UIText("SubHeader", subBg, m_font, "", 22f, Ink);
-            m_newsSubHeader.alignment = TextAlignmentOptions.TopLeft;
+            m_newsSubBgGroup = subBg.gameObject.AddComponent<CanvasGroup>();
+
+            var subBorder = ToyKit.UIImage("SubBorder", subBg, Ink, m_newsSoftBorderSprite);
+            ToyKit.Stretch(subBorder);
+            subBorder.offsetMin = new Vector2(-2f, -2f);
+            subBorder.offsetMax = new Vector2(2f, 2f);
+            subBorder.GetComponent<Image>().pixelsPerUnitMultiplier = 2.0f;
+
+            var deepInk = new Color(0.08f, 0.06f, 0.05f, 1f);
+            m_newsSubHeader = ToyKit.UIText("SubHeader", subBg, m_font, "", 27f, deepInk);
+            m_newsSubHeader.alignment = TextAlignmentOptions.MidlineLeft;
             m_newsSubHeader.fontStyle = FontStyles.Bold;
             m_newsSubHeader.textWrappingMode = TextWrappingModes.NoWrap;
+            m_newsSubHeader.enableAutoSizing = true;
+            m_newsSubHeader.fontSizeMin = 18f;
+            m_newsSubHeader.fontSizeMax = 27f;
+            m_newsSubHeader.extraPadding = true;
+            if (m_newsSubMat != null) m_newsSubHeader.fontSharedMaterial = m_newsSubMat;
             m_newsSubHeader.rectTransform.anchorMin = m_newsSubHeader.rectTransform.anchorMax = new Vector2(0f, 1f);
             m_newsSubHeader.rectTransform.pivot = new Vector2(0f, 1f);
-            m_newsSubHeader.rectTransform.anchoredPosition = new Vector2(14f, -8f);
-            m_newsSubHeader.rectTransform.sizeDelta = new Vector2(512f, 26f);
-            m_newsSubBody = ToyKit.UIText("SubBody", subBg, m_font, "", 17f, Ink);
+            m_newsSubHeader.rectTransform.anchoredPosition = new Vector2(18f, -10f);
+            m_newsSubHeader.rectTransform.sizeDelta = new Vector2(NewsRightWidth - 36f, 36f);
+
+            m_newsColumnLine = ToyKit.UIImage("SubRule", subBg, new Color(Ink.r, Ink.g, Ink.b, 0.72f));
+            var subColLineImg = m_newsColumnLine.GetComponent<Image>();
+            subColLineImg.sprite = m_newsSoftLineSprite;
+            subColLineImg.type = Image.Type.Simple;
+            m_newsColumnLine.anchorMin = m_newsColumnLine.anchorMax = new Vector2(0f, 1f);
+            m_newsColumnLine.pivot = new Vector2(0f, 1f);
+            m_newsColumnLine.anchoredPosition = new Vector2(18f, -49f);
+            m_newsColumnLine.sizeDelta = new Vector2(NewsRightWidth - 36f, 5f);
+
+            m_newsSubBody = ToyKit.UIText("SubBody", subBg, m_font, "", 23f, deepInk);
             m_newsSubBody.alignment = TextAlignmentOptions.TopLeft;
             m_newsSubBody.textWrappingMode = TextWrappingModes.Normal;
             m_newsSubBody.enableAutoSizing = true;
-            m_newsSubBody.fontSizeMin = 13f;
-            m_newsSubBody.fontSizeMax = 17f;
+            m_newsSubBody.fontSizeMin = 17f;
+            m_newsSubBody.fontSizeMax = 23f;
+            m_newsSubBody.lineSpacing = 6f;
+            m_newsSubBody.extraPadding = true;
+            if (m_newsSubMat != null) m_newsSubBody.fontSharedMaterial = m_newsSubMat;
             m_newsSubBody.rectTransform.anchorMin = m_newsSubBody.rectTransform.anchorMax = new Vector2(0f, 1f);
             m_newsSubBody.rectTransform.pivot = new Vector2(0f, 1f);
-            m_newsSubBody.rectTransform.anchoredPosition = new Vector2(14f, -34f);
-            m_newsSubBody.rectTransform.sizeDelta = new Vector2(512f, 42f);
+            m_newsSubBody.rectTransform.anchoredPosition = new Vector2(18f, -57f);
+            m_newsSubBody.rectTransform.sizeDelta = new Vector2(NewsRightWidth - 36f, 104f);
             subBg.gameObject.SetActive(false);
+
+            // 赤い「号外」スタンプ（囲み記事が無いときは右下カラム空き中央、あるときは題字右上に配置）
+            var crimson = new Color(0.76f, 0.12f, 0.11f, 0.94f);
+            var gogaiRect = ToyKit.UIImage("GogaiStamp", contentRoot, new Color(0.76f, 0.12f, 0.11f, 0.08f), m_newsSoftRectSprite);
+            var gogaiGo = gogaiRect.gameObject;
+            gogaiRect.GetComponent<Image>().pixelsPerUnitMultiplier = 2f;
+            gogaiRect.anchorMin = gogaiRect.anchorMax = new Vector2(0f, 1f);
+            gogaiRect.pivot = new Vector2(0.5f, 0.5f);
+            gogaiRect.anchoredPosition = new Vector2(NewsWidth - NewsMarginX - 74f, -64f);
+            gogaiRect.sizeDelta = new Vector2(148f, 58f);
+            gogaiRect.localRotation = Quaternion.Euler(0f, 0f, -10f);
+
+            var gogaiBorder = ToyKit.UIImage("GogaiBorder", gogaiRect, crimson, m_newsSoftBorderSprite);
+            ToyKit.Stretch(gogaiBorder);
+            gogaiBorder.offsetMin = new Vector2(-2f, -2f);
+            gogaiBorder.offsetMax = new Vector2(2f, 2f);
+            gogaiBorder.GetComponent<Image>().pixelsPerUnitMultiplier = 1.4f;
+
+            var gogaiLabel = ToyKit.UIText("Label", gogaiRect, m_font, "号 外", 68f, crimson);
+            gogaiLabel.fontStyle = FontStyles.Bold;
+            gogaiLabel.alignment = TextAlignmentOptions.Center;
+            gogaiLabel.enableAutoSizing = true;
+            gogaiLabel.fontSizeMin = 24f;
+            gogaiLabel.fontSizeMax = 68f;
+            gogaiLabel.extraPadding = true;
+            ToyKit.Stretch(gogaiLabel.rectTransform);
+            gogaiLabel.rectTransform.offsetMin = new Vector2(10f, 4f);
+            gogaiLabel.rectTransform.offsetMax = new Vector2(-10f, -4f);
+            m_newsGogaiStamp = gogaiGo;
+            m_newsGogaiRect = gogaiRect;
+            m_newsGogaiGroup = gogaiGo.AddComponent<CanvasGroup>();
+            m_newsGogaiStamp.SetActive(false);
+
+            // 紙面下部のフッター細線（上下左右 3% 余白の内側・ソフトエッジ線）
+            var botRule = ToyKit.UIImage("BottomRule", contentRoot, Ink);
+            var botRuleImg = botRule.GetComponent<Image>();
+            botRuleImg.sprite = m_newsSoftLineSprite;
+            botRuleImg.type = Image.Type.Simple;
+            ToyKit.Anchor(botRule, new Vector2(0.5f, 0f), new Vector2(0f, NewsMarginY), new Vector2(NewsContentWidth, 5.5f));
 
             m_newsGroup.alpha = 0f;
             panel.gameObject.SetActive(false);
+        }
+
+        void EnsureNewsUiSprites()
+        {
+            if (m_newsSoftRectSprite == null)
+            {
+                const int s = 32;
+                var tex = new Texture2D(s, s, TextureFormat.RGBA32, false)
+                {
+                    name = "NewsSoftRect",
+                    wrapMode = TextureWrapMode.Clamp,
+                    filterMode = FilterMode.Bilinear,
+                };
+                var px = new Color[s * s];
+                for (int y = 0; y < s; y++)
+                {
+                    int dy = Mathf.Min(y, s - 1 - y);
+                    float ay = dy < 2 ? 0f : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((dy - 1.5f) / 2.2f));
+                    for (int x = 0; x < s; x++)
+                    {
+                        int dx = Mathf.Min(x, s - 1 - x);
+                        float ax = dx < 2 ? 0f : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((dx - 1.5f) / 2.2f));
+                        px[y * s + x] = new Color(1f, 1f, 1f, Mathf.Min(ax, ay));
+                    }
+                }
+                tex.SetPixels(px);
+                tex.Apply(false, true);
+                m_newsSoftRectTex = tex;
+                m_newsSoftRectSprite = Sprite.Create(tex, new Rect(0f, 0f, s, s), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(6f, 6f, 6f, 6f));
+            }
+
+            if (m_newsSoftLineSprite == null)
+            {
+                const int s = 16;
+                var tex = new Texture2D(s, s, TextureFormat.RGBA32, false)
+                {
+                    name = "NewsSoftLine",
+                    wrapMode = TextureWrapMode.Clamp,
+                    filterMode = FilterMode.Bilinear,
+                };
+                var px = new Color[s * s];
+                for (int y = 0; y < s; y++)
+                {
+                    int dy = Mathf.Min(y, s - 1 - y);
+                    float ay = dy < 2 ? 0f : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((dy - 1.5f) / 2.5f));
+                    for (int x = 0; x < s; x++)
+                    {
+                        int dx = Mathf.Min(x, s - 1 - x);
+                        float ax = dx < 1 ? 0f : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((dx - 0.5f) / 1.5f));
+                        px[y * s + x] = new Color(1f, 1f, 1f, ay * ax);
+                    }
+                }
+                tex.SetPixels(px);
+                tex.Apply(false, true);
+                m_newsSoftLineTex = tex;
+                m_newsSoftLineSprite = Sprite.Create(tex, new Rect(0f, 0f, s, s), new Vector2(0.5f, 0.5f), 100f);
+            }
+
+            if (m_newsSoftBarSprite == null)
+            {
+                const int s = 16;
+                var tex = new Texture2D(s, s, TextureFormat.RGBA32, false)
+                {
+                    name = "NewsSoftBar",
+                    wrapMode = TextureWrapMode.Clamp,
+                    filterMode = FilterMode.Bilinear,
+                };
+                var px = new Color[s * s];
+                for (int y = 0; y < s; y++)
+                {
+                    int dy = Mathf.Min(y, s - 1 - y);
+                    float ay = dy < 1 ? 0f : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((dy - 0.5f) / 1.5f));
+                    for (int x = 0; x < s; x++)
+                    {
+                        int dx = Mathf.Min(x, s - 1 - x);
+                        float ax = dx < 2 ? 0f : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((dx - 1.5f) / 2.5f));
+                        px[y * s + x] = new Color(1f, 1f, 1f, ax * ay);
+                    }
+                }
+                tex.SetPixels(px);
+                tex.Apply(false, true);
+                m_newsSoftBarTex = tex;
+                m_newsSoftBarSprite = Sprite.Create(tex, new Rect(0f, 0f, s, s), new Vector2(0.5f, 0.5f), 100f);
+            }
+
+            if (m_newsSoftBorderSprite == null)
+            {
+                const int s = 64;
+                var tex = new Texture2D(s, s, TextureFormat.RGBA32, false)
+                {
+                    name = "NewsSoftBorder",
+                    wrapMode = TextureWrapMode.Clamp,
+                    filterMode = FilterMode.Bilinear,
+                };
+                var px = new Color[s * s];
+                for (int y = 0; y < s; y++)
+                {
+                    int dy = Mathf.Min(y, s - 1 - y);
+                    for (int x = 0; x < s; x++)
+                    {
+                        int dx = Mathf.Min(x, s - 1 - x);
+                        int d = Mathf.Min(dx, dy);
+                        // d = 0..1: 外側の完全透明余白, d = 2..8: ソフト縁の線, d >= 9: 内側透明
+                        float aOuter = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((d - 1.5f) / 1.8f));
+                        float aInner = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((d - 6.5f) / 1.8f));
+                        px[y * s + x] = new Color(1f, 1f, 1f, aOuter * aInner);
+                    }
+                }
+                tex.SetPixels(px);
+                tex.Apply(false, true);
+                m_newsSoftBorderTex = tex;
+                m_newsSoftBorderSprite = Sprite.Create(tex, new Rect(0f, 0f, s, s), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(14f, 14f, 14f, 14f));
+            }
+
+            if (m_newsSoftShadowSprite == null)
+            {
+                const int s = 48;
+                var tex = new Texture2D(s, s, TextureFormat.RGBA32, false)
+                {
+                    name = "NewsSoftShadow",
+                    wrapMode = TextureWrapMode.Clamp,
+                    filterMode = FilterMode.Bilinear,
+                };
+                var px = new Color[s * s];
+                const float r = 14f;
+                for (int y = 0; y < s; y++)
+                {
+                    for (int x = 0; x < s; x++)
+                    {
+                        float cx = Mathf.Clamp(x + 0.5f, r, s - r);
+                        float cy = Mathf.Clamp(y + 0.5f, r, s - r);
+                        float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(cx, cy));
+                        float a = Mathf.SmoothStep(1f, 0f, Mathf.Clamp01(d / r));
+                        px[y * s + x] = new Color(1f, 1f, 1f, a * a);
+                    }
+                }
+                tex.SetPixels(px);
+                tex.Apply(false, true);
+                m_newsSoftShadowTex = tex;
+                m_newsSoftShadowSprite = Sprite.Create(tex, new Rect(0f, 0f, s, s), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(16f, 16f, 16f, 16f));
+            }
+        }
+
+        void EnsureAccentCircleSprite()
+        {
+            if (m_newsAccentSprite != null) return;
+            const int size = 192;
+            var tex = new Texture2D(size, size, TextureFormat.ARGB32, false)
+            {
+                name = "StoryNewspaperAccentCircle",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+            };
+            var px = new Color[size * size];
+            float half = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x - half) / half;
+                    float ny = (y - half) / half;
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    float ang = Mathf.Atan2(ny, nx);
+                    // わずかな手描き風の揺らぎを入れた赤丸線
+                    float ringRadius = 0.78f + 0.022f * Mathf.Sin(ang * 2f + 0.5f) + 0.012f * Mathf.Cos(ang * 3f - 0.7f);
+                    float dist = Mathf.Abs(r - ringRadius);
+                    float edge = Mathf.Clamp01((dist - 0.045f) / 0.025f);
+                    float alpha = 1f - Mathf.SmoothStep(0f, 1f, edge);
+                    px[y * size + x] = new Color(1f, 1f, 1f, alpha);
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply(false, true);
+            m_newsAccentTex = tex;
+            m_newsAccentSprite = Sprite.Create(tex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
         }
 
         //========================================
@@ -1509,90 +2031,534 @@ namespace Yurube.Story
         // だるま新聞
         //========================================
 
+        static readonly char[] HeadlineBreakAfterChars = { '、', '，', '！', '？', '。', '　', ' ', '」', '』', '）', '―' };
+        static readonly char[] KinsokuLineStartChars = { '、', '。', '，', '．', '！', '？', '」', '』', '）', '】', '・', 'ー', 'っ', 'ゃ', 'ゅ', 'ょ', 'ッ', 'ャ', 'ュ', 'ョ' };
+
+        static bool IsKinsokuLineStart(char c)
+        {
+            for (int i = 0; i < KinsokuLineStartChars.Length; i++)
+                if (KinsokuLineStartChars[i] == c) return true;
+            return false;
+        }
+
+        // 見出しを「最大2行」「1文字だけ次の行に落ちない」「禁則考慮」で整え、実描画高さを返す
+        float ApplyFormattedHeadline(string rawHeadline)
+        {
+            if (m_newsHeadline == null) return 110f;
+            var headRect = m_newsHeadline.rectTransform;
+            headRect.sizeDelta = new Vector2(NewsContentWidth, 210f);
+
+            string s = string.IsNullOrEmpty(rawHeadline) ? "" : rawHeadline.Replace("\\n", "\n").Replace("\r\n", "\n").Trim();
+            if (string.IsNullOrEmpty(s))
+            {
+                m_newsHeadline.text = "";
+                return 92f;
+            }
+
+            m_newsHeadline.enableAutoSizing = true;
+            m_newsHeadline.fontSizeMin = 34f;
+            m_newsHeadline.fontSizeMax = NewsHeadlineFontMax;
+            m_newsHeadline.characterSpacing = 0f;
+
+            // データ側で \n が指定されている場合は最大2行に収めて1行ごとの幅を優先する
+            if (s.Contains("\n"))
+            {
+                string[] parts = s.Split('\n');
+                string line1 = parts[0].Trim();
+                string line2 = parts.Length > 1 ? string.Join("", parts, 1, parts.Length - 1).Trim() : "";
+                s = string.IsNullOrEmpty(line2) ? line1 : line1 + "\n" + line2;
+
+                for (float maxFont = NewsHeadlineFontMax; maxFont >= 36f; maxFont -= 2f)
+                {
+                    m_newsHeadline.fontSizeMax = maxFont;
+                    m_newsHeadline.text = s;
+                    m_newsHeadline.ForceMeshUpdate(true, true);
+                    if (m_newsHeadline.textInfo.lineCount <= 2 && !HasSingleCharOrphan(m_newsHeadline.textInfo, s))
+                        break;
+                }
+            }
+            else
+            {
+                // 手動改行が無い既存データでも、極端な縮小や1〜2文字落ちを防いで均等2行へ組む
+                bool ok = false;
+                for (float maxFont = NewsHeadlineFontMax; maxFont >= 74f; maxFont -= 2f)
+                {
+                    m_newsHeadline.fontSizeMax = maxFont;
+                    m_newsHeadline.text = s;
+                    m_newsHeadline.ForceMeshUpdate(true, true);
+                    if (m_newsHeadline.textInfo.lineCount <= 2 && !HasSingleCharOrphan(m_newsHeadline.textInfo, s))
+                    {
+                        ok = true;
+                        break;
+                    }
+                }
+
+                if (!ok)
+                {
+                    int splitIdx = FindBalancedHeadlineBreak(s);
+                    if (splitIdx > 1 && splitIdx < s.Length - 1)
+                    {
+                        string split = s.Substring(0, splitIdx).TrimEnd() + "\n" + s.Substring(splitIdx).TrimStart();
+                        for (float maxFont = NewsHeadlineFontMax; maxFont >= 36f; maxFont -= 2f)
+                        {
+                            m_newsHeadline.fontSizeMax = maxFont;
+                            m_newsHeadline.text = split;
+                            m_newsHeadline.ForceMeshUpdate(true, true);
+                            if (m_newsHeadline.textInfo.lineCount <= 2 && !HasSingleCharOrphan(m_newsHeadline.textInfo, split))
+                                break;
+                        }
+                    }
+                }
+            }
+
+            m_newsHeadline.ForceMeshUpdate(true, true);
+            int targetLines = Mathf.Clamp(m_newsHeadline.textInfo.lineCount, 1, 2);
+            // 横幅に対して極端に短い見出しは、行数を増やさない範囲で適度に字間を広げて左右の余白バランスを整える
+            if (m_newsHeadline.textBounds.size.x < NewsContentWidth * 0.86f)
+            {
+                for (float sp = 2f; sp <= 22f; sp += 2f)
+                {
+                    m_newsHeadline.characterSpacing = sp;
+                    m_newsHeadline.ForceMeshUpdate(true, true);
+                    if (m_newsHeadline.textInfo.lineCount > targetLines || m_newsHeadline.textBounds.size.x > NewsContentWidth * 0.93f)
+                    {
+                        m_newsHeadline.characterSpacing = sp - 2f;
+                        m_newsHeadline.ForceMeshUpdate(true, true);
+                        break;
+                    }
+                }
+            }
+
+            int lines = Mathf.Clamp(m_newsHeadline.textInfo.lineCount, 1, 2);
+            float actualFont = m_newsHeadline.fontSize > 1f ? m_newsHeadline.fontSize : NewsHeadlineFontMax;
+            float estHeight = lines == 1 ? actualFont * 1.24f : actualFont * 2.24f;
+            float renderedH = Mathf.Clamp(Mathf.Max(estHeight, m_newsHeadline.textBounds.size.y + 12f), 92f, 208f);
+            headRect.sizeDelta = new Vector2(NewsContentWidth, renderedH);
+            return renderedH;
+        }
+
+        static bool HasSingleCharOrphan(TMP_TextInfo info, string text)
+        {
+            if (info == null || info.lineCount < 2) return false;
+            int last = info.lineCount - 1;
+            int count = info.lineInfo[last].characterCount;
+            if (count <= 1) return true;
+            if (count == 2)
+            {
+                if (info.lineInfo[0].characterCount >= 8) return true;
+                int firstIdx = info.lineInfo[last].firstCharacterIndex;
+                if (firstIdx >= 0 && firstIdx < info.characterCount)
+                {
+                    char c = info.characterInfo[firstIdx].character;
+                    if (IsKinsokuLineStart(c)) return true;
+                }
+            }
+            return false;
+        }
+
+        static int FindBalancedHeadlineBreak(string s)
+        {
+            int len = s.Length;
+            int target = len / 2;
+            int best = -1;
+            int bestDist = int.MaxValue;
+
+            for (int i = 2; i < len - 2; i++)
+            {
+                if (IsKinsokuLineStart(s[i])) continue;
+                char prev = s[i - 1];
+                bool isPunct = false;
+                for (int k = 0; k < HeadlineBreakAfterChars.Length; k++)
+                {
+                    if (prev == HeadlineBreakAfterChars[k]) { isPunct = true; break; }
+                }
+                if (!isPunct) continue;
+                int dist = Mathf.Abs(i - target);
+                if (dist < bestDist)
+                {
+                    bestDist = dist;
+                    best = i;
+                }
+            }
+            if (best > 0) return best;
+
+            for (int offset = 0; offset < len / 2; offset++)
+            {
+                int r = target + offset;
+                if (r >= 2 && r < len - 2 && !IsKinsokuLineStart(s[r])) return r;
+                int l = target - offset;
+                if (l >= 2 && l < len - 2 && !IsKinsokuLineStart(s[l])) return l;
+            }
+            return -1;
+        }
+
+        void ApplyNewspaperContent(StoryNewspaper paper, Sprite overridePhoto = null)
+        {
+            if (m_newsPhotoRt != null)
+            {
+                StoryNewspaperPhoto.Release(m_newsPhotoRt);
+                m_newsPhotoRt = null;
+            }
+
+            // 題字＋号外フラグ
+            bool isGogai = paper.EffectiveIsGogai;
+            string masthead = string.IsNullOrEmpty(paper.header) ? "だるま新聞" : paper.header.Replace("（号外）", "").Replace("(号外)", "").Trim();
+            if (string.IsNullOrEmpty(masthead)) masthead = "だるま新聞";
+            m_newsHeader.text = masthead;
+
+            // 見出し・小見出し（小見出しが空なら赤バーごと隠し、下段を上に詰める）
+            float headH = ApplyFormattedHeadline(paper.headline);
+            float nextY = -122f - headH - 12f;
+
+            bool hasSubhead = !string.IsNullOrWhiteSpace(paper.subhead);
+            if (m_newsSubhead != null)
+            {
+                m_newsSubhead.gameObject.SetActive(hasSubhead);
+                m_newsSubhead.text = hasSubhead ? paper.subhead.Trim() : "";
+                m_newsSubhead.rectTransform.anchoredPosition = new Vector2(NewsMarginX + 18f, nextY);
+            }
+            if (m_newsSubheadBar != null)
+            {
+                m_newsSubheadBar.gameObject.SetActive(hasSubhead);
+                m_newsSubheadBar.anchoredPosition = new Vector2(NewsMarginX, nextY - 3f);
+            }
+
+            float colTopY = hasSubhead ? (nextY - 44f - 14f) : (nextY - 4f);
+            float colH = Mathf.Max(260f, colTopY - NewsBottomY);
+            if (m_newsPhotoFrame != null)
+            {
+                m_newsPhotoFrame.anchoredPosition = new Vector2(NewsMarginX, colTopY);
+                m_newsPhotoFrame.sizeDelta = new Vector2(NewsPhotoWidth, colH);
+            }
+            if (m_newsBody != null)
+            {
+                m_newsBody.rectTransform.anchoredPosition = new Vector2(NewsRightX, colTopY);
+            }
+            m_newsBody.text = string.IsNullOrWhiteSpace(paper.body) ? "" : paper.body.Trim();
+
+            float clipW = NewsPhotoWidth - NewsPhotoBorderInset * 2f;
+            float clipH = colH - NewsPhotoBorderInset * 2f;
+            float clipAspect = clipW / Mathf.Max(1f, clipH);
+
+            // 写真：静止画オーバーライド/Resources優先、無ければゲーム内カメラ撮影（RenderTexture＋モノクロ網点）、それも無ければ従来コードイラスト
+            Vector2 focusViewport = new Vector2(0.5f, 0.5f);
+            float photoAspect = (float)StoryNewspaperPhoto.PhotoWidth / StoryNewspaperPhoto.PhotoHeight;
+            Rect photoCropUv = new Rect(0f, 0f, 1f, 1f);
+
+            Sprite staticPhoto = overridePhoto != null
+                ? overridePhoto
+                : (StoryNewspaperArt.TryGetOverride(paper.art, out var ovSprite)
+                    ? ovSprite
+                    : (string.IsNullOrEmpty(paper.image) ? null : Resources.Load<Sprite>(paper.image)));
+            if (staticPhoto != null)
+            {
+                ApplyStaticPhotoToNews(staticPhoto, applyNewsprintFilter: true, clipAspect, out photoAspect, out photoCropUv);
+            }
+            else if (StoryNewspaperPhoto.CanCapture(paper.photoShot))
+            {
+                m_newsPhotoRt = StoryNewspaperPhoto.Capture(paper.photoShot, out focusViewport);
+                if (m_newsPhotoRt != null)
+                {
+                    m_newsImage.gameObject.SetActive(false);
+                    m_newsPhotoRaw.gameObject.SetActive(true);
+                    m_newsPhotoRaw.texture = m_newsPhotoRt;
+                    photoAspect = (float)m_newsPhotoRt.width / Mathf.Max(1, m_newsPhotoRt.height);
+                    photoCropUv = ComputeCenterCropUvRect(new Rect(0f, 0f, 1f, 1f), photoAspect, clipAspect);
+                    m_newsPhotoRaw.uvRect = photoCropUv;
+                    if (m_newsPhotoMat != null)
+                    {
+                        m_newsPhotoMat.SetFloat("_ApplyFilter", 1f);
+                        m_newsPhotoRaw.material = m_newsPhotoMat;
+                    }
+                }
+                else
+                {
+                    ApplyFallbackArtToNews(paper.art, clipAspect, out photoAspect, out photoCropUv);
+                }
+            }
+            else
+            {
+                ApplyFallbackArtToNews(paper.art, clipAspect, out photoAspect, out photoCropUv);
+            }
+
+            // 赤丸アクセントマーク（対象物がある写真だけ、UV トリミング後の正規化位置で表示）
+            bool showAccent = paper.accentMark != null && paper.accentMark.enabled && m_newsAccentMark != null;
+            if (m_newsAccentMark != null)
+            {
+                m_newsAccentMark.gameObject.SetActive(showAccent);
+                if (showAccent)
+                {
+                    bool useFocus = paper.accentMark.x < 0f || paper.accentMark.x > 1f || paper.accentMark.y < 0f || paper.accentMark.y > 1f;
+                    float vx = Mathf.Clamp01(useFocus ? focusViewport.x : paper.accentMark.x);
+                    float vy = Mathf.Clamp01(useFocus ? focusViewport.y : paper.accentMark.y);
+                    float radius = paper.accentMark.radius > 0.01f ? paper.accentMark.radius : 0.16f;
+                    float diameter = Mathf.Clamp(Mathf.Min(clipW, clipH) * radius * 2f, 52f, 250f);
+
+                    float nx = Mathf.Clamp01((vx - photoCropUv.x) / Mathf.Max(0.01f, photoCropUv.width));
+                    float ny = Mathf.Clamp01((vy - photoCropUv.y) / Mathf.Max(0.01f, photoCropUv.height));
+                    m_newsAccentMark.rectTransform.anchoredPosition = new Vector2(nx * clipW, ny * clipH);
+                    m_newsAccentMark.rectTransform.sizeDelta = new Vector2(diameter, diameter);
+                }
+            }
+
+            // 写真キャプション（写真幅以内・左揃え・空なら非表示）
+            bool hasCaption = !string.IsNullOrWhiteSpace(paper.caption);
+            m_newsCaption.text = hasCaption ? paper.caption.Trim() : "";
+            m_newsCaption.gameObject.SetActive(hasCaption);
+            m_newsCaptionBg.SetActive(hasCaption);
+
+            // 右カラム：囲み記事（空なら枠ごと非表示。号外で囲み記事が無ければ右下の余白を赤い号外スタンプで埋める）
+            string colTitle = string.IsNullOrWhiteSpace(paper.ResolvedColumnTitle) ? "" : paper.ResolvedColumnTitle.Trim();
+            string colBody = string.IsNullOrWhiteSpace(paper.ResolvedColumnBody) ? "" : paper.ResolvedColumnBody.Trim();
+            bool hasColBody = !string.IsNullOrEmpty(colBody);
+            bool hasSub = !string.IsNullOrEmpty(colTitle) || hasColBody;
+            m_newsSubBg.gameObject.SetActive(hasSub);
+
+            bool stampInLowerRight = false;
+            float stampCenterY = NewsBottomY + 130f;
+            if (hasSub)
+            {
+                float subH = hasColBody ? 172f : 58f;
+                m_newsSubHeader.text = string.IsNullOrEmpty(colTitle) ? "囲み記事" : colTitle;
+                if (m_newsColumnLine != null) m_newsColumnLine.gameObject.SetActive(hasColBody);
+                if (m_newsSubBody != null)
+                {
+                    m_newsSubBody.gameObject.SetActive(hasColBody);
+                    m_newsSubBody.text = colBody;
+                }
+                if (m_newsSubBg != null)
+                {
+                    m_newsSubBg.anchoredPosition = new Vector2(NewsRightX, NewsBottomY + subH);
+                    m_newsSubBg.sizeDelta = new Vector2(NewsRightWidth, subH);
+                }
+                if (m_newsBody != null)
+                {
+                    m_newsBody.rectTransform.sizeDelta = new Vector2(NewsRightWidth, Mathf.Max(140f, colTopY - (NewsBottomY + subH + 16f)));
+                }
+            }
+            else if (m_newsBody != null)
+            {
+                m_newsBody.fontSize = NewsBodyFontMax;
+                float bodyPrefH = m_newsBody.GetPreferredValues(m_newsBody.text, NewsRightWidth, colH).y;
+                if (isGogai && bodyPrefH <= colH - 134f)
+                {
+                    stampInLowerRight = true;
+                    m_newsBody.rectTransform.sizeDelta = new Vector2(NewsRightWidth, Mathf.Max(120f, colH - 134f));
+                    float gapTopY = colTopY - Mathf.Max(80f, bodyPrefH) - 14f;
+                    stampCenterY = Mathf.Clamp(Mathf.Lerp(gapTopY, NewsBottomY, 0.44f), NewsBottomY + 96f, gapTopY - 68f);
+                }
+                else
+                {
+                    m_newsBody.rectTransform.sizeDelta = new Vector2(NewsRightWidth, colH);
+                }
+            }
+
+            if (m_newsGogaiStamp != null && m_newsGogaiRect != null)
+            {
+                m_newsGogaiStamp.SetActive(isGogai);
+                if (isGogai)
+                {
+                    if (stampInLowerRight)
+                    {
+                        m_newsGogaiRect.anchoredPosition = new Vector2(NewsRightX + NewsRightWidth * 0.5f, stampCenterY);
+                        m_newsGogaiRect.sizeDelta = new Vector2(316f, 114f);
+                        m_newsGogaiRect.localRotation = Quaternion.Euler(0f, 0f, -9f);
+                    }
+                    else
+                    {
+                        m_newsGogaiRect.anchoredPosition = new Vector2(NewsWidth - NewsMarginX - 74f, -64f);
+                        m_newsGogaiRect.sizeDelta = new Vector2(148f, 58f);
+                        m_newsGogaiRect.localRotation = Quaternion.Euler(0f, 0f, -10f);
+                    }
+                }
+            }
+
+            if (hasCaption && m_newsCaptionLayout != null)
+            {
+                float maxTextW = clipW - 44f;
+                float rawW = m_newsCaption.GetPreferredValues(m_newsCaption.text).x;
+                if (rawW <= maxTextW)
+                {
+                    m_newsCaptionLayout.preferredWidth = -1f;
+                    m_newsCaptionLayout.preferredHeight = -1f;
+                }
+                else
+                {
+                    m_newsCaptionLayout.preferredWidth = maxTextW;
+                    m_newsCaptionLayout.preferredHeight = Mathf.Ceil(m_newsCaption.GetPreferredValues(m_newsCaption.text, maxTextW, 240f).y);
+                }
+                LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)m_newsCaptionBg.transform);
+            }
+        }
+
+        static Rect ComputeCenterCropUvRect(Rect baseUv, float srcAspect, float dstAspect)
+        {
+            if (srcAspect <= 0.01f || dstAspect <= 0.01f) return baseUv;
+            if (dstAspect < srcAspect)
+            {
+                float visW = dstAspect / srcAspect;
+                return new Rect(
+                    baseUv.x + (1f - visW) * 0.5f * baseUv.width,
+                    baseUv.y,
+                    visW * baseUv.width,
+                    baseUv.height);
+            }
+            float visH = srcAspect / dstAspect;
+            return new Rect(
+                baseUv.x,
+                baseUv.y + (1f - visH) * 0.5f * baseUv.height,
+                baseUv.width,
+                visH * baseUv.height);
+        }
+
         public IEnumerator PlayNewspaper(StoryNewspaper paper)
         {
             if (paper == null || string.IsNullOrEmpty(paper.headline)) yield break;
             Build();
             m_bigShowing = true;
 
-            m_newsHeader.text = string.IsNullOrEmpty(paper.header) ? "だるま新聞" : paper.header;
-            m_newsHeadline.text = paper.headline;
-            m_newsBody.text = paper.body;
+            ApplyNewspaperContent(paper);
 
-            // 画像が指定されていなければ、新聞用のイラストをコードで描く（外部オーバーライドも優先）
-            Sprite art = StoryNewspaperArt.Resolve(paper.art, paper.image);
-            m_newsImage.sprite = art;
-            m_newsImage.color = Color.white;
-            m_newsImage.type = Image.Type.Simple;
-            m_newsImage.preserveAspect = true;
-
-            bool hasCaption = !string.IsNullOrEmpty(paper.caption);
-            m_newsCaption.text = hasCaption ? paper.caption : "";
-            m_newsCaption.gameObject.SetActive(hasCaption);
-            m_newsCaptionBg.SetActive(hasCaption);
-
-            // 紙面の隅の小さな囲み記事（最終章など）。subHeader か subBody があれば出す
-            bool hasSub = !string.IsNullOrEmpty(paper.subHeader) || !string.IsNullOrEmpty(paper.subBody);
-            m_newsSubBg.gameObject.SetActive(hasSub);
-            if (hasSub)
-            {
-                m_newsSubHeader.text = string.IsNullOrEmpty(paper.subHeader) ? "囲み記事" : paper.subHeader;
-                m_newsSubBody.text = string.IsNullOrEmpty(paper.subBody) ? "" : paper.subBody;
-            }
-
-            m_newsPanel.anchoredPosition = new Vector2(460f, 0f);
-            m_newsPanel.localRotation = Quaternion.identity;
-            m_newsGroup.alpha = 0f;
-            SetNewspaperPartsAlpha(1f, 1f, 1f);
-            m_newsPanel.gameObject.SetActive(true);
-            if (hasCaption)
-            {
-                // キャプションの文字幅に帯を合わせる（左端が画面外に出ないようにする）
-                m_newsCaption.ForceMeshUpdate();
-                float captionWidth = Mathf.Clamp(m_newsCaption.preferredWidth + 36f, 220f, 1080f);
-                ((RectTransform)m_newsCaptionBg.transform).sizeDelta = new Vector2(captionWidth, 34f);
-                m_newsCaption.rectTransform.sizeDelta = new Vector2(captionWidth - 20f, 30f);
-            }
-
+            UpdateHint("{btn:Submit}：とじる　{btn:Cancel}：スキップ");
             m_hintGroup.gameObject.SetActive(true);
             m_hintGroup.alpha = 1f;
             bool gaugeWasSuppressed = SpecialGaugeHUD.Suppressed;
             SpecialGaugeHUD.Suppressed = true;
-            yield return Fade(m_dim, m_dim.color.a, 0.55f, 0.2f);
-            const float slideSeconds = 0.34f;
-            for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / slideSeconds)
+
+            // 白フラッシュではなく暗転フェード
+            yield return Fade(m_dim, m_dim.color.a, 0.74f, 0.22f);
+
+            // 回転しながらズームインして停止（約 0.5 秒）
+            m_newsPanel.anchoredPosition = new Vector2(-80f, -24f);
+            m_newsPanel.localScale = Vector3.one * 0.24f;
+            m_newsPanel.localRotation = Quaternion.Euler(0f, 0f, -18f);
+            m_newsGroup.alpha = 0f;
+            SetNewspaperPartsAlpha(1f, 1f, 1f);
+            m_newsPanel.gameObject.SetActive(true);
+
+            const float zoomSeconds = 0.50f;
+            float restTiltZ = m_newsIdleTiltSway ? -1.2f : 0f;
+            bool skipped = false;
+            float elapsed = 0f;
+            while (elapsed < zoomSeconds)
             {
-                float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t));
-                m_newsGroup.alpha = u;
-                m_newsPanel.anchoredPosition = Vector2.Lerp(new Vector2(460f, 0f), Vector2.zero, u);
+                if (MenuInput.Cancel())
+                {
+                    skipped = true;
+                    break;
+                }
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / zoomSeconds);
+                float ease = 1f - Mathf.Pow(1f - t, 3f);
+                float scalePop = t < 0.85f ? Mathf.Lerp(0.24f, 1.02f, ease) : Mathf.Lerp(1.02f, 1f, (t - 0.85f) / 0.15f);
+                m_newsGroup.alpha = Mathf.Clamp01(t * 2.2f);
+                m_newsPanel.localScale = Vector3.one * scalePop;
+                m_newsPanel.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(-18f, restTiltZ, ease));
+                m_newsPanel.anchoredPosition = Vector2.Lerp(new Vector2(-80f, -24f), Vector2.zero, ease);
                 yield return null;
             }
             m_newsGroup.alpha = 1f;
+            m_newsPanel.localScale = Vector3.one;
+            m_newsPanel.localRotation = Quaternion.Euler(0f, 0f, restTiltZ);
             m_newsPanel.anchoredPosition = Vector2.zero;
 
-            // 決定で閉じる（B でも閉じる）
-            while (true)
+            // 停止後はゆっくり微揺れ（既定は 0° 水平固定＋上下浮遊・呼吸で細線と縁のジャギーを防ぐ）
+            float idleTime = 0f;
+            if (!skipped)
             {
-                if (MenuInput.Submit() || MenuInput.AnyClick() || MenuInput.Cancel()) break;
-                yield return null;
+                while (true)
+                {
+                    if (MenuInput.Cancel())
+                    {
+                        skipped = true;
+                        break;
+                    }
+                    if (MenuInput.Submit() || MenuInput.AnyClick()) break;
+                    idleTime += Time.unscaledDeltaTime;
+                    float swayRot = m_newsIdleTiltSway
+                        ? restTiltZ + Mathf.Sin(idleTime * 1.15f) * 0.65f
+                        : 0f;
+                    float swayY = Mathf.Sin(idleTime * 0.85f) * 3.5f;
+                    float swayScale = 1f + Mathf.Sin(idleTime * 0.65f) * 0.004f;
+                    m_newsPanel.localRotation = Quaternion.Euler(0f, 0f, swayRot);
+                    m_newsPanel.anchoredPosition = new Vector2(0f, swayY);
+                    m_newsPanel.localScale = Vector3.one * swayScale;
+                    yield return null;
+                }
             }
 
             m_hintGroup.alpha = 0f;
             m_hintGroup.gameObject.SetActive(false);
-            yield return FadeGroup(m_newsGroup, 1f, 0f, 0.2f);
+            UpdateHint(HintText);
+
+            float outSeconds = skipped ? 0.09f : 0.22f;
+            yield return FadeGroup(m_newsGroup, m_newsGroup.alpha, 0f, outSeconds);
             m_newsPanel.gameObject.SetActive(false);
-            m_dim.color = new Color(m_dim.color.r, m_dim.color.g, m_dim.color.b, 0f);
+            m_newsPanel.localScale = Vector3.one;
+            m_newsPanel.localRotation = Quaternion.identity;
+            m_newsPanel.anchoredPosition = Vector2.zero;
+            if (m_newsPhotoRt != null)
+            {
+                StoryNewspaperPhoto.Release(m_newsPhotoRt);
+                m_newsPhotoRt = null;
+            }
+            yield return Fade(m_dim, m_dim.color.a, 0f, outSeconds);
             m_bigShowing = false;
             SpecialGaugeHUD.Suppressed = gaugeWasSuppressed;
         }
 
+        void ApplyStaticPhotoToNews(Sprite sprite, bool applyNewsprintFilter, float clipAspect, out float aspect, out Rect cropUv)
+        {
+            aspect = (float)StoryNewspaperPhoto.PhotoWidth / StoryNewspaperPhoto.PhotoHeight;
+            cropUv = new Rect(0f, 0f, 1f, 1f);
+            if (sprite == null) return;
+            Rect r = sprite.textureRect;
+            if (r.height > 1f) aspect = r.width / r.height;
+            Rect baseUv = new Rect(
+                r.x / sprite.texture.width,
+                r.y / sprite.texture.height,
+                r.width / sprite.texture.width,
+                r.height / sprite.texture.height);
+            cropUv = ComputeCenterCropUvRect(baseUv, aspect, clipAspect);
+
+            if (applyNewsprintFilter && m_newsPhotoMat != null)
+            {
+                m_newsImage.gameObject.SetActive(false);
+                m_newsPhotoRaw.gameObject.SetActive(true);
+                m_newsPhotoRaw.texture = sprite.texture;
+                m_newsPhotoRaw.uvRect = cropUv;
+                m_newsPhotoMat.SetFloat("_ApplyFilter", 1f);
+                m_newsPhotoRaw.material = m_newsPhotoMat;
+            }
+            else
+            {
+                m_newsPhotoRaw.gameObject.SetActive(false);
+                m_newsImage.gameObject.SetActive(true);
+                m_newsImage.sprite = sprite;
+                m_newsImage.color = Color.white;
+            }
+        }
+
+        void ApplyFallbackArtToNews(string artId, float clipAspect, out float aspect, out Rect cropUv)
+        {
+            Sprite art = StoryNewspaperArt.Resolve(artId, null);
+            ApplyStaticPhotoToNews(art, applyNewsprintFilter: false, clipAspect, out aspect, out cropUv);
+        }
+
         void SetNewspaperPartsAlpha(float headlineAlpha, float imageAlpha, float bodyAlpha)
         {
-            if (m_newsHeadlineGroup != null) m_newsHeadlineGroup.alpha = Mathf.Clamp01(headlineAlpha);
-            if (m_newsImageGroup != null) m_newsImageGroup.alpha = Mathf.Clamp01(imageAlpha);
-            if (m_newsCaptionBgGroup != null) m_newsCaptionBgGroup.alpha = Mathf.Clamp01(imageAlpha);
-            if (m_newsCaptionGroup != null) m_newsCaptionGroup.alpha = Mathf.Clamp01(imageAlpha);
-            if (m_newsBodyGroup != null) m_newsBodyGroup.alpha = Mathf.Clamp01(bodyAlpha);
+            float ha = Mathf.Clamp01(headlineAlpha);
+            float ia = Mathf.Clamp01(imageAlpha);
+            float ba = Mathf.Clamp01(bodyAlpha);
+            if (m_newsHeadlineGroup != null) m_newsHeadlineGroup.alpha = ha;
+            if (m_newsSubheadGroup != null) m_newsSubheadGroup.alpha = ha;
+            if (m_newsSubheadBarGroup != null) m_newsSubheadBarGroup.alpha = ha;
+            if (m_newsImageGroup != null) m_newsImageGroup.alpha = ia;
+            if (m_newsCaptionBgGroup != null) m_newsCaptionBgGroup.alpha = ia;
+            if (m_newsCaptionGroup != null) m_newsCaptionGroup.alpha = ia;
+            if (m_newsBodyGroup != null) m_newsBodyGroup.alpha = ba;
+            if (m_newsSubBgGroup != null) m_newsSubBgGroup.alpha = ba;
+            if (m_newsGogaiGroup != null) m_newsGogaiGroup.alpha = ba;
         }
 
         // プロローグ用：自動送り1行表示（Aで全文／即送り、Bでスキップ）
@@ -1728,39 +2694,8 @@ namespace Yurube.Story
             m_bigShowing = true;
             m_skipped = false;
 
-            m_newsHeader.text = string.IsNullOrEmpty(paper.header) ? "だるま新聞（号外）" : paper.header;
-            m_newsHeadline.text = paper.headline;
-            m_newsBody.text = paper.body;
-
-            Sprite art = overridePhoto;
-            if (art == null && !string.IsNullOrEmpty(paper.image)) art = Resources.Load<Sprite>(paper.image);
-            if (art == null) art = StoryNewspaperArt.Create(paper.art);
-            m_newsImage.sprite = art;
-            m_newsImage.color = Color.white;
-            m_newsImage.type = Image.Type.Simple;
-            m_newsImage.preserveAspect = true;
-
-            bool hasCaption = !string.IsNullOrEmpty(paper.caption);
-            m_newsCaption.text = hasCaption ? paper.caption : "";
-            m_newsCaption.gameObject.SetActive(hasCaption);
-            m_newsCaptionBg.SetActive(hasCaption);
-
-            bool hasSub = !string.IsNullOrEmpty(paper.subHeader) || !string.IsNullOrEmpty(paper.subBody);
-            m_newsSubBg.gameObject.SetActive(hasSub);
-            if (hasSub)
-            {
-                m_newsSubHeader.text = string.IsNullOrEmpty(paper.subHeader) ? "囲み記事" : paper.subHeader;
-                m_newsSubBody.text = string.IsNullOrEmpty(paper.subBody) ? "" : paper.subBody;
-            }
-
+            ApplyNewspaperContent(paper, overridePhoto);
             m_newsPanel.gameObject.SetActive(true);
-            if (hasCaption)
-            {
-                m_newsCaption.ForceMeshUpdate();
-                float captionWidth = Mathf.Clamp(m_newsCaption.preferredWidth + 36f, 220f, 1080f);
-                ((RectTransform)m_newsCaptionBg.transform).sizeDelta = new Vector2(captionWidth, 34f);
-                m_newsCaption.rectTransform.sizeDelta = new Vector2(captionWidth - 20f, 30f);
-            }
 
             UpdateHint(HintText);
             m_hintGroup.gameObject.SetActive(true);
@@ -1835,6 +2770,11 @@ namespace Yurube.Story
             {
                 m_newsGroup.alpha = 0f;
                 m_newsPanel.gameObject.SetActive(false);
+                if (m_newsPhotoRt != null)
+                {
+                    StoryNewspaperPhoto.Release(m_newsPhotoRt);
+                    m_newsPhotoRt = null;
+                }
                 m_dim.color = new Color(m_dim.color.r, m_dim.color.g, m_dim.color.b, 0f);
             }
             m_bigShowing = false;

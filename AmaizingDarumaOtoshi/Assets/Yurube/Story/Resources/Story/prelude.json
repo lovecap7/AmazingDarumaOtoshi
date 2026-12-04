@@ -34,11 +34,14 @@
     }
   ],
   "newspaper": {
-    "header": "だるま新聞（号外）",
-    "headline": "元王者候補、競技場で不慮の事故 / 王冠大会は予定どおり閉幕へ",
+    "header": "だるま新聞",
+    "isGogai": true,
+    "headline": "元王者候補、競技場で不慮の事故",
+    "subhead": "王冠大会は予定どおり閉幕へ",
     "body": "王冠大会の決勝戦の最中、競技場で照明が落ちる事故があった。協会は『不慮の事故』と発表し、大会は予定どおり閉幕した。",
     "image": "",
     "art": "prelude",
+    "photoShot": { "preset": "prelude_hammer_spotlight", "prop": "old_hammer" },
     "caption": "8年前 王冠大会 決勝会場"
   }
 }

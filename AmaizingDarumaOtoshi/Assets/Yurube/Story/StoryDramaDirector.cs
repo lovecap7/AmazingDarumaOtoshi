@@ -313,6 +313,7 @@ namespace Yurube.Story
             // ------------------------------------------------------------
             if (!skippedToNews)
             {
+                m_movie.SetPreludeBattleState(StoryMovie.PreludeBattleState.ReadyStance);
                 PreludeSfx.FadeAmbientTo(this, 0.55f, 1.0f);
                 PreludeSfx.PlayBgm(PreludeSfx.LowStringsBgm, 0.55f, true);
 
@@ -361,6 +362,7 @@ namespace Yurube.Story
             Vector3 fatherUpLook = new Vector3(-2.15f, 0.55f, 0f);
             if (!skippedToNews)
             {
+                m_movie.SetPreludeBattleState(StoryMovie.PreludeBattleState.FatherSpeak);
                 PreludeSfx.FadeAmbientTo(this, 0.16f, 0.35f);
                 m_movie.SetPreludeLights(0.65f, 0.26f, 1.65f, 0.18f);
                 // 画面下の会話帯(約18%)に被らないよう、父の足元(y=0)を画面下から約35%以上に収める
@@ -381,6 +383,7 @@ namespace Yurube.Story
                 m_movie.SetPreludeLights(0.78f, 0.34f, 1.80f, 0.20f);
 
                 // [t = -0.5〜0] 父のアップから振りかぶりに合わせて少し引く＋風切り音
+                m_movie.SetPreludeBattleState(StoryMovie.PreludeBattleState.FatherWindup);
                 PreludeSfx.PlayOneShot(PreludeSfx.Whoosh, 0.9f);
                 Vector3 windupEndPos = new Vector3(-2.35f, 1.92f, -6.05f);
                 Vector3 windupEndLook = new Vector3(-2.05f, 0.62f, 0f);
@@ -391,6 +394,7 @@ namespace Yurube.Story
                         if (MenuInput.Cancel()) { skippedToNews = true; break; }
                         w += Time.unscaledDeltaTime;
                         float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(w / windupSec));
+                        m_movie.SetPreludeBattleWindup(u);
                         m_movie.SetPreludeFatherHammerPose(Mathf.Lerp(-0.65f, -1.0f, u));
                         m_movie.SetPreludeCamera(
                             Vector3.Lerp(fatherUpPos, windupEndPos, u),
@@ -403,6 +407,8 @@ namespace Yurube.Story
                 // [t = 0] 父の斜め後ろ・低い位置の中景へカット → 打撃・火花＋輪・FOV+5度パンチ・ヒットストップ0.08s
                 if (!skippedToNews)
                 {
+                    m_movie.SetPreludeBattleState(StoryMovie.PreludeBattleState.FatherStrike);
+                    m_movie.SetPreludeBattleStrikeFollow(1f);
                     m_movie.SetPreludeCamera(strikeCamPos, strikeCamLook, strikeCamFov);
                     m_movie.SetPreludeFatherHammerPose(1.0f);
                     m_movie.ClearPreludeShotTrail();
@@ -458,6 +464,7 @@ namespace Yurube.Story
                 // [t = 0.9] 命中：カメラがだるきんぐの積み木高さに合う・火花＋命中SE＋強め揺れ・ヒットストップ0.10s
                 if (!skippedToNews)
                 {
+                    m_movie.SetPreludeBattleState(StoryMovie.PreludeBattleState.KingHitStagger);
                     m_movie.SetPreludeShotFlight(1f, 720f, false, false);
                     m_movie.SetPreludeCamera(hitCamPos, hitCamLook, hitCamFov);
                     PreludeSfx.PlayOneShot(PreludeSfx.BlockImpact, 1.0f);
@@ -544,6 +551,7 @@ namespace Yurube.Story
                             if (!kingLanded && du >= 1f)
                             {
                                 kingLanded = true;
+                                m_movie.TriggerPreludeKingLandSquash();
                                 m_movie.TriggerPreludeVfx("fx_dust_puff_small", new Vector3(2.3f, 0.12f, 0f), 1.35f);
                                 PreludeSfx.PlayOneShot(PreludeSfx.DustAftermath, 0.9f);
                             }
@@ -586,6 +594,7 @@ namespace Yurube.Story
                 // [t = 3.0〜3.5] 床に落ちた王の顔アップへカット（足元に転がる積み木1個が残る・無音に近い）
                 if (!skippedToNews)
                 {
+                    m_movie.SetPreludeBattleState(StoryMovie.PreludeBattleState.KingShocked);
                     m_movie.SleepPreludeKingBlocks();
                     m_movie.SetPreludeLights(0.58f, 0.28f, 1.55f, 0.10f);
                     m_movie.SetPreludeCamera(kingFaceCamPos, kingFaceCamLook, kingFaceCamFov);

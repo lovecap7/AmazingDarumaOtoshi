@@ -43,11 +43,11 @@ MonoBehaviour:
   m_overrideCpuBlockLimit: 0
   m_vfxCatalog: {fileID: 11400000, guid: 1d183a77f4463cb4d84f987b4a404685, type: 2}
   m_bandHeightRatio: 0.18
-  m_bandColor: {r: 0.043137256, g: 0.043137256, b: 0.078431375, a: 0.6}
+  m_bandColor: {r: 0.039215688, g: 0.039215688, b: 0.07058824, a: 0.78}
   m_bandTopGradientRatio: 0.2
   m_bandTextColor: {r: 0.9607843, g: 0.93333334, b: 0.8627451, a: 1}
   m_bandBodyFontSize: 48
-  m_bandOutlineWidth: 0.15
+  m_bandOutlineWidth: 0.3
   m_bandSideMarginRatio: 0.1
   m_bandSpeakerLineHeight: 3
   m_bandFadeSeconds: 0.15

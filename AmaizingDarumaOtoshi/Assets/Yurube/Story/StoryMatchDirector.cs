@@ -1507,7 +1507,9 @@ namespace Yurube.Story
                         yield return m_dialogue.PlayUnlockBanner("だるきんぐが使えるようになった！", 3.0f);
                     }
 
-                    // だるま新聞
+                    // だるま新聞（白フラッシュを避け、暗転してから表示）
+                    yield return m_movie.FadeToBlack(0.28f);
+                    m_movie.HideViewKeepBlack();
                     yield return m_dialogue.PlayNewspaper(m_chapter.newspaper);
 
                     // クリア保存 → トゥルーエンド限定で実績 story_chapter3 解除
@@ -1536,7 +1538,9 @@ namespace Yurube.Story
                 // 横断幕が掲げられたのを少し見せる
                 if (!string.IsNullOrEmpty(m_chapter.bannerText)) yield return new WaitForSecondsRealtime(1.4f);
 
-                // だるま新聞
+                // だるま新聞（白フラッシュを避け、暗転してから表示）
+                yield return m_movie.FadeToBlack(0.28f);
+                m_movie.HideViewKeepBlack();
                 yield return m_dialogue.PlayNewspaper(m_chapter.newspaper);
 
                 // 新聞まで見終わったら、章クリアの実績とセーブを記録する
