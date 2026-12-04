@@ -44,11 +44,11 @@ MonoBehaviour:
   showInMenu: 1
   prefab: {fileID: 9069936943766670842, guid: 1039ec300b9d4d93beebda1749cfd71a, type: 3}
   ease: 3
-  levelPerk: 5
+  levelPerk: 8
   passiveColor: 0
   passiveCount: 0
-  passiveName: "\u304B\u305F\u3044\u5F3E"
-  passiveText: "\u30EC\u30D9\u30EB2\u304B\u3089\u3001\u6483\u3063\u305F\u7A4D\u307F\u6728\u304C\u58CA\u308C\u306B\u304F\u304F\u306A\u308B"
+  passiveName: "\u843D\u77F3"
+  passiveText: "\u30EC\u30D9\u30EB2\u304B\u3089\u3001\u6BB5\u3092\u843D\u3068\u3057\u305F\u6575\u306E\u305D\u3070\u306B\u5CA9\u304C\u843D\u3061\u3066\u304F\u308B\u3002\u5FC5\u6BBA\u6280\u304C\u5C4A\u304F\u3068\u7815\u3051\u3066\u307E\u308F\u308A\u306E\u6575\u306B\u5F53\u305F\u308B"
   hammerPower: 5
   hammerSpeed: 2
   hammerReach: 3

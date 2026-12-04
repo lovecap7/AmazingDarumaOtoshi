@@ -761,20 +761,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b7e1a2c3d4e5f60718293a4b5c6d7e8f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Yurube.IwadaruSpecial
-  m_countdown: 3
-  m_maxBlocks: 10
-  m_minRadius: 2.5
-  m_maxRadius: 8
-  m_attackRadiusScale: 1.5
-  m_minHeight: 6
-  m_maxHeight: 18
-  m_minRiseTime: 0.45
-  m_maxRiseTime: 0.8
-  m_minFallTime: 0.55
-  m_maxFallTime: 1.4
+  m_countdown: 0.1
+  m_mainRadius: 4.5
+  m_jumpHeight: 5
+  m_riseDuration: 0.25
+  m_fallDuration: 0.2
+  m_meteorSize: 1.3
+  m_effectStrength: 0.6
+  m_aftershockDelay: 0.6
+  m_aftershockRadius: 11
+  m_aftershockBlocks: 3
   m_impactRecovery: 0.45
-  m_minMeteorScale: 1
-  m_maxMeteorScale: 1.8
   m_minDebris: 12
   m_maxDebris: 40
   m_minShakeAmplitude: 0.35
@@ -800,7 +797,6 @@ MonoBehaviour:
   m_rainbowSpeed: 0.5
   m_rainbowEmission: 1.5
   m_shockwaveStartRatio: 0.3
-  m_shockwaveEndRatio: 0.85
   m_shockwaveDuration: 0.5
   m_groundMask:
     serializedVersion: 2

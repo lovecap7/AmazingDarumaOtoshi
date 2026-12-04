@@ -28,6 +28,16 @@ namespace Nakahira
         }
     }
 
+    // ハンマーの薙ぎ払いで壊せる物(いわだるの落石の岩など。suehara)
+    // 薙ぎ払いがこの物の位置を通ったら OnHammerHit が呼ばれる(1回の振りで1回)
+    public interface IHammerBreakable
+    {
+        // 当たり判定の半径(m。ハンマーの届く距離に足す)
+        float HammerRadius { get; }
+        // hammer: 当てたハンマー  owner: その持ち主
+        void OnHammerHit(DarumaHammer hammer, IDarumaAttacker owner);
+    }
+
     // ハンマー同士がかち合った(相殺)ときの情報(DarumaHammer.Clashed)
     public readonly struct HammerClashInfo
     {
@@ -487,6 +497,18 @@ namespace Nakahira
                     if (!TryGetCrossing(block.transform.position, TumikiBlock.kRadius, yaw, prevYaw, out float bearing, out float dist)) continue;
                     m_hitThisSwing.Add(block);
                     HitBlock(block, bearing, dist);
+                    continue;
+                }
+
+                // ハンマーで壊せる物(いわだるの落石の岩など。suehara)
+                var breakable = col.GetComponentInParent<IHammerBreakable>();
+                if (breakable is Component breakableComp)
+                {
+                    if (m_hitThisSwing.Contains(breakableComp)) continue;
+                    Vector3 breakPos = breakableComp.transform.position + Vector3.up * m_sweepHeight;
+                    if (!TryGetCrossing(breakPos, breakable.HammerRadius, yaw, prevYaw, out _, out _)) continue;
+                    m_hitThisSwing.Add(breakableComp);
+                    breakable.OnHammerHit(this, m_owner);
                     continue;
                 }
 

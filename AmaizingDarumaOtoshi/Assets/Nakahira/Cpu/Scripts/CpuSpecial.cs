@@ -539,6 +539,7 @@ namespace Nakahira
             // へびだるの毒沼・だるきんぐのエクスカリバーは積み木 0 個でも撃てる(ほかは 1 個以上)
             // だるきんぐは敵 2 人が一直線に並ぶ位置へ回り込む(ApproachPoint。2026-11-13 中平)
             if (m_ability is HebidaruSpecial || m_ability is DaruKingSpecial) return true;
+            if (m_ability is IwadaruSpecial) return true;   // いわだるも積み木を使わなくなった(2026-12-04 suehara)
             if (c.StackCount <= 0) return false;
             return m_ability is MidaruSpecial || m_ability is IwadaruSpecial;
         }
@@ -628,9 +629,9 @@ namespace Nakahira
         }
 
         // いわだる(隕石):狙う敵(一番積み木を積んでいる敵)が、今撃ったときの円の半径 × MeteorFireRadiusRatio 以内にいるとき
+        // (2026-12-04 suehara: 着地の必殺技になり、積み木 0 個でも撃てる。円は即死の範囲)
         private bool MeteorChance(CpuContext c, IwadaruSpecial iwa)
         {
-            if (c.StackCount <= 0) return false;
             CpuOpponent target = ApproachTarget(c, m_meteorTarget);
             m_meteorTarget = target != null ? target.Player : null;
             if (target == null) return false;

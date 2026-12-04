@@ -6,42 +6,38 @@ using UnityEngine.InputSystem;
 
 namespace Yurube
 {
-    // いわだるの必殺技「いわだる崩し」。
-    // 発動時の積み木数を固定し、3秒のカウントダウン中に攻撃予告円を表示。
-    // その後、積み木をすべて消費して巨大隕石へ変化し、上空から落下して着弾地点の
-    // 敵・積み木をまとめて破壊する。
+    // いわだるの必殺技(2026-12-04 suehara: 着地の必殺技に作り直し)。
+    // 発動すると少しためてから岩になって真上へ跳び、その場へ落ちて着地する。
+    // ・本当たり: 着地した瞬間、自分のまわり(m_mainRadius)の敵は即死。積み木も壊す
+    // ・追撃: 少し遅れて、もっと広い範囲(m_aftershockRadius)に弱い衝撃波。当たった敵は m_aftershockBlocks 段削る
+    // 積み木の数で強さは変わらず、発動しても自分の積み木は減らない(前は積み木を全部使って大きさが変わった)
     [RequireComponent(typeof(DarumaCharacter))]
     public class IwadaruSpecial : MonoBehaviour, ISpecialAbility, INetSpecial
     {
         [Header("必殺技")]
-        [Tooltip("発動前のカウントダウン(秒)")]
-        [SerializeField, Min(0.1f)] float m_countdown = 3.0f;
-        [Tooltip("性能計算に使う最大積み木数")]
-        [SerializeField, Min(1)] int m_maxBlocks = 10;
-        [Tooltip("積み木1個のときの攻撃半径(m)")]
-        [SerializeField, Min(0.1f)] float m_minRadius = 2.5f;
-        [Tooltip("最大積み木数のときの攻撃半径(m)")]
-        [SerializeField, Min(0.1f)] float m_maxRadius = 8.0f;
-        [Tooltip("攻撃半径の全体倍率(予告円・実判定の両方に適用)")]
-        [SerializeField, Min(0.1f)] float m_attackRadiusScale = 1.5f;
-        [Tooltip("積み木1個のときの上昇高度(m)")]
-        [SerializeField, Min(0.1f)] float m_minHeight = 6.0f;
-        [Tooltip("最大積み木数のときの上昇高度(m)")]
-        [SerializeField, Min(0.1f)] float m_maxHeight = 18.0f;
-        [Tooltip("積み木1個のときの上昇時間(秒)")]
-        [SerializeField, Min(0.05f)] float m_minRiseTime = 0.45f;
-        [Tooltip("最大積み木数のときの上昇時間(秒)")]
-        [SerializeField, Min(0.05f)] float m_maxRiseTime = 0.80f;
-        [Tooltip("積み木1個のときの落下時間(秒)")]
-        [SerializeField, Min(0.05f)] float m_minFallTime = 0.55f;
-        [Tooltip("最大積み木数のときの落下時間(秒)")]
-        [SerializeField, Min(0.05f)] float m_maxFallTime = 1.40f;
-        [Tooltip("着弾後の硬直時間(秒)")]
+        [Tooltip("跳ぶ前のため(秒)")]
+        [SerializeField, Min(0.0f)] float m_countdown = 0.1f;
+        [Tooltip("本当たり(即死)の半径(m)")]
+        [SerializeField, Min(0.1f)] float m_mainRadius = 4.5f;
+        [Tooltip("跳ぶ高さ(m)")]
+        [SerializeField, Min(0.1f)] float m_jumpHeight = 5.0f;
+        [Tooltip("跳び上がる時間(秒)")]
+        [SerializeField, Min(0.05f)] float m_riseDuration = 0.25f;
+        [Tooltip("落ちる時間(秒)")]
+        [SerializeField, Min(0.05f)] float m_fallDuration = 0.2f;
+        [Tooltip("岩の大きさ")]
+        [SerializeField, Min(0.1f)] float m_meteorSize = 1.3f;
+        [Tooltip("着地の演出の強さ(0〜1。揺れ・光・岩片の量)")]
+        [SerializeField, Range(0.0f, 1.0f)] float m_effectStrength = 0.6f;
+        [Header("追撃(衝撃波)")]
+        [Tooltip("着地から追撃までの時間(秒)")]
+        [SerializeField, Min(0.0f)] float m_aftershockDelay = 0.6f;
+        [Tooltip("追撃の半径(m)")]
+        [SerializeField, Min(0.1f)] float m_aftershockRadius = 11.0f;
+        [Tooltip("追撃で削る段数(首だけの敵は脱落)")]
+        [SerializeField, Min(1)] int m_aftershockBlocks = 3;
+        [Tooltip("着地後の硬直時間(秒)")]
         [SerializeField, Min(0f)] float m_impactRecovery = 0.45f;
-        [Tooltip("積み木1個のときの隕石の大きさ")]
-        [SerializeField, Min(0.1f)] float m_minMeteorScale = 1.0f;
-        [Tooltip("最大積み木数のときの隕石の大きさ")]
-        [SerializeField, Min(0.1f)] float m_maxMeteorScale = 1.8f;
         [Tooltip("着弾時に飛び散る岩の最小数")]
         [SerializeField, Min(1)] int m_minDebris = 12;
         [Tooltip("着弾時に飛び散る岩の最大数")]
@@ -93,8 +89,6 @@ namespace Yurube
         [SerializeField] float m_rainbowEmission = 1.5f;
         [Tooltip("衝撃波リング開始半径(クレーター半径比)")]
         [SerializeField, Range(0.3f, 1.0f)] float m_shockwaveStartRatio = 0.3f;
-        [Tooltip("衝撃波リング終了半径(ステージ半径比)")]
-        [SerializeField, Range(0.8f, 1.0f)] float m_shockwaveEndRatio = 0.85f;
         [Tooltip("衝撃波リングの持続時間(秒)")]
         [SerializeField, Range(0.4f, 0.6f)] float m_shockwaveDuration = 0.5f;
         [Tooltip("予告円を投影する地面のレイヤー")]
@@ -137,6 +131,7 @@ namespace Yurube
         Vector3 m_targetPosition;
         bool m_hideCharacter;
         bool m_impactApplied;
+        bool m_aftershockApplied;   // 追撃を出したか(suehara)
         float m_impactFlashUntil;
         float m_impactFlashStrength;
         float m_impactFlashDuration;
@@ -152,6 +147,8 @@ namespace Yurube
         Material m_warningMaterial;
         LineRenderer m_warningLine;
         Material m_warningLineMaterial;
+        // 追撃の範囲の予告(外側のうすい輪。suehara)
+        LineRenderer m_aftershockLine;
         GameObject m_meteor;
         Material m_meteorRockMaterial;
         Material m_meteorTrailMaterial;
@@ -164,6 +161,10 @@ namespace Yurube
         public bool IsActive => m_state != State.Idle;
         public int LastBlocks => m_snapshotBlocks;
         public float AttackRadius => m_attackRadius;
+        // 追撃(段削り)の半径(suehara)
+        public float AftershockRadius => m_aftershockRadius;
+        // 着地のあと、追撃がまだ出ていないか(suehara)
+        public bool AftershockPending => m_state == State.Impact && !m_aftershockApplied;
         public Vector3 DebugCenter => m_character != null
             ? (m_state == State.Countdown ? m_character.transform.position : m_targetPosition)
             : m_targetPosition;
@@ -177,11 +178,11 @@ namespace Yurube
             {
                 switch (m_state)
                 {
-                    case State.Countdown: return "予告カウントダウン";
-                    case State.Rising: return "上昇中";
+                    case State.Countdown: return "ため";
+                    case State.Rising: return "跳び上がり中";
                     case State.CutIn: return "カットイン中";
                     case State.Falling: return "落下中";
-                    case State.Impact: return "着弾硬直";
+                    case State.Impact: return m_aftershockApplied ? "着地硬直" : "追撃待ち";
                     default: return "待機";
                 }
             }
@@ -195,21 +196,23 @@ namespace Yurube
                     case State.Countdown: return Mathf.Max(0.0f, m_countdown - m_stateTime);
                     case State.Rising: return Mathf.Max(0.0f, m_riseTime - m_stateTime);
                     case State.Falling: return Mathf.Max(0.0f, m_fallTime - m_stateTime);
-                    case State.Impact: return Mathf.Max(0.0f, m_impactRecovery - m_stateTime);
+                    case State.Impact: return Mathf.Max(0.0f, ImpactDuration - m_stateTime);
                     default: return 0.0f;
                 }
             }
         }
 
+        // 着地してから終わるまで(硬直と追撃の遅い方。suehara)
+        float ImpactDuration => Mathf.Max(m_impactRecovery, m_aftershockDelay);
+
         // ---- CPU が予告円を避けるための読み取り用(中平追加。動きには関係しない) ----
         // 発動したキャラクター(隕石はこのキャラクターには当たらない)
         public DarumaCharacter Caster => m_character;
-        // 積み木 blocks 個で撃ったときの予告円の半径(m。TryActivate と同じ計算)
+        // 積み木 blocks 個で撃ったときの予告円(即死)の半径(m)
+        // (suehara: 積み木の数で変わらなくなった。引数は前と同じ形のまま残している)
         public float PredictRadius(int blocks)
         {
-            int n = Mathf.Clamp(blocks, 1, m_maxBlocks);
-            float t = m_maxBlocks > 1 ? Mathf.InverseLerp(1.0f, m_maxBlocks, n) : 1.0f;
-            return Mathf.Lerp(m_minRadius, m_maxRadius, t) * Mathf.Max(0.1f, m_attackRadiusScale);
+            return m_mainRadius;
         }
         // 予告円が出ていて、これから隕石が落ちるか(カウントダウン〜落下中)
         public bool IsThreatening => m_state == State.Countdown || m_state == State.Rising
@@ -279,7 +282,13 @@ namespace Yurube
 
                 case State.Impact:
                     m_stateTime += dt;
-                    if (m_stateTime >= m_impactRecovery) EndSpecial();
+                    // 少し遅れて追撃の衝撃波(suehara)
+                    if (!m_aftershockApplied && m_stateTime >= m_aftershockDelay)
+                    {
+                        m_aftershockApplied = true;
+                        ApplyAftershock();
+                    }
+                    if (m_stateTime >= ImpactDuration) EndSpecial();
                     break;
             }
 
@@ -315,40 +324,38 @@ namespace Yurube
         {
             if (m_state != State.Idle) return false;
             if (m_gauge == null || !m_gauge.IsFull) return false;
-            if (m_character == null || m_character.Stack == null || m_character.Stack.Count == 0) return false;
+            // suehara: 積み木を使わなくなったので、首だけでも撃てる
+            if (m_character == null) return false;
             if (!m_character.CanBeAffected) return false;
             if (m_character.Hammer != null && m_character.Hammer.IsBusy) return false;
 
-            int blocks = m_character.Stack.Count;
+            int blocks = m_character.Stack != null ? m_character.Stack.Count : 0;
             m_gauge.Consume();
             // ネット対戦用(suehara): クライアントでも予告円・カウントダウンを出す(積み木の数で大きさが決まる)
             SpecialNet.Send(m_character, this, kNetActivate, new float[] { blocks });
             BeginActivate(blocks);
 
             if (m_logSpecial)
-                Debug.Log($"[いわだる] 必殺技『いわだる崩し』発動: 積み木{m_snapshotBlocks}個 半径{m_attackRadius:F1}m 高度{m_meteorHeight:F1}m", this);
+                Debug.Log($"[いわだる] 必殺技発動: 即死半径{m_attackRadius:F1}m 追撃半径{m_aftershockRadius:F1}m({m_aftershockBlocks}段削り)", this);
             return true;
         }
 
-        // 大きさを決めて予告(カウントダウン)を始める(ホストとクライアントで同じ)
+        // 予告(ため)を始める(ホストとクライアントで同じ)
+        // suehara: 大きさは積み木の数で変えず、いつも同じ
         void BeginActivate(int blocks)
         {
-            m_snapshotBlocks = Mathf.Clamp(blocks, 1, m_maxBlocks);
-            float t = m_maxBlocks > 1
-                ? Mathf.InverseLerp(1.0f, m_maxBlocks, m_snapshotBlocks)
-                : 1.0f;
-
-            m_blockFactor = t;
-            m_attackRadius = Mathf.Lerp(m_minRadius, m_maxRadius, t)
-                * Mathf.Max(0.1f, m_attackRadiusScale);
-            m_meteorHeight = Mathf.Lerp(m_minHeight, m_maxHeight, t);
-            m_riseTime = Mathf.Lerp(m_minRiseTime, m_maxRiseTime, t);
-            m_fallTime = Mathf.Lerp(m_minFallTime, m_maxFallTime, t);
-            m_meteorScale = Mathf.Lerp(m_minMeteorScale, m_maxMeteorScale, t);
+            m_snapshotBlocks = Mathf.Max(0, blocks);
+            m_blockFactor = m_effectStrength;
+            m_attackRadius = m_mainRadius;
+            m_meteorHeight = m_jumpHeight;
+            m_riseTime = m_riseDuration;
+            m_fallTime = m_fallDuration;
+            m_meteorScale = m_meteorSize;
 
             m_state = State.Countdown;
             m_stateTime = 0.0f;
             m_impactApplied = false;
+            m_aftershockApplied = false;
             m_hideCharacter = false;
             m_impactFlashUntil = 0.0f;
             m_targetPosition = m_character.transform.position;
@@ -377,7 +384,7 @@ namespace Yurube
             m_apexY = m_groundY + m_meteorHeight;
 
             // 予告円はカットイン後・落下中も着弾まで表示し続ける
-            ConsumeAllBlocks();
+            // suehara: 自分の積み木は使わない(前は ConsumeAllBlocks で全部消していた)
             SetCharacterHidden(true);
             // ネット対戦用(suehara): クライアントの体は表示専用(物理を動かさない)
             if (!SpecialNet.IsClient) m_character.SetSuspended(true);
@@ -465,8 +472,58 @@ namespace Yurube
                     m_character.Teleport(new Vector3(m_targetPosition.x, m_groundY, m_targetPosition.z), 0.0f);
                     m_character.Rigidbody.linearVelocity = Vector3.zero;
                 }
-                m_character.SetInvincible(m_impactRecovery + 0.3f);
+                m_character.SetInvincible(ImpactDuration + 0.3f);
             }
+        }
+
+        // 追撃: 広い範囲の衝撃波。当たった敵の積み木を m_aftershockBlocks 段削る(suehara)
+        void ApplyAftershock()
+        {
+            Vector3 center = new Vector3(m_targetPosition.x, m_groundY, m_targetPosition.z);
+            if (m_aftershockLine != null) m_aftershockLine.enabled = false;
+
+            // 見た目(ホストとクライアントで同じ)
+            float stageRadius = GetStageRadius(m_targetPosition);
+            IwaShockwaveRing.Spawn(center, stageRadius, m_attackRadius, m_aftershockRadius, m_shockwaveDuration);
+            IwaDustEffect.Spawn(center, m_aftershockRadius * 0.6f);
+            var camera = Camera.main;
+            var shake = camera != null ? camera.GetComponent<CameraShake>() : null;
+            if (shake != null) shake.Shake(new CameraShake.ShakeSettings(m_minShakeAmplitude, 0.35f));
+
+            // 段を削るのはホストだけ(ネット対戦のクライアントは見た目だけ)
+            if (SpecialNet.IsClient) return;
+            int hits = 0;
+            float launchSpeed = m_character.Hammer != null && m_character.Hammer.Params != null
+                ? m_character.Hammer.Params.SweepLaunchSpeed : 30.0f;
+            foreach (var other in FindObjectsByType<DarumaCharacter>(FindObjectsInactive.Exclude))
+            {
+                if (other == null || other == m_character || other.IsEliminated || other.IsInvincible) continue;
+                if (DarumaMatch.AreFriends(m_character, other)) continue;   // チーム戦: 味方には当たらない
+                Vector3 d = other.transform.position - center;
+                if (Mathf.Abs(d.y) > 3.0f) continue;   // 段差の上下で別の階にいる相手には当てない
+                d.y = 0.0f;
+                if (d.magnitude > m_aftershockRadius + DarumaCharacter.kBodyRadius) continue;
+
+                Vector3 dir = d.sqrMagnitude > 0.0001f ? d.normalized : m_character.transform.forward;
+                // 1段目はハンマーと同じ当たり方(首だけなら脱落)。残りの段はその場で壊す
+                bool hadBlocks = other.Stack != null && other.Stack.Count > 0;
+                if (!other.KnockBottom(dir, launchSpeed, m_character, out _)) continue;
+                if (hadBlocks)
+                {
+                    for (int i = 1; i < m_aftershockBlocks && other.Stack.Count > 0; i++)
+                    {
+                        var block = other.Stack.RemoveAt(0);
+                        if (block != null) block.Break(dir * 3.0f + Vector3.up * 2.0f, 0.0f, 0.0f);
+                    }
+                }
+                m_character.OnDealtDamage();
+                other.StartHitStop(0.08f, 0.1f, 0.1f);
+                hits++;
+            }
+            if (m_logSpecial) Debug.Log($"[いわだる] 追撃: {hits}人に当たった", this);
+
+            // パッシブ「落石」の岩が追撃の範囲にあれば砕けて、まわりの敵の段をさらに1段落とす(suehara)
+            IwaRockfall.Shatter(m_character, center, m_aftershockRadius, LevelParams.Instance.perkRockBlastRadius);
         }
 
         void ApplyImpact()
@@ -474,6 +531,9 @@ namespace Yurube
             // ネット対戦用(suehara): 倒す・積み木を壊すのはホストだけ(クライアントは見た目だけ)
             if (!SpecialNet.IsClient) ApplyImpactDamage();
             ApplyImpactVisuals();
+            // パッシブ「落石」の岩が本当たりの範囲にあれば、着地の瞬間に砕けて連鎖する(suehara)
+            // (範囲の外で追撃の範囲の中の岩は、追撃で砕ける)
+            IwaRockfall.Shatter(m_character, m_targetPosition, m_attackRadius, LevelParams.Instance.perkRockBlastRadius);
         }
 
         void ApplyImpactDamage()
@@ -528,6 +588,8 @@ namespace Yurube
                 // チーム戦:味方に積まれている積み木は壊さない(中平)
                 if (block.CurrentState == TumikiBlock.State.Stacked
                     && DarumaMatch.AreFriends(m_character, block.GetComponentInParent<DarumaCharacter>())) continue;
+                // 自分の積み木は壊さない(suehara: 積み木を使わなくなったので、着地しても自分の段は残る)
+                if (IsOwnStackBlock(block)) continue;
 
                 RemoveBlockFromStack(block);
                 block.Break(Vector3.up * 2.0f, 0.0f, 0.0f);
@@ -575,11 +637,12 @@ namespace Yurube
                 0.8f, stageRadius * 0.45f);
             float craterDepth = craterRadius * m_craterDepthRatio;
 
+            // suehara: 着地の輪は即死の範囲まで(広い輪は追撃で出す)
             IwaShockwaveRing.Spawn(
                 m_targetPosition,
                 stageRadius,
                 craterRadius * m_shockwaveStartRatio,
-                stageRadius * m_shockwaveEndRatio,
+                m_attackRadius * 1.1f,
                 m_shockwaveDuration);
 
             IwaImpactHitStop.Spawn(m_hitStopDuration, m_hitStopTimeScale);
@@ -762,6 +825,17 @@ namespace Yurube
                     block.Consume();
                 }
             }
+        }
+
+        // 自分に積んである積み木か(suehara)
+        bool IsOwnStackBlock(TumikiBlock block)
+        {
+            if (m_character == null || m_character.Stack == null) return false;
+            for (int i = 0; i < m_character.Stack.Count; i++)
+            {
+                if (m_character.Stack.Get(i) == block) return true;
+            }
+            return false;
         }
 
         void RemoveBlockFromStack(TumikiBlock block)
@@ -1002,6 +1076,21 @@ namespace Yurube
                     m_warningLineMaterial.SetColor("_BaseColor", m_warningColor);
                 m_warningLine.sharedMaterial = m_warningLineMaterial;
             }
+
+            // 追撃の範囲(外側のうすい輪。suehara)
+            var outerObject = new GameObject("IwadaruAftershockOutline");
+            m_aftershockLine = outerObject.AddComponent<LineRenderer>();
+            m_aftershockLine.useWorldSpace = true;
+            m_aftershockLine.loop = true;
+            m_aftershockLine.positionCount = 96;
+            m_aftershockLine.widthMultiplier = 0.08f;
+            m_aftershockLine.alignment = LineAlignment.View;
+            Color outer = new Color(1.0f, 0.65f, 0.15f, 0.55f);
+            m_aftershockLine.startColor = outer;
+            m_aftershockLine.endColor = outer;
+            m_aftershockLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            m_aftershockLine.receiveShadows = false;
+            m_aftershockLine.sharedMaterial = m_warningLineMaterial;
         }
 
         void UpdateWarning()
@@ -1033,6 +1122,18 @@ namespace Yurube
                         Mathf.Sin(angle) * m_attackRadius));
                 }
             }
+
+            if (m_aftershockLine != null && m_aftershockLine.enabled)
+            {
+                Vector3 center = new Vector3(position.x, ground + 0.08f, position.z);
+                int n = m_aftershockLine.positionCount;
+                for (int i = 0; i < n; i++)
+                {
+                    float angle = i * Mathf.PI * 2.0f / n;
+                    m_aftershockLine.SetPosition(i, center + new Vector3(
+                        Mathf.Cos(angle) * m_aftershockRadius, 0.0f, Mathf.Sin(angle) * m_aftershockRadius));
+                }
+            }
         }
 
         float GetGroundY(Vector3 position)
@@ -1056,6 +1157,8 @@ namespace Yurube
             if (m_warningMaterial != null) Destroy(m_warningMaterial);
             if (m_warningLine != null) Destroy(m_warningLine.gameObject);
             if (m_warningLineMaterial != null) Destroy(m_warningLineMaterial);
+            if (m_aftershockLine != null) Destroy(m_aftershockLine.gameObject);
+            m_aftershockLine = null;
             m_warning = null;
             m_warningMaterial = null;
             m_warningLine = null;
@@ -1262,12 +1365,14 @@ namespace Yurube
             }
 
             // 試合中だけゲージを表示(ラボはラボUI側で表示する)
+            // suehara: ためが1秒より短いときは、カウントダウンの数字を出さない
+            bool showCount = m_state == State.Countdown && m_countdown >= 1.0f;
             SpecialGaugeHUD.Draw(m_gauge, m_character,
-                m_state == State.Countdown
+                showCount
                     ? $"METEOR {Mathf.Max(1, Mathf.CeilToInt(m_countdown - m_stateTime))}"
                     : null);
 
-            if (m_state != State.Countdown) return;
+            if (!showCount) return;
 
             EnsureStyles();
             int count = Mathf.Max(1, Mathf.CeilToInt(m_countdown - m_stateTime));

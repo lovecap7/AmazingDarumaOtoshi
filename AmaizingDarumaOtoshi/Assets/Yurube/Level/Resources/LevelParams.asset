@@ -22,8 +22,13 @@ MonoBehaviour:
   perkSlowSeconds: 2
   perkStamina: 0.25
   perkShotDurability: 1
-  perkZigzagBase: 120
-  perkZigzagPerLevel: 40
+  perkRockLifetime: 8
+  perkRockLifetimePerLevel: 2
+  perkRockMaxCount: 2
+  perkRockBlastRadius: 4
+  perkZigzagAngleBase: 35
+  perkZigzagAnglePerLevel: 13
   perkZigzagInterval: 0.18
   perkReach: 0.1
+  perkMoveSpeed: 0.05
   showLevel: 1

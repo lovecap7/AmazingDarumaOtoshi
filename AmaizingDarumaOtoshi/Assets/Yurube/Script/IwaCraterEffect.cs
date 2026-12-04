@@ -342,6 +342,9 @@ namespace Yurube
 
         public static Mesh GetRockMesh(int index)
         {
+            // 再生を止めると作ったメッシュは消えるが、このリストは次の再生まで残る(スクリプトを読み直さない設定のとき)。
+            // 消えたメッシュを返すと岩が見えなくなるので、作り直す(suehara)
+            s_cachedRockMeshes.RemoveAll(m => m == null);
             while (s_cachedRockMeshes.Count < 6)
                 s_cachedRockMeshes.Add(CreateRockMesh());
             return s_cachedRockMeshes[Mathf.Abs(index) % s_cachedRockMeshes.Count];

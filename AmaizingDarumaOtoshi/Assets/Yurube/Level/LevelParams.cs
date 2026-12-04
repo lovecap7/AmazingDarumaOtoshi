@@ -36,6 +36,15 @@ namespace Yurube
         [Min(0f)] public float perkStamina = 0.25f;
         [Tooltip("いわだる：撃った弾の耐久値を足す数（ほかの積み木に何回当たっても壊れずに進むか）")]
         [Min(0)] public int perkShotDurability = 1;
+        // いわだるの落石(2026-12-04 suehara。IwaRockfall)
+        [Tooltip("いわだる：Lv2 で、落ちてきた岩が残る時間（秒）")]
+        [Min(1f)] public float perkRockLifetime = 8f;
+        [Tooltip("いわだる：1レベルごとに足す、岩が残る時間（秒）。Lv5 = 基本 + 3回分")]
+        [Min(0f)] public float perkRockLifetimePerLevel = 2f;
+        [Tooltip("いわだる：Lv2 で同時に置ける岩の数。1レベルごとに1つ増える（Lv5 = この数 + 3）")]
+        [Min(1)] public int perkRockMaxCount = 2;
+        [Tooltip("いわだる：必殺技の追撃で岩が砕けたとき、段を落とす範囲（岩からの半径 m）")]
+        [Min(0.1f)] public float perkRockBlastRadius = 4f;
         [Tooltip("へびだる：Lv2 の、撃った弾のジグザグの角度（度。撃った向きから左右へこの角度で折れ曲がる。大きいほど横に大きく振れる）")]
         [Range(0f, 85f)] public float perkZigzagAngleBase = 35f;
         [Tooltip("へびだる：1レベルごとに足すジグザグの角度（度）。Lv5 = 基本 + 3回分")]
@@ -44,6 +53,8 @@ namespace Yurube
         [Min(0.02f)] public float perkZigzagInterval = 0.09f;
         [Tooltip("だるきんぐ：リーチを伸ばす割合")]
         [Min(0f)] public float perkReach = 0.1f;
+        [Tooltip("だるまおとし：移動速度をさらに上げる割合(2026-12-04 suehara。仮)")]
+        [Min(0f)] public float perkMoveSpeed = 0.05f;
 
         [Header("表示")]
         [Tooltip("頭の上に「Lv2」を出す")]

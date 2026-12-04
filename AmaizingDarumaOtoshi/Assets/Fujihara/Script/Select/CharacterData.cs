@@ -15,6 +15,8 @@ public enum LevelPerk
     ShotDurability,  // いわだる：撃った弾の耐久値
     Zigzag,          // へびだる：撃った弾の蛇行の振れ幅
     Reach,           // だるきんぐ：リーチ
+    Rockfall,        // いわだる：段を落とした敵のそばに岩が落ちてくる（2026-12-04 suehara。ShotDurability から変更）
+    MoveSpeed,       // だるまおとし：移動速度がさらに上がる（2026-12-04 suehara。仮）
 }
 
 // キャラクター1体分のデータ。Project ウィンドウで右クリック → Create → Daruma → Character で作り、

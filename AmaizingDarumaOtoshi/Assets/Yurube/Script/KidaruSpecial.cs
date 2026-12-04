@@ -40,6 +40,8 @@ namespace Yurube
         [SerializeField] float m_quakeDuration = 5.0f;
         [Tooltip("衝撃波の半径(m)。この中の敵は空中にいても1段削られる")]
         [SerializeField] float m_quakeRadius = 5.0f;
+        [Tooltip("発動した瞬間に1回だけ出す衝撃波の半径(m)。0 なら出さない(suehara)")]
+        [SerializeField] float m_openingQuakeRadius = 7.0f;
         [SerializeField] Color m_quakeCutInColor = new Color(1.0f, 0.8f, 0.2f);
 
         DarumaCharacter m_character;
@@ -228,6 +230,13 @@ namespace Yurube
             // 発動する前から跳んでいた分では出さない(発動のあと跳んで着地したら出る)
             m_quakeJumping = false;
             SpecialCutIn.Show(m_quakeName, m_quakeCutInColor, null, m_character, null, LastBlocks);
+
+            // 発動した瞬間に、少し広めの衝撃波を1回だけ出す(suehara)。当たり判定はホストだけ(クライアントは輪だけ)
+            if (m_openingQuakeRadius > 0.0f)
+            {
+                int hits = KidaruQuake.Emit(m_character, m_openingQuakeRadius);
+                if (m_logSpecial && !SpecialNet.IsClient) Debug.Log($"[きだる] 発動の衝撃波 ({hits}人に命中)", this);
+            }
         }
 
         //========================================
