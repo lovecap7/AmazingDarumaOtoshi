@@ -55,6 +55,13 @@ namespace Nakahira
             set => m_params = value;
         }
 
+        // ストーリー用(Yurube): 特定の相手だけを狙う指定（通常対戦では null）
+        public MatchPlayer ForcedTarget
+        {
+            get => m_context.ForcedTarget;
+            set => m_context.ForcedTarget = value;
+        }
+
         // 今の状態の名前(デバッグ表示用。なければ空。幽霊のときは幽霊の動き)
         public string StateName => m_current != null ? m_current.Name : m_lastGhost != null ? "幽霊:" + GhostAction : "";
         // 幽霊のときの動き(デバッグ表示用)

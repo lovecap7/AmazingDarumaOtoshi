@@ -137,6 +137,11 @@ namespace Yurube.Story
 
         // 第1章以降：実際のステージを撮るカットシーン
         bool m_stageMode;
+        bool m_stageConvBuilt;
+        Transform m_stageConvRoot;
+        string m_currentStageShotKey;
+        readonly Dictionary<string, Member> m_stageMembers = new Dictionary<string, Member>();
+        readonly List<GameObject> m_hiddenMatchVisuals = new List<GameObject>();
         Transform m_runner;
         Vector3 m_runnerHome, m_runnerA, m_runnerB;
         Quaternion m_runnerHomeRot;
@@ -328,6 +333,7 @@ namespace Yurube.Story
             RestorePreludeSceneLighting();
             StoryData.EventPlayed -= OnStoryEventPlayed;
             RestoreRunner();
+            CleanupStageConversationCast();
             if (m_camera != null) m_camera.targetTexture = null;
             RenderTexture.active = null;
             if (m_rt != null)
@@ -336,6 +342,7 @@ namespace Yurube.Story
                 Destroy(m_rt);
             }
             if (m_root != null) Destroy(m_root.gameObject);
+            if (m_stageConvRoot != null) Destroy(m_stageConvRoot.gameObject);
             if (m_venueRoot != null) Destroy(m_venueRoot.gameObject);
             if (m_arenaRoot != null) Destroy(m_arenaRoot.gameObject);
             if (m_ch4SetRoot != null) Destroy(m_ch4SetRoot.gameObject);
@@ -2050,6 +2057,7 @@ namespace Yurube.Story
             StopDialogueFade();
             SetRoomMembersVisible(true);
             RestoreRunner();
+            CleanupStageConversationCast();
             m_stageMode = false;
             m_venueMode = false;
             m_finalMode = false;
@@ -2100,6 +2108,7 @@ namespace Yurube.Story
             StopDialogueFade();
             SetRoomMembersVisible(true);
             RestoreRunner();
+            CleanupStageConversationCast();
             m_stageMode = false;
             m_venueMode = false;
             m_finalMode = false;
@@ -2233,6 +2242,7 @@ namespace Yurube.Story
             StopTouchOldHammer(true);
             StopDialogueFade();
             ClearAllLookAt(immediate: false);
+            if (m_stageMode) CleanupStageConversationCast();
             m_dollShakeStart = -1f;
             if (m_doll != null) m_doll.localRotation = Quaternion.identity;
             SetDarkMood(false);
@@ -3385,7 +3395,11 @@ namespace Yurube.Story
             }
             if (line != null && !string.IsNullOrEmpty(line.shot))
             {
-                if (m_venueMode)
+                if (m_stageMode)
+                {
+                    ApplyStageConversationShot(line.shot, line.speaker, immediate: false);
+                }
+                else if (m_venueMode)
                 {
                     if (TryResolveSpeakerFromShot(line.shot, out string shotSpeaker))
                         FocusVenueSpeaker(shotSpeaker);
@@ -3411,7 +3425,12 @@ namespace Yurube.Story
                 else ApplyDialogueCue(line.cue);
                 if (m_arenaMode) return;
             }
-            if (m_venueMode || m_finalMode)
+            if (m_stageMode)
+            {
+                string spk = line != null && !line.direction ? line.speaker : null;
+                FocusStageConversationSpeaker(spk, immediate: false);
+            }
+            else if (m_venueMode || m_finalMode)
             {
                 FocusSpeaker(line != null ? line.speaker : null);
             }
@@ -3421,6 +3440,7 @@ namespace Yurube.Story
 
         Dictionary<string, Member> ActiveDialogueMemberDict()
         {
+            if (m_stageMode) return m_stageMembers;
             return m_venueMode ? m_venueMembers : m_roomMembers;
         }
 
@@ -3435,6 +3455,10 @@ namespace Yurube.Story
         void ClearAllLookAt(bool immediate)
         {
             foreach (var kv in m_roomMembers)
+            {
+                if (kv.Value != null && kv.Value.lookAt != null) kv.Value.lookAt.ClearTarget(immediate);
+            }
+            foreach (var kv in m_stageMembers)
             {
                 if (kv.Value != null && kv.Value.lookAt != null) kv.Value.lookAt.ClearTarget(immediate);
             }
@@ -3918,14 +3942,125 @@ namespace Yurube.Story
             }
         }
 
-        // 会話の背景にする（実際のステージをゆっくり寄る）
+        // 第1章の会話用キャスト定義（キャラIDから立ち位置・専用カメラを引く。Stage23 のせり上がり塀 |x|>=2.85 を避けた中央フラット領域）
+        readonly struct StageCastSlot
+        {
+            public readonly string Id;
+            public readonly Vector3 Position;
+            public readonly float Yaw;
+            public readonly Nakahira.TumikiColor TumikiColor;
+            public readonly Color FallbackColor;
+            public readonly Vector3 CamPos;
+            public readonly Vector3 CamLookOffset;
+            public readonly float Fov;
+
+            public StageCastSlot(string id, Vector3 pos, float yaw, Nakahira.TumikiColor tumikiColor, Color fallbackColor,
+                                 Vector3 camPos, Vector3 camLookOffset, float fov)
+            {
+                Id = id;
+                Position = pos;
+                Yaw = yaw;
+                TumikiColor = tumikiColor;
+                FallbackColor = fallbackColor;
+                CamPos = camPos;
+                CamLookOffset = camLookOffset;
+                Fov = fov;
+            }
+        }
+
+        // 話者切替時のカメラ移動時間（短く一定の速さでテンポを崩さない）
+        const float StageCameraMoveSeconds = 0.25f;
+
+        static readonly StageCastSlot[] s_stageCastSlots = new[]
+        {
+            new StageCastSlot(
+                "akadaru",
+                new Vector3(-0.65f, 0f, 0.55f), 142f,
+                Nakahira.TumikiColor.Red, new Color(0.85f, 0.22f, 0.18f),
+                new Vector3(0.35f, 2.20f, -2.35f), new Vector3(0f, 1.62f, 0f), 36f),
+            new StageCastSlot(
+                "midaru",
+                new Vector3(-1.60f, 0f, 2.30f), 162f,
+                Nakahira.TumikiColor.Green, new Color(0.28f, 0.62f, 0.32f),
+                new Vector3(-1.80f, 2.35f, -0.65f), new Vector3(0f, 1.62f, 0f), 36f),
+            new StageCastSlot(
+                "aodaru",
+                new Vector3(0.20f, 0f, 2.35f), 178f,
+                Nakahira.TumikiColor.Blue, new Color(0.20f, 0.42f, 0.85f),
+                new Vector3(0.45f, 2.35f, -0.65f), new Vector3(0f, 1.62f, 0f), 36f),
+            new StageCastSlot(
+                "kidaru",
+                new Vector3(-2.25f, 0f, 1.05f), 150f,
+                Nakahira.TumikiColor.Yellow, new Color(0.95f, 0.78f, 0.18f),
+                new Vector3(-2.60f, 2.20f, -2.00f), new Vector3(0f, 1.62f, 0f), 36f),
+            new StageCastSlot(
+                "iwadaru",
+                new Vector3(1.95f, 0f, 0.80f), -140f,
+                Nakahira.TumikiColor.Red, new Color(0.50f, 0.47f, 0.42f),
+                new Vector3(0.85f, 2.20f, -2.15f), new Vector3(0f, 1.62f, 0f), 36f),
+        };
+
+        static bool TryGetStageCastSlot(string id, out StageCastSlot slot)
+        {
+            if (!string.IsNullOrEmpty(id))
+            {
+                for (int i = 0; i < s_stageCastSlots.Length; i++)
+                {
+                    if (s_stageCastSlots[i].Id == id)
+                    {
+                        slot = s_stageCastSlots[i];
+                        return true;
+                    }
+                }
+            }
+            slot = default;
+            return false;
+        }
+
+        // 章データ（afterMood）の指定に応じて、勝利後会話の背景の明るさ・色味を切り替える。
+        // 空なら従来の章ごとの既定をそのまま維持する。
+        public void ApplyAfterConversationMood(string mood)
+        {
+            if (string.IsNullOrEmpty(mood)) return;
+            switch (mood.Trim().ToLowerInvariant())
+            {
+                case "bright":
+                    SetDarkMood(false);
+                    SetNightRoom(false);
+                    SetSunset(false);
+                    SetCinema(false);
+                    break;
+                case "sunset":
+                    SetDarkMood(false);
+                    SetNightRoom(false);
+                    SetSunset(true);
+                    SetCinema(true);
+                    break;
+                case "dark":
+                    SetSunset(false);
+                    SetDarkMood(true);
+                    SetCinema(true);
+                    break;
+            }
+        }
+
+        // 会話の背景にする（実際のステージ中央に話者を配置し、キャラIDから話者カメラ・視線を切り替える）
         public void ShowStageConversation(bool after)
         {
+            BuildStageConversationCast();
             Show();
+            StopDialogueFade();
             m_stageMode = true;
+            m_venueMode = false;
+            m_finalMode = false;
+            m_ch4FinalMode = false;
+            m_nightRoomMode = false;
             m_opening = false;
             m_advance = false;
             m_baseScale = 1f;
+            m_currentStageShotKey = null;
+            SetDarkMood(false);
+            SetNightRoom(false);
             m_camera.clearFlags = CameraClearFlags.Skybox;
             m_camera.farClipPlane = 120f;
             m_sunset = after;
@@ -3934,16 +4069,167 @@ namespace Yurube.Story
             SetTitle(false);
             SetHint(false);
 
-            if (after)
+            if (m_stageConvRoot != null) m_stageConvRoot.gameObject.SetActive(true);
+            HideMatchVisualsForStageConv();
+            ResetDialogueGazeState();
+            ClearAllLookAt(immediate: true);
+
+            var lines = m_chapter != null ? (after ? m_chapter.after : m_chapter.before) : null;
+            StoryLine firstLine = null;
+            if (lines != null)
             {
-                // 祝勝：引きの高い画にして、会話ウィンドウが顔にかからないようにする
-                SetShot(lt => W(0f, 9.0f, -8.5f), lt => W(0f, 1.2f, 0f), 55f);
+                foreach (var l in lines)
+                {
+                    if (l != null && !l.HasChoice) { firstLine = l; break; }
+                }
+            }
+
+            if (firstLine != null && !string.IsNullOrEmpty(firstLine.shot))
+                ApplyStageConversationShot(firstLine.shot, firstLine.speaker, immediate: true);
+            else if (firstLine != null && !firstLine.direction && !string.IsNullOrEmpty(firstLine.speaker))
+                FocusStageConversationSpeaker(firstLine.speaker, immediate: true);
+            else
+                ApplyStageConversationShot("S_STAGE_WIDE", null, immediate: true);
+
+            if (firstLine != null) ApplyDialogueGazeAndMotion(firstLine, snap: true);
+        }
+
+        // 第1章の会話用キャストを実ステージ中央の安全領域へ配置する（物理・AI・操作なし。会話終了時に非表示）
+        void BuildStageConversationCast()
+        {
+            if (m_stageConvBuilt) return;
+            m_stageConvBuilt = true;
+
+            float floorY = 0f;
+            if (Physics.Raycast(new Vector3(0f, 5f, 0f), Vector3.down, out RaycastHit hit, 10f, ~0, QueryTriggerInteraction.Ignore))
+                floorY = hit.point.y;
+
+            m_stageConvRoot = new GameObject("StoryStageConversationCast").transform;
+            m_stageConvRoot.position = new Vector3(0f, floorY, 0f);
+
+            for (int i = 0; i < s_stageCastSlots.Length; i++)
+            {
+                var s = s_stageCastSlots[i];
+                m_stageMembers[s.Id] = AddGameVisualMember(s.Id, s.Position, s.Yaw,
+                    s.TumikiColor, s.FallbackColor, m_stageConvRoot, 3, true);
+            }
+
+            m_stageConvRoot.gameObject.SetActive(false);
+        }
+
+        // 会話キャストと試合用モデルが画面上で重ならないよう、会話中だけ試合用モデルの Visual を一時退避する
+        void HideMatchVisualsForStageConv()
+        {
+            RestoreMatchVisualsForStageConv();
+            var match = Nakahira.DarumaMatch.Current;
+            if (match == null) return;
+            foreach (var p in match.Players)
+            {
+                if (p == null || p.Character == null) continue;
+                var visual = p.Character.transform.Find("Visual");
+                if (visual != null && visual.gameObject.activeSelf)
+                {
+                    visual.gameObject.SetActive(false);
+                    m_hiddenMatchVisuals.Add(visual.gameObject);
+                }
+            }
+        }
+
+        void RestoreMatchVisualsForStageConv()
+        {
+            for (int i = 0; i < m_hiddenMatchVisuals.Count; i++)
+            {
+                if (m_hiddenMatchVisuals[i] != null) m_hiddenMatchVisuals[i].SetActive(true);
+            }
+            m_hiddenMatchVisuals.Clear();
+        }
+
+        void CleanupStageConversationCast()
+        {
+            m_currentStageShotKey = null;
+            if (m_stageConvRoot != null) m_stageConvRoot.gameObject.SetActive(false);
+            RestoreMatchVisualsForStageConv();
+        }
+
+        // 話者切替時の短い一定速度のカメラ移動（同じ話者・ショットの連続時は動かさない）
+        void MoveStageCamera(string key, Vector3 toPos, Vector3 toLook, float toFov, bool immediate)
+        {
+            if (!immediate && !string.IsNullOrEmpty(key) && m_currentStageShotKey == key) return;
+            m_currentStageShotKey = key;
+
+            if (!immediate && m_camera != null && m_camPos != null && m_camLook != null)
+            {
+                float curLt = m_time - m_shotStart;
+                Vector3 fromPos = m_camPos(curLt);
+                Vector3 fromLook = m_camLook(curLt);
+                m_blendFromFov = m_camera.fieldOfView;
+                m_blendDuration = StageCameraMoveSeconds;
+
+                SetShot(
+                    lt =>
+                    {
+                        float u = Mathf.Clamp01(lt / StageCameraMoveSeconds);
+                        return Vector3.Lerp(fromPos, toPos, u);
+                    },
+                    lt =>
+                    {
+                        float u = Mathf.Clamp01(lt / StageCameraMoveSeconds);
+                        return Vector3.Lerp(fromLook, toLook, u);
+                    },
+                    toFov);
             }
             else
             {
-                // 対戦前：盤面全体（左右の灰色の壁も見える高さ）を見渡す
-                SetShot(lt => W(0f, 9.0f, -8.5f), lt => W(0f, 1.2f, 0f), 55f);
+                m_blendDuration = 0f;
+                SetShot(lt => toPos, lt => toLook, toFov);
             }
+        }
+
+        // 第1章の会話ショット（地の文・ト書きは南壁内側からアリーナ全体、話者ありはキャラIDごとの専用カメラへ）
+        void ApplyStageConversationShot(string shotId, string speakerId, bool immediate)
+        {
+            Vector3 origin = m_stageConvRoot != null ? m_stageConvRoot.position : Vector3.zero;
+            if (shotId == "S_STAGE_WIDE")
+            {
+                // Stage23 の南壁（z = -8.0）の内側からアリーナ全体と全員を見渡す
+                MoveStageCamera("WIDE",
+                    origin + new Vector3(0.0f, 3.65f, -6.55f),
+                    origin + new Vector3(0.0f, 1.45f, 1.10f),
+                    46f, immediate);
+                return;
+            }
+            FocusStageConversationSpeaker(speakerId, immediate);
+        }
+
+        void FocusStageConversationSpeaker(string speakerId, bool immediate)
+        {
+            Vector3 origin = m_stageConvRoot != null ? m_stageConvRoot.position : Vector3.zero;
+            if (string.IsNullOrEmpty(speakerId) || !m_stageMembers.TryGetValue(speakerId, out var member)
+                || member == null || member.root == null)
+            {
+                ApplyStageConversationShot("S_STAGE_WIDE", null, immediate);
+                return;
+            }
+
+            if (TryGetStageCastSlot(speakerId, out var slot))
+            {
+                Vector3 camPos = origin + slot.CamPos;
+                Vector3 lookPos = member.root.position + slot.CamLookOffset;
+                MoveStageCamera("SPK:" + speakerId, camPos, lookPos, slot.Fov, immediate);
+                return;
+            }
+
+            Vector3 basePos = member.root.position;
+            Vector3 headPos = member.head != null ? member.head.position : basePos + Vector3.up * 1.95f;
+            Vector3 forward = member.root.forward;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f) forward = Vector3.back;
+            forward.Normalize();
+
+            Vector3 viewDir = (forward + Vector3.back * 0.65f).normalized;
+            Vector3 fallbackCamPos = basePos + viewDir * 3.1f + Vector3.up * 2.25f;
+            Vector3 fallbackLookPos = headPos + Vector3.down * 0.33f;
+            MoveStageCamera("SPK:" + speakerId, fallbackCamPos, fallbackLookPos, 36f, immediate);
         }
 
         public void SetCaptionText(string text)

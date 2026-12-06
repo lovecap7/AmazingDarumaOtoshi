@@ -16,6 +16,16 @@ namespace Yurube.Story
     // 条件（condition）：MoveAndJump / Stack / Attack / DialogueDone
     public class TutorialController : MonoBehaviour
     {
+        [Header("打ち返しチュートリアル調整値（StorySettings が無い場合の既定）")]
+        [Tooltip("いわだるがプレイヤーへ積み木を飛ばす間隔（秒）")]
+        [SerializeField, Min(1f)] float m_reflectThrowInterval = 5f;
+        [Tooltip("ボタン表示つきヒントを強めに出すまでの経過秒数（秒）")]
+        [SerializeField, Min(3f)] float m_reflectHintSeconds = 15f;
+        [Tooltip("連続で積み木を飛ばして機会を増やし始めるまでの経過秒数（秒）")]
+        [SerializeField, Min(5f)] float m_reflectRapidSeconds = 30f;
+        [Tooltip("連続発射モード中の発射間隔（秒）")]
+        [SerializeField, Min(0.8f)] float m_reflectRapidInterval = 2f;
+
         StoryChapter m_chapter;
         DialogueRunner m_dialogue;
         StoryMatchDirector m_director;
@@ -31,6 +41,8 @@ namespace Yurube.Story
         bool m_chained;
         float m_chainOpponentHitUntil = -1f;
         float m_lastActivityTime;
+        bool m_freezeCpus = true;
+        string m_forcedTargetCpuId;
         readonly Dictionary<MatchPlayer, bool> m_cpuIdle = new Dictionary<MatchPlayer, bool>();
         readonly Dictionary<MatchPlayer, DarumaCharacter> m_cpuBodies = new Dictionary<MatchPlayer, DarumaCharacter>();
 
@@ -67,7 +79,15 @@ namespace Yurube.Story
 
         void OnDestroy()
         {
+            ClearForcedTarget();
             Unhook();
+        }
+
+        void ClearForcedTarget()
+        {
+            if (!string.IsNullOrEmpty(m_forcedTargetCpuId) && m_director != null)
+                m_director.SetCpuForcedTarget(m_forcedTargetCpuId, null);
+            m_forcedTargetCpuId = null;
         }
 
         // プレイヤーが飛んできた積み木を打ち返した
@@ -127,8 +147,10 @@ namespace Yurube.Story
 
             var steps = m_chapter.tutorial;
             int stepCount = steps != null ? steps.Count : 0;
-            // 最終章のようにチュートリアルの無い章は、開始直後から CPU を動かしておく
-            bool cpusIdle = stepCount > 0;
+            // 章設定（freezeCpusDuringTutorial）が false の章（第1章）は、開始直後から全CPUを通常AIで動かす
+            m_freezeCpus = m_chapter.rules == null || m_chapter.rules.freezeCpusDuringTutorial;
+            // 最終章のようにチュートリアルの無い章も、開始直後から CPU を動かしておく
+            bool cpusIdle = stepCount > 0 && m_freezeCpus;
             if (cpusIdle)
             {
                 SetCpusIdle(true);   // チュートリアルのあいだ CPU は見学（動かない・当たらない）
@@ -184,8 +206,8 @@ namespace Yurube.Story
                         continue;
                     }
 
-                    // このステップの間だけ動かすCPU（第1章の打ち返しは、いわだるだけ動かす）
-                    SetCpusForStep(step);
+                    // CPU凍結を使う章だけ、このステップで動かすCPUを切り替える
+                    if (m_freezeCpus) SetCpusForStep(step);
                     if (condition == "Reflect")
                         Debug.Log("[Story] 打ち返しチュートリアル開始（いわだるの積み木を待つ）");
 
@@ -213,7 +235,7 @@ namespace Yurube.Story
                     m_dialogue.HideObjective();
                     m_dialogue.HideGaugeHint();
                     m_dialogue.CloseSmallWindow();
-                    SetCpusIdle(true);
+                    if (m_freezeCpus) SetCpusIdle(true);
                     yield return new WaitForSecondsRealtime(0.2f);
                 }
 
@@ -249,6 +271,7 @@ namespace Yurube.Story
             }
             finally
             {
+                ClearForcedTarget();
                 LevelHud.Suppress = false;
                 if (m_dialogue != null) m_dialogue.HideGaugeHint();
             }
@@ -283,7 +306,7 @@ namespace Yurube.Story
             {
                 while (!m_specialConsumed)
                 {
-                    ApplyCpuStates();
+                    if (m_freezeCpus) ApplyCpuStates();
                     Hook();
                     var character = m_player != null ? m_player.Character : null;
                     var gauge = character != null ? character.GetComponent<SpecialGauge>() : null;
@@ -434,20 +457,39 @@ namespace Yurube.Story
             m_chained = false;
             m_chainOpponentHitUntil = -1f;
             m_startStack = m_player != null ? m_player.StackCount : 0;
-            float assistSeconds = StorySettings.Instance != null ? StorySettings.Instance.ReflectAssistSeconds : 20f;
             var settings = StorySettings.Instance;
+            float throwInterval = settings != null ? settings.ReflectThrowInterval : Mathf.Max(1f, m_reflectThrowInterval);
+            float reflectHintSeconds = settings != null ? settings.ReflectHintSeconds : Mathf.Max(3f, m_reflectHintSeconds);
+            float reflectRapidSeconds = settings != null ? settings.ReflectRapidSeconds : Mathf.Max(5f, m_reflectRapidSeconds);
+            float reflectRapidInterval = settings != null ? settings.ReflectRapidInterval : Mathf.Max(0.8f, m_reflectRapidInterval);
             float chainHintSeconds = settings != null ? settings.ChainHintSeconds : 30f;
             float chainAssistSeconds = settings != null ? settings.ChainAssistSeconds : 45f;
             float chainStart = Time.unscaledTime;
             bool chainHintShown = false;
             bool chainAssistDone = false;
+            float reflectElapsed = 0f;
+            float reflectNextCheckBlocks = 0f;
+            float reflectUnavailableTime = 0f;
+            bool reflectHintShown = false;
+            bool reflectRapidShown = false;
+            // 最初の機会は開始から概ね10秒以内（目安3秒前後）に作る
+            float firstThrowDelay = Mathf.Min(throwInterval, 3.0f);
+            bool reflectFirstShotDone = false;
+            string reflectThrowerId = step != null && !string.IsNullOrEmpty(step.cpu) && step.cpu != "all" ? step.cpu : "iwadaru";
+            if (condition == "Reflect" && m_director != null)
+            {
+                m_forcedTargetCpuId = reflectThrowerId;
+                m_director.SetCpuForcedTarget(reflectThrowerId, m_player);
+            }
             float idleAnchor = Time.unscaledTime;
             m_lastActivityTime = Time.unscaledTime;
             int prevStack = m_player != null ? m_player.StackCount : 0;
 
+            try
+            {
             while (true)
             {
-                ApplyCpuStates();
+                if (m_freezeCpus) ApplyCpuStates();
                 Hook();
                 var character = m_player != null ? m_player.Character : null;
                 if (character == null) { yield return null; continue; }
@@ -494,13 +536,79 @@ namespace Yurube.Story
 
                     case "Reflect":
                         if (m_reflected) yield break;
-                        // いわだるが積み木を飛ばしてこないときの詰まり防止
-                        bool incoming = m_director != null && m_director.HasIncomingBlockToPlayer();
-                        m_reflectIdle = incoming ? 0f : m_reflectIdle + Time.unscaledDeltaTime;
-                        if (m_reflectIdle >= assistSeconds)
+                        bool paused = m_match != null && m_match.IsPaused;
+                        if (!paused)
                         {
-                            if (m_director != null) m_director.FireReflectAssist();
-                            m_reflectIdle = 0f;
+                            float dt = Time.unscaledDeltaTime;
+                            reflectElapsed += dt;
+
+                            // 積み木切れ時にいわだるが拾い直せるよう、一定間隔で周囲の積み木を補う
+                            if (m_director != null && reflectElapsed >= reflectNextCheckBlocks)
+                            {
+                                m_director.EnsureReflectThrowerHasBlocks(reflectThrowerId);
+                                reflectNextCheckBlocks = reflectElapsed + 2.0f;
+                            }
+
+                            // 15秒経過でボタン表示つきのヒントを強めに出す
+                            if (!reflectHintShown && reflectElapsed >= reflectHintSeconds)
+                            {
+                                reflectHintShown = true;
+                                if (m_dialogue != null)
+                                {
+                                    string strongObj = step != null && !string.IsNullOrEmpty(step.hint)
+                                        ? step.hint
+                                        : "{btn:Sweep} をタイミングよく押して、飛んでくる積み木を打ち返そう！";
+                                    m_dialogue.ShowObjective(m_chapter, "", strongObj);
+                                    m_dialogue.SetObjectiveEmphasis(true);
+                                    string spk = step != null && !string.IsNullOrEmpty(step.speaker) ? step.speaker : "midaru";
+                                    m_dialogue.StartCoroutine(m_dialogue.PlaySmall(spk, "飛んでくる積み木に {btn:Sweep} でハンマーを合わせましょう！", m_chapter, 3.5f));
+                                }
+                            }
+
+                            // 30秒経過で連続発射モードへ移行し、打ち返しの機会を増やす
+                            bool rapidMode = reflectElapsed >= reflectRapidSeconds;
+                            if (rapidMode && !reflectRapidShown)
+                            {
+                                reflectRapidShown = true;
+                                if (m_dialogue != null)
+                                {
+                                    m_dialogue.SetObjectiveEmphasis(true);
+                                    string spk = step != null && !string.IsNullOrEmpty(step.speaker) ? step.speaker : "midaru";
+                                    m_dialogue.StartCoroutine(m_dialogue.PlaySmall(spk, "積み木が続けて来ます！ {btn:Sweep} で打ち返してください！", m_chapter, 3.5f));
+                                }
+                                Debug.Log("[Story] 打ち返しチュートリアル：連続発射モードへ移行");
+                            }
+
+                            bool incoming = m_director != null && m_director.HasIncomingBlockToPlayer();
+                            float currentInterval = rapidMode
+                                ? reflectRapidInterval
+                                : (reflectFirstShotDone ? throwInterval : firstThrowDelay);
+                            if (incoming && !rapidMode)
+                            {
+                                m_reflectIdle = 0f;
+                                reflectFirstShotDone = true;
+                            }
+                            else
+                            {
+                                m_reflectIdle += dt;
+                            }
+
+                            if (m_reflectIdle >= currentInterval)
+                            {
+                                bool allowFallback = reflectUnavailableTime >= 4.0f;
+                                bool fired = m_director != null && m_director.FireReflectAssist(reflectThrowerId, allowFallback);
+                                if (fired)
+                                {
+                                    m_reflectIdle = 0f;
+                                    reflectUnavailableTime = 0f;
+                                    reflectFirstShotDone = true;
+                                }
+                                else
+                                {
+                                    // いわだるが復活待ちの間は待ちつつ、長引いた場合のみ保険を使う
+                                    reflectUnavailableTime += dt;
+                                }
+                            }
                         }
                         break;
 
@@ -525,6 +633,11 @@ namespace Yurube.Story
                         yield break;
                 }
                 yield return null;
+            }
+            }
+            finally
+            {
+                if (condition == "Reflect") ClearForcedTarget();
             }
         }
     }

@@ -96,6 +96,7 @@ namespace Nakahira
             float bestScore = float.MinValue;
             foreach (var o in c.Perception.Opponents)
             {
+                if (!CpuAttackTarget.IsAllowed(c, o.Player)) continue; // ストーリー用(Yurube)
                 if (!IsValidTarget(c, o)) continue;
                 if (!CpuNavMesh.TryFindPath(c.Position, o.Position, CpuPickupMotor.GoalTolerance, m_queryPath, out float length)) continue;
                 if (!c.IsGolden && !CpuBlockSearch.AvoidsThreats(c, m_queryPath, c.Params.CollectThreatClearance)) continue;

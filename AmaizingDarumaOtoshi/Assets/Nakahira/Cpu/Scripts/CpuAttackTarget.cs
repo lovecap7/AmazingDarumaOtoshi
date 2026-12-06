@@ -10,10 +10,17 @@ namespace Nakahira
         // 段数の点を付けるときの最大の段数
         const float kMaxStack = 10.0f;
 
+        // ストーリー用(Yurube): ターゲット固定指定があるとき、その相手だけを狙えるようにする（通常対戦では常に true）
+        public static bool IsAllowed(CpuContext c, MatchPlayer player)
+        {
+            return c == null || c.ForcedTarget == null || player == c.ForcedTarget;
+        }
+
         // 攻めの相手としての点数(高いほど狙う)。狙えない相手は負
         public static float Score(CpuContext c, CpuOpponent o, float distance)
         {
             if (o.IsGhost || o.IsInvincible || o.Character == null) return -1.0f;
+            if (!IsAllowed(c, o.Player)) return -1.0f; // ストーリー用(Yurube)
             CpuParams p = c.Params;
             float stack = 1.0f - Mathf.Clamp01(o.StackCount / kMaxStack);
             float near = 1.0f - Mathf.Clamp01(distance / Mathf.Max(0.01f, p.TargetDistanceRange));

@@ -1199,41 +1199,101 @@ namespace Yurube.Story
             return false;
         }
 
-        // いわだるの積み木（無ければ転がっている積み木）を、いわだるの前からプレイヤーへ飛ばす。
-        // 積み木の生成・発射は既存の仕組み（DarumaStack.RemoveAt / TumikiBlock.Launch）をそのまま使う。
-        public void FireReflectAssist()
+        // 指定CPUのターゲットを固定する／解除する（第1章の打ち返しチュートリアル用）
+        public void SetCpuForcedTarget(string cpuCharacterId, MatchPlayer target)
         {
-            if (m_player == null || m_player.Character == null) return;
-            var iwa = FindCpu("iwadaru");
-            if (iwa == null || iwa.Character == null)
+            var cpuPlayer = FindCpu(cpuCharacterId);
+            if (cpuPlayer == null) return;
+            var cpu = cpuPlayer.CommandSource as DarumaCpu;
+            if (cpu == null) cpu = cpuPlayer.GetComponent<DarumaCpu>();
+            if (cpu != null) cpu.ForcedTarget = target;
+        }
+
+        // 打ち返しチュートリアル中、指定CPUが積み木を使い切ったときに拾い直せるよう周囲へ補充する
+        public void EnsureReflectThrowerHasBlocks(string cpuCharacterId)
+        {
+            var cpu = FindCpu(cpuCharacterId);
+            if (cpu == null || cpu.Character == null || cpu.Character.Stack == null) return;
+            if (cpu.Character.Stack.Count > 0) return;
+
+            Vector3 center = cpu.Character.transform.position;
+            int nearby = 0;
+            var blocks = UnityEngine.Object.FindObjectsByType<TumikiBlock>();
+            foreach (var b in blocks)
             {
-                FireNeutralAssist();
-                return;
+                if (b == null || b.CurrentState != TumikiBlock.State.Loose) continue;
+                Vector3 d = b.transform.position - center;
+                d.y = 0f;
+                if (d.sqrMagnitude <= 25f) nearby++;
+            }
+            if (nearby > 0) return;
+
+            Vector3 forward = cpu.Character.transform.forward;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
+            forward.Normalize();
+            SpawnAssistBlock(center + forward * 1.6f);
+        }
+
+        // いわだるの積み木（無ければ拾い直し／補充）を、いわだるの前からプレイヤーへ飛ばす。
+        // 積み木の生成・発射は既存の仕組み（DarumaStack.AddBottom / RemoveAt / TumikiBlock.Launch）をそのまま使う。
+        public bool FireReflectAssist(string cpuCharacterId = "iwadaru", bool allowNeutralFallback = false)
+        {
+            if (m_player == null || m_player.Character == null) return false;
+            var thrower = FindCpu(string.IsNullOrEmpty(cpuCharacterId) ? "iwadaru" : cpuCharacterId);
+            if (thrower == null || thrower.Character == null)
+            {
+                bool isOut = thrower == null || thrower.State == MatchPlayer.PlayerState.Out;
+                if (isOut || allowNeutralFallback)
+                    return FireNeutralAssist();
+                return false;
             }
 
-            Vector3 from = iwa.Character.transform.position;
+            Vector3 from = thrower.Character.transform.position;
             Vector3 to = m_player.Character.transform.position;
             Vector3 dir = to - from;
             dir.y = 0f;
-            if (dir.sqrMagnitude < 0.01f) dir = iwa.Character.transform.forward;
+            if (dir.sqrMagnitude < 0.01f) dir = thrower.Character.transform.forward;
             dir.Normalize();
 
+            // いわだるをプレイヤー側へ向けてから飛ばす
+            thrower.Character.transform.rotation = Quaternion.LookRotation(dir);
+
             TumikiBlock block = null;
-            if (iwa.Character.Stack.Count > 0) block = iwa.Character.Stack.RemoveAt(0);
-            else block = FindLooseBlock(from);
-            if (block == null) return;
+            if (thrower.Character.Stack != null && thrower.Character.Stack.Count > 0)
+            {
+                block = thrower.Character.Stack.RemoveAt(0);
+            }
+            else
+            {
+                // 積み木を使い切っていたら、落ちている積み木（無ければ補充）を拾い直して飛ばす
+                TumikiBlock loose = FindLooseBlock(from);
+                if (loose == null) loose = CreateAssistBlock(from + dir * 1.0f);
+                if (loose != null && thrower.Character.Stack != null)
+                {
+                    thrower.Character.Stack.AddBottom(loose);
+                    block = thrower.Character.Stack.Count > 0 ? thrower.Character.Stack.RemoveAt(0) : loose;
+                }
+                else
+                {
+                    block = loose;
+                }
+            }
+            if (block == null) return false;
 
             Vector3 pos = from + dir * (DarumaCharacter.kBodyRadius + TumikiBlock.kRadius + 0.2f)
                 + Vector3.up * (TumikiBlock.kHeight * 0.5f);
             block.transform.position = pos;
             block.transform.rotation = Quaternion.LookRotation(dir);
-            block.Launch(dir, AssistSpeed, iwa.Character);
+            block.Launch(dir, AssistSpeed, thrower.Character);
             Debug.Log("[Story] 打ち返しの補助：いわだるの積み木をプレイヤーへ飛ばしました", this);
+            return true;
         }
 
-        // いわだるが落ちている（復活待ちなど）ときの保険。転がっている積み木を player の前方から飛ばす
-        void FireNeutralAssist()
+        // いわだるが落ちている（完全脱落・復活待ちが長引いた）ときの保険。積み木を player の前方から飛ばす
+        bool FireNeutralAssist()
         {
+            if (m_player == null || m_player.Character == null) return false;
             Vector3 playerPos = m_player.Character.transform.position;
             Vector3 forward = m_player.Character.transform.forward;
             forward.y = 0f;
@@ -1241,14 +1301,17 @@ namespace Yurube.Story
             forward.Normalize();
             Vector3 from = playerPos + forward * 8f;
             var block = FindLooseBlock(from);
-            if (block == null) return;
+            if (block == null) block = CreateAssistBlock(from);
+            if (block == null) return false;
             Vector3 dir = playerPos - from;
             dir.y = 0f;
+            if (dir.sqrMagnitude < 0.01f) dir = -forward;
             dir.Normalize();
             block.transform.position = from + Vector3.up * (TumikiBlock.kHeight * 0.5f);
             block.transform.rotation = Quaternion.LookRotation(dir);
             block.Launch(dir, AssistSpeed, null);
             Debug.Log("[Story] 打ち返しの補助（いわだる不在）：積み木をプレイヤーへ飛ばしました", this);
+            return true;
         }
 
         float AssistSpeed
@@ -1468,12 +1531,7 @@ namespace Yurube.Story
             }
             LevelHud.Suppress = false;
 
-            // 実績カード（解除が無ければ何も出ない）
-            var canvas = ToyKit.CreateOverlayCanvas("StoryAchievements", 45);
-            var presenter = AchievementResultPresenter.Create(canvas, PresentationSettings.DefaultFont);
-            yield return presenter.Play();
-
-            // 会話（後）：部室（第1章以降はステージ）の夕方のムービーを背景に
+            // 会話（後）：部室（第1章以降はステージ）のムービーを背景に（実績進捗は会話後にまとめて出す）
             m_dialogue.SetDimAlpha(0.3f);
             m_movie.SetBlack();
             if (m_finalMode) m_movie.ShowFinalConversation(true, true);
@@ -1482,6 +1540,7 @@ namespace Yurube.Story
             else if (m_venueMode) m_movie.ShowVenueConversation(true);
             else if (m_nightRoomMode) m_movie.ShowVenueConversation(true, sunset: true, hideHebidaru: true);
             else m_movie.ShowConversation(true);
+            m_movie.ApplyAfterConversationMood(m_chapter.afterMood);
             bool isPrologueAfter = m_chapter.id == StoryLauncher.PrologueId;
             yield return m_movie.FadeIn(isPrologueAfter ? 0.32f : 0.6f);
             m_finalEndingBranch = null;
@@ -1517,13 +1576,7 @@ namespace Yurube.Story
                     if (!string.IsNullOrEmpty(newlyUnlockedFinal))
                         StorySession.PendingUnlockChapterId = newlyUnlockedFinal;
                     AchievementManager.ReportStoryCleared(m_chapter.id);
-                    if (AchievementManager.PendingCount > 0)
-                    {
-                        var clearCanvas = ToyKit.CreateOverlayCanvas("StoryClearAchievements", 45);
-                        var clearPresenter = AchievementResultPresenter.Create(clearCanvas, PresentationSettings.DefaultFont);
-                        yield return clearPresenter.Play();
-                        Destroy(clearCanvas.gameObject);
-                    }
+                    yield return PlayPendingAchievementsAfterDialogue();
                 }
                 else
                 {
@@ -1531,6 +1584,7 @@ namespace Yurube.Story
                     string newlyUnlockedBad = StoryProgress.MarkCleared(m_chapter.id);
                     if (!string.IsNullOrEmpty(newlyUnlockedBad))
                         StorySession.PendingUnlockChapterId = newlyUnlockedBad;
+                    yield return PlayPendingAchievementsAfterDialogue();
                 }
             }
             else
@@ -1548,13 +1602,7 @@ namespace Yurube.Story
                 string newlyUnlocked = StoryProgress.MarkCleared(m_chapter.id);
                 if (!string.IsNullOrEmpty(newlyUnlocked))
                     StorySession.PendingUnlockChapterId = newlyUnlocked;
-                if (AchievementManager.PendingCount > 0)
-                {
-                    var clearCanvas = ToyKit.CreateOverlayCanvas("StoryClearAchievements", 45);
-                    var clearPresenter = AchievementResultPresenter.Create(clearCanvas, PresentationSettings.DefaultFont);
-                    yield return clearPresenter.Play();
-                    Destroy(clearCanvas.gameObject);
-                }
+                yield return PlayPendingAchievementsAfterDialogue();
             }
 
             // メニューへ切り替わるまで映像画面（黒）を残す（HUD付きの対戦画面を一瞬見せない）
@@ -1568,6 +1616,17 @@ namespace Yurube.Story
             DarumaMatch.AutoReturnToSelect = true;
             m_leavingForRetry = true;
             Fader.Load(MenuSceneName);
+        }
+
+        // 会話・新聞のあとに実績ダイアログを出す（別の実績解除通知が再生中なら完了を待って重なりを防ぐ）
+        IEnumerator PlayPendingAchievementsAfterDialogue()
+        {
+            while (AchievementNotification.IsShowing) yield return null;
+            if (AchievementManager.PendingCount <= 0) yield break;
+            var clearCanvas = ToyKit.CreateOverlayCanvas("StoryClearAchievements", 45);
+            var clearPresenter = AchievementResultPresenter.Create(clearCanvas, PresentationSettings.DefaultFont);
+            yield return clearPresenter.Play();
+            if (clearCanvas != null) Destroy(clearCanvas.gameObject);
         }
 
         // 最終章の2択決定時：エンディング到達を即座に保存する

@@ -214,6 +214,8 @@ namespace Yurube.Story
         public bool gaugeFromStart = true;
         // チュートリアル用の難易度（0 なら通常）。CPU だけに効く
         public int cpuBlockLimit;
+        // チュートリアル中にCPUを凍結するか（既定 true。第1章など開始直後から全員動かす章は false）
+        public bool freezeCpusDuringTutorial = true;
     }
 
     // 対戦中の「追い詰められたら撃つ」イベント（第2章以降）。
@@ -391,6 +393,8 @@ namespace Yurube.Story
         // 勝利後、会話（後）の最後のト書きに合わせて掲げる横断幕（空なら出さない）
         public string bannerText;
         public float bannerSeconds = 3.6f;
+        // 勝利後の会話背景トーン（"" = 従来の章既定 / "bright" = 戦闘中に近い通常の明るさ / "sunset" = 夕方・セピア寄り / "dark" = シリアスな暗め）
+        public string afterMood;
         public StoryNewspaper newspaper = new StoryNewspaper();
 
         public StoryBranch FindBranch(string branchId)
@@ -483,8 +487,26 @@ namespace Yurube.Story
 
         public static string SpeakerName(StoryChapter chapter, string id)
         {
+            if (string.IsNullOrEmpty(id)) return "";
+            string characterName = CharacterDisplayName(id);
+            if (!string.IsNullOrEmpty(characterName)) return characterName;
             var s = FindSpeaker(chapter, id);
-            return s != null ? s.name : id;
+            return s != null && !string.IsNullOrEmpty(s.name) ? s.name : id;
+        }
+
+        // キャラクターデータ（SelectRoster）の表示名を参照する。見つからなければ null
+        public static string CharacterDisplayName(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            var settings = Yurube.Achievements.AchievementSettings.Instance;
+            var roster = settings != null ? settings.Roster : null;
+            if (roster == null || roster.characters == null) return null;
+            foreach (var c in roster.characters)
+            {
+                if (c != null && c.id == id && !string.IsNullOrEmpty(c.displayName))
+                    return c.displayName;
+            }
+            return null;
         }
 
         public static Color SpeakerColor(StoryChapter chapter, string id, Color fallback)

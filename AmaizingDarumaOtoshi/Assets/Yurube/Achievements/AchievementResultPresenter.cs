@@ -476,11 +476,13 @@ namespace Yurube.Achievements
             m_flash = flash.GetComponent<Image>();
 
             // 右下の操作説明（リザルト画面の「A：つぎへ」と同じ場所）。
-            // カードの間は背景を暗くしているので、白い字にする
-            m_hint = ToyKit.UIText("Hint", root, m_font, HintText, 32f, Color.white);
-            ToyKit.Anchor(m_hint.rectTransform, new Vector2(1f, 0f), new Vector2(-70f, 40f), new Vector2(600f, 50f));
+            // カードの間は背景を暗くしているので、白い字にし、StoryButtonPrompt でボタンアイコンへ展開する
+            m_hint = ToyKit.UIText("Hint", root, m_font, "", 32f, Color.white);
+            ToyKit.Anchor(m_hint.rectTransform, new Vector2(1f, 0f), new Vector2(-70f, 40f), new Vector2(760f, 50f));
             m_hint.rectTransform.pivot = new Vector2(1f, 0f);
             m_hint.alignment = TextAlignmentOptions.Right;
+            m_hint.textWrappingMode = TextWrappingModes.NoWrap;
+            Yurube.Story.StoryButtonPrompt.Apply(m_hint, HintText, () => m_hint.ForceMeshUpdate());
             m_hint.alpha = 0f;
         }
 

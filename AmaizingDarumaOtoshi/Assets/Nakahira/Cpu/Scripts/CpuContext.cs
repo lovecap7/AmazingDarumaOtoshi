@@ -100,6 +100,9 @@ namespace Nakahira
         public MatchPlayer FledTarget { get; set; }
         public float FledTime { get; set; } = -100.0f;
 
+        // ストーリー用(Yurube): 特定の相手だけを狙う指定（通常対戦では null）
+        public MatchPlayer ForcedTarget { get; set; }
+
         // 焦り(0〜1)。集中度の割合が PanicStart を超えると上がり始め、割合 1 で最大
         public float Panic
         {

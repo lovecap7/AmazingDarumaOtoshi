@@ -343,6 +343,7 @@ namespace Nakahira
             bestScore = float.MinValue;
             foreach (var o in c.Perception.Opponents)
             {
+                if (!CpuAttackTarget.IsAllowed(c, o.Player)) continue; // ストーリー用(Yurube)
                 if (o.IsGhost || o.IsInvincible) continue;
                 if (o.PathDistance > c.Params.MeleeEnterDistance) continue;
                 // 黄金化中・自分の毒沼で反転している敵には、不利でも殴りかかる
@@ -363,6 +364,7 @@ namespace Nakahira
         private bool CanContinue(CpuContext c, CpuOpponent o)
         {
             if (o == null || o.IsGhost || o.IsInvincible || o.Character == null) return false;
+            if (!CpuAttackTarget.IsAllowed(c, o.Player)) return false; // ストーリー用(Yurube)
             CpuParams p = c.Params;
             if (o.StackDiff <= -p.FleeStackGap && !c.IsGolden && !c.IsTrapped(o) && !c.IgnoresStackGap) return false;  // 不利になった(逃げる。黄金化中・反転中の敵・だるきんぐの 2 段なら続ける)
             if (o.PathDistance > p.MeleeChaseDistance) return false;          // 離れた

@@ -15,7 +15,8 @@
     "cpuSpecial": false,
     "awakening": false,
     "gaugeFromStart": false,
-    "cpuBlockLimit": 0
+    "cpuBlockLimit": 0,
+    "freezeCpusDuringTutorial": false
   },
   "cpu": [
     { "character": "iwadaru", "level": 2, "stocks": 2 },
@@ -42,15 +43,15 @@
   },
   "before": [
     { "speaker": "", "direction": true, "text": "（夏。地区予選の会場。あつだるが黙々と素振りをしている）" },
-    { "speaker": "midaru", "text": "決勝の相手は巌高校。主将のいわだるの積み木は、他の積み木に当たっても壊れません。ただし、壁に当たると砕けます" },
+    { "speaker": "midaru", "text": "決勝の相手は巌高校。主将のいわだるの積み木は、\n他の積み木に当たっても壊れません。\nただし、壁に当たると砕けます" },
     { "speaker": "kidaru", "text": "かべ、ですか？" },
-    { "speaker": "midaru", "text": "去年の大会で、いわだるは準決勝の『壁』に砕けて敗退しています。会場図面にそんな壁はなかった、という記録もあります" },
+    { "speaker": "midaru", "text": "去年の大会で、いわだるは\n準決勝の『壁』に砕けて敗退しています。\n会場図面にそんな壁はなかった、という記録もあります" },
     { "speaker": "aodaru", "text": "……誰かが、置いた" },
     { "speaker": "iwadaru", "text": "ガハハ！ 来たな、七転の主将！ 噂は聞いてるぞ！" },
     { "speaker": "akadaru", "text": "噂？" },
-    { "speaker": "iwadaru", "text": "8年前の事故で消えた親父の仇討ちに、この大会に出てるんだろうが！" },
+    { "speaker": "iwadaru", "text": "8年前の事故で消えた親父の仇討ちに、\nこの大会に出てるんだろうが！" },
     { "speaker": "akadaru", "text": "……なんだと" },
-    { "speaker": "iwadaru", "text": "ガハハ！ 図星か！ いなくなった親父のために戦うなんざ、ただの八つ当たりだろうが！" },
+    { "speaker": "iwadaru", "text": "ガハハ！ 図星か！ いなくなった親父のために戦うなんざ、\nただの八つ当たりだろうが！" },
     { "speaker": "aodaru", "text": "……いわだる、口を慎め" },
     {
       "choice": {
@@ -61,14 +62,14 @@
             "text": "……うるさい。黙って勝負しろ",
             "branchId": "quiet",
             "reaction": [
-              { "speaker": "iwadaru", "text": "チッ、面白くねえ奴だ！ なら力ずくで本音を引きずり出してやる！" }
+              { "speaker": "iwadaru", "text": "チッ、面白くねえ奴だ！\nなら力ずくで本音を引きずり出してやる！" }
             ]
           },
           {
             "text": "……いいぜ。まとめて落としてやる",
             "branchId": "provoke",
             "reaction": [
-              { "speaker": "iwadaru", "text": "ガハハ！ それでこそだ、七転の主将！ まとめて粉砕してやるぜ！" }
+              { "speaker": "iwadaru", "text": "ガハハ！ それでこそだ、七転の主将！\nまとめて粉砕してやるぜ！" }
             ]
           }
         ]
@@ -78,7 +79,7 @@
   "tutorial": [
     {
       "speaker": "midaru",
-      "text": "飛んでくる積み木は、ハンマーで打ち返せます。打ち返すほど速くなりますよ",
+      "text": "飛んでくる積み木は、ハンマーで打ち返せます。\n打ち返すほど速くなりますよ",
       "condition": "DialogueDone"
     },
     {
@@ -104,12 +105,13 @@
     { "speaker": "iwadaru", "text": "ガハハ！ 頑丈なのがオレ様だ！" },
     { "speaker": "akadaru", "text": "……まだだ、折れてたまるか！" }
   ],
+  "afterMood": "bright",
   "after": [
-    { "speaker": "iwadaru", "text": "ぐぬぬ……負けただと！？ ……くっ、悔しくなんかねえぞ！" },
-    { "speaker": "iwadaru", "text": "おい。さっきの目は、なんだ。八つ当たりにしちゃ、本気すぎるだろうが" },
+    { "speaker": "iwadaru", "text": "ぐぬぬ……負けただと！？\n……くっ、悔しくなんかねえぞ！" },
+    { "speaker": "iwadaru", "text": "おい。さっきの目は、なんだ。\n八つ当たりにしちゃ、本気すぎるだろうが" },
     { "speaker": "akadaru", "text": "……オレは、勝つために来た" },
-    { "speaker": "iwadaru", "text": "ガハハ！ 勝つために、か！ なら、オレ様が壁になってやる。敗者復活から這い上がって、決勝で待ってるぞ！" },
-    { "speaker": "iwadaru", "text": "……去年、オレ様の前に壁が現れた。あれは、誰かの意思だ。気をつけろ、七転の主将" },
+    { "speaker": "iwadaru", "text": "ガハハ！ 勝つために、か！\nなら、オレ様が壁になってやる。\n敗者復活から這い上がって、決勝で待ってるぞ！" },
+    { "speaker": "iwadaru", "text": "……去年、オレ様の前に壁が現れた。\nあれは、誰かの意思だ。気をつけろ、七転の主将" },
     { "speaker": "akadaru", "text": "……ああ。ありがとな" },
     { "speaker": "kidaru", "text": "やったー！ 地区予選優勝ですー！" }
   ],

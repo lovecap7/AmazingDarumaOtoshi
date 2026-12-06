@@ -125,10 +125,18 @@ namespace Yurube.Story
         };
 
         [Header("打ち返しチュートリアル")]
-        [Tooltip("プレイヤーへ向かう積み木が来ないとき、補助で飛ばすまでの秒数")]
+        [Tooltip("プレイヤーへ向かう積み木が来ないとき、補助で飛ばすまでの秒数（旧互換）")]
         [SerializeField, Min(3f)] float m_reflectAssistSeconds = 6f;
         [Tooltip("補助で飛ばす積み木の速さ（m/s）")]
         [SerializeField, Min(1f)] float m_reflectAssistSpeed = 18f;
+        [Tooltip("チュートリアル中、いわだるがプレイヤーへ積み木を飛ばす間隔（秒・目安5秒）")]
+        [SerializeField, Min(1f)] float m_reflectThrowInterval = 5f;
+        [Tooltip("指示文の表示からボタン表示つきヒントを強めに出すまでの秒数（秒・目安15秒）")]
+        [SerializeField, Min(3f)] float m_reflectHintSeconds = 15f;
+        [Tooltip("さらに未達成のとき、連続で積み木を飛ばし始めるまでの秒数（秒・目安30秒）")]
+        [SerializeField, Min(5f)] float m_reflectRapidSeconds = 30f;
+        [Tooltip("連続発射モード中の発射間隔（秒・目安2秒）")]
+        [SerializeField, Min(0.8f)] float m_reflectRapidInterval = 2f;
 
         [Header("連鎖チュートリアル")]
         [Tooltip("連鎖が起きないときに、操作バナーを強調するまでの秒数")]
@@ -361,6 +369,10 @@ namespace Yurube.Story
         }
         public float ReflectAssistSeconds => Mathf.Max(3f, m_reflectAssistSeconds);
         public float ReflectAssistSpeed => Mathf.Max(1f, m_reflectAssistSpeed);
+        public float ReflectThrowInterval => m_reflectThrowInterval > 0.5f ? m_reflectThrowInterval : 5f;
+        public float ReflectHintSeconds => m_reflectHintSeconds > 1f ? m_reflectHintSeconds : 15f;
+        public float ReflectRapidSeconds => m_reflectRapidSeconds > 2f ? m_reflectRapidSeconds : 30f;
+        public float ReflectRapidInterval => m_reflectRapidInterval > 0.5f ? m_reflectRapidInterval : 2f;
         public float ChainHintSeconds => Mathf.Max(3f, m_chainHintSeconds);
         public float ChainAssistSeconds => Mathf.Max(3f, m_chainAssistSeconds);
         public float SpecialPromptSeconds => Mathf.Max(1f, m_specialPromptSeconds);

@@ -27,6 +27,9 @@ namespace Yurube.Achievements
         static int s_suppress;
         static float s_duration = -1f;
 
+        // 通知が表示中または待機中か（実績ダイアログと重ならないよう順番に待つために参照する）
+        public static bool IsShowing => s_instance != null && (s_instance.m_routine != null || s_instance.m_queue.Count > 0);
+
         // 1件を出しておく秒数。ラボのスライダーから変えられる
         public static float Duration
         {

@@ -289,6 +289,7 @@ namespace Nakahira
         private static bool IsShootable(CpuContext c, CpuOpponent o)
         {
             if (o == null || o.IsGhost || o.IsInvincible || o.Character == null) return false;
+            if (!CpuAttackTarget.IsAllowed(c, o.Player)) return false; // ストーリー用(Yurube)
             return !HasWall(c.Position, o.Position);
         }
 
