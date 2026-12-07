@@ -132,6 +132,9 @@ MonoBehaviour:
   HazardMargin: 0.5
   MeteorMargin: 1
   SwordMargin: 1
+  RockNoticeChance: 0.6
+  RockNoticeFleeFactor: 0.5
+  RockBreakChance: 0.35
   SpecialNoticeDelay: 0.5
   SpecialRashChance: 0.1
   SpecialStateScore: 0.7

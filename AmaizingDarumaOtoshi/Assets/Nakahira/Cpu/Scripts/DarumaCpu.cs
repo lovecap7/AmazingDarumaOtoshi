@@ -35,6 +35,7 @@ namespace Nakahira
         readonly CpuHazardGuard m_hazardGuard = new CpuHazardGuard();
         readonly CpuSpecial m_special = new CpuSpecial();
         readonly CpuBackSwing m_backSwing = new CpuBackSwing();
+        readonly CpuRockBreak m_rockBreak = new CpuRockBreak();
         // 状態「必殺技」(撃てる所まで近づく。CpuSpecial を使うので Awake で作る)
         CpuSpecialState m_specialState;
         // 状態「牌を集める」(Stage22 の牌あつめ。必殺技を撃ちに近づきたいときはそちらを先にするので Awake で作る)
@@ -80,6 +81,8 @@ namespace Nakahira
         // 背中を見せた相手を、殴る以外の状態の最中に叩いた回数(テスト用)
         public int BackSwingCount => m_backSwing.SwingCount;
         public float LastBackSwingTime => m_backSwing.LastSwingTime;
+        // 通りがかりに落石の岩へ振った回数(テスト用)
+        public int RockBreakCount => m_rockBreak.SwingCount;
         // 集中度(認識の疲れ)の割合(デバッグ表示用)
         public float LoadRatio => m_params != null ? m_context.LoadRatio : 0.0f;
 
@@ -152,6 +155,7 @@ namespace Nakahira
             }
 
             m_context.DecayLoad();
+            m_context.IsFleeing = m_current == m_flee;
             m_context.Perception.Update(m_context);
             m_context.Hazards.Update(m_context);
 
@@ -188,6 +192,9 @@ namespace Nakahira
             m_special.OverrideAim(ref cmd);
             // 背中を見せた相手を叩く:どの状態の最中でも、届く所に背を向けた相手がいれば振る(殴るの最中・必殺技の向き直り中は除く)
             if (m_current != m_melee && !m_special.IsAiming) m_backSwing.Apply(m_context, ref cmd);
+            // 通りがかりに敵のいわだるの落石の岩を壊す:戦っていないとき(積む・待つ・攻めに行く・逃げる)だけ。寄り道はしない
+            if ((m_current == m_collect || m_current == m_wait || m_current == m_approach || m_current == m_flee) && !m_special.IsAiming)
+                m_rockBreak.Apply(m_context, ref cmd);
             // チーム戦:歩いているとき、近くの味方から離れる向きへずらす(積むの最中は、積み木へ跳ぶ狙いを崩さないよう除く)
             if (m_current != m_collect) CpuAllySpacing.Apply(m_context, ref cmd);
             // 移動床の乗り降り:乗り場で待つ・乗っている間は移動を置き換える

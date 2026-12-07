@@ -132,6 +132,9 @@ MonoBehaviour:
   HazardMargin: 0.5
   MeteorMargin: 1
   SwordMargin: 1
+  RockNoticeChance: 0.4
+  RockNoticeFleeFactor: 0.5
+  RockBreakChance: 0.2
   SpecialNoticeDelay: 1
   SpecialRashChance: 0.3
   SpecialStateScore: 0.7
@@ -146,6 +149,8 @@ MonoBehaviour:
   GoldenHazardMargin: 0.5
   TronRange: 12
   ExcaliburConfirmHalfWidth: 0.8
+  ExcaliburSoloAfter: 5
+  ExcaliburLineupDistance: 4
   AllySpacing: 3
   AllySpacingWeight: 1
   BlackoutCounterChance: 0.1
@@ -175,3 +180,5 @@ MonoBehaviour:
   GhostBatSearch: 10
   GhostBatAimTolerance: 8
   GhostBatGiveUpTime: 4
+  MahjongScore: 0.78
+  MahjongNoticeExtra: 0.4

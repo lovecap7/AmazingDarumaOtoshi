@@ -598,6 +598,12 @@ namespace Nakahira
         //  ・へびだる:一番段数が少ない敵(首だけで逃げている敵を捕まえる。中平が決めた)。同じなら道で近い方
         public CpuOpponent ApproachTarget(CpuContext c, MatchPlayer current)
         {
+            // いわだる:岩と敵をまとめて巻き込める敵がいれば、そちらへ(2026-12-07 中平。設計メモ 13)
+            if (m_ability is IwadaruSpecial iwa)
+            {
+                CpuOpponent rockTarget = RockApproachTarget(c, iwa, current);
+                if (rockTarget != null) return rockTarget;
+            }
             bool meteor = m_ability is IwadaruSpecial;
             bool swamp = m_ability is HebidaruSpecial;
             CpuOpponent best = null;
@@ -618,6 +624,35 @@ namespace Nakahira
             return best;
         }
 
+        // いわだる:岩と敵をまとめて巻き込める敵(2026-12-07 中平。設計メモ 13)。そういう場面がなければ null
+        // その敵の所で撃ったとして、点数 = 即死にできる敵 × kRockKillWeight ＋ 岩の連鎖で段を落とせる敵 − 道の長さ × kRockPathCost。
+        // 岩の連鎖で落とせる敵が 1 人もいない(敵が岩の輪に入っていない)なら、ふつうの近づき方(一番段数の多い敵)に任せる
+        private CpuOpponent RockApproachTarget(CpuContext c, IwadaruSpecial iwa, MatchPlayer current)
+        {
+            CpuOpponent best = null;
+            float bestScore = float.MinValue;
+            foreach (var o in c.Perception.Opponents)
+            {
+                if (!IsReachable(o) || !CpuAttackTarget.IsAllowed(c, o.Player)) continue;
+                int chain = CpuRocks.CountChainHits(c, o.Position, iwa.AftershockRadius);
+                if (chain <= 0) continue;
+                int kills = CountMeteorKills(c, iwa, o.Position, out _);
+                float score = kills * kRockKillWeight + chain - o.PathDistance * kRockPathCost;
+                if (o.Player == current) score += kRockCurrentBonus;   // ころころ変えない
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = o;
+                }
+            }
+            return best;
+        }
+
+        // いわだるの近づく先の点数:即死にできる敵 1 人の重み・道 1m ごとに引く点・今の相手に足す点
+        const float kRockKillWeight = 10.0f;
+        const float kRockPathCost = 0.05f;
+        const float kRockCurrentBonus = 0.5f;
+
         // へびだる(毒沼):狙う敵(一番段数が少ない敵)が「今撃ったときの沼の半径 + SwampFireMargin」以内に入ったとき。
         // 入ってから撃つのではなく、撃ちながらにじり寄って沼に飲み込む(壁際に追い詰める・首だけで逃げる敵を捕まえる。中平が決めた)
         private bool SwampChance(CpuContext c, HebidaruSpecial hebi)
@@ -628,17 +663,47 @@ namespace Nakahira
             return target.FlatDistance <= hebi.PredictRadius(c.StackCount) + c.Params.SwampFireMargin;
         }
 
-        // いわだる(隕石):狙う敵(一番積み木を積んでいる敵)が、今撃ったときの円の半径 × MeteorFireRadiusRatio 以内にいるとき
-        // (2026-12-04 suehara: 着地の必殺技になり、積み木 0 個でも撃てる。円は即死の範囲)
+        // いわだる(着地の必殺技。2026-12-04 suehara が作り直し。積み木 0 個でも撃てる)。2026-12-07 中平が決めた(設計メモ 13)
+        //  ・即死:どれかの敵が、即死の円の半径 × MeteorFireRadiusRatio(自分の方が速い相手は MeteorFastFireRadiusRatio)以内にいれば撃つ(最優先)
+        //  ・岩の連鎖:自分の追撃が届く岩の輪に入っている敵が 2 人以上(1 対 1 なら 1 人)いれば撃つ
         private bool MeteorChance(CpuContext c, IwadaruSpecial iwa)
         {
             CpuOpponent target = ApproachTarget(c, m_meteorTarget);
             m_meteorTarget = target != null ? target.Player : null;
-            if (target == null) return false;
-            // 自分の方が速い相手なら、カウントダウンの間に追いついて重なれるので、円の中に入っていれば撃つ
-            bool faster = c.Self.MoveSpeed > target.Character.MoveSpeed;
-            float ratio = faster ? c.Params.MeteorFastFireRadiusRatio : c.Params.MeteorFireRadiusRatio;
-            return target.FlatDistance <= iwa.PredictRadius(c.StackCount) * ratio;
+            int kills = CountMeteorKills(c, iwa, c.Position, out CpuOpponent victim);
+            if (kills > 0)
+            {
+                if (victim != null) m_meteorTarget = victim.Player;
+                if (LogDecisions) Debug.Log($"[CPU 必殺技] {c.Self.name} いわだる:即死の範囲に {kills} 人");
+                return true;
+            }
+            int need = ExcaliburNeed(c);   // 生存している敵が 1 人なら 1、2 人以上なら 2
+            if (need <= 0) return false;
+            int chain = CpuRocks.CountChainHits(c, c.Position, iwa.AftershockRadius);
+            if (chain < need) return false;
+            if (LogDecisions) Debug.Log($"[CPU 必殺技] {c.Self.name} いわだる:岩の連鎖で {chain} 人");
+            return true;
+        }
+
+        // center で撃ったときに即死の範囲(× 割合)に入る敵の数。victim:そのうち一番段数の多い敵
+        private static int CountMeteorKills(CpuContext c, IwadaruSpecial iwa, Vector3 center, out CpuOpponent victim)
+        {
+            victim = null;
+            int count = 0;
+            float radius = iwa.PredictRadius(c.StackCount);
+            foreach (var o in c.Perception.Opponents)
+            {
+                if (o.IsGhost || o.IsInvincible || o.Character == null) continue;
+                if (!CpuAttackTarget.IsAllowed(c, o.Player)) continue;   // ストーリー用(Yurube)
+                if (Mathf.Abs(o.Position.y - center.y) > 3.0f) continue;   // 段差の上下で別の階
+                // 自分の方が速い相手なら、ためと跳ぶ間に詰められるので広めに見る
+                bool faster = c.Self.MoveSpeed > o.Character.MoveSpeed;
+                float ratio = faster ? c.Params.MeteorFastFireRadiusRatio : c.Params.MeteorFireRadiusRatio;
+                if (CpuContext.FlatDistance(o.Position, center) > radius * ratio) continue;
+                count++;
+                if (victim == null || o.StackCount > victim.StackCount) victim = o;
+            }
+            return count;
         }
 
         // みだる(作戦ボード。suehara):一番近い敵(幽霊・無敵でない)が kBoardStartRange 以内で、間に壁がないとき

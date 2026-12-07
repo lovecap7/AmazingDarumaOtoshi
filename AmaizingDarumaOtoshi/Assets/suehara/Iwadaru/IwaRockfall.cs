@@ -77,6 +77,16 @@ namespace Yurube
         bool IsLanded => m_age >= kDropTime;
         bool IsSinking => m_sinkAge >= 0.0f;
 
+        // ---- CPU 用の読み取り口(中平追加 2026-12-07。動きには関係しない) ----
+        // 今ある岩(落ちてくる途中・沈んでいる途中も含む)
+        public static IReadOnlyList<IwaRockfall> All => s_all;
+        // 床に落ちていて、まだ沈み始めていない(通れない・ハンマーで壊せる・必殺技で砕ける)
+        public bool IsSolid => IsLanded && !IsSinking;
+        // 当たり判定の半径(m)
+        public static float BodyRadius => kRadius;
+        // 必殺技で砕けたときに段を落とす範囲(岩からの半径 m)
+        public static float BlastRadius => LevelParams.Instance.perkRockBlastRadius;
+
         // その人の、今残っている岩の数
         public static int CountOf(DarumaCharacter owner)
         {

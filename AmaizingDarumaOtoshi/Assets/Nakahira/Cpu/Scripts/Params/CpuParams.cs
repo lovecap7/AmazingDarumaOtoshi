@@ -270,6 +270,14 @@ namespace Nakahira
         [Tooltip("エクスカリバーの予定の線はさらにこの距離(m)離れる(詠唱中はだるきんぐの向きで動くので)")]
         [Min(0.0f)] public float SwordMargin = 1.0f;
 
+        [Header("いわだるの落石の岩(2026-12-07。設計メモ 13)")]
+        [Tooltip("満タンのいわだるのそばの岩の輪(必殺技で砕けると 1 段落ちる)に気づく確率。余裕(1 − 集中度の割合)を掛ける。気づかなければ 1 秒ごとに引き直す(うっかり近づく)")]
+        [Range(0.0f, 1.0f)] public float RockNoticeChance = 0.8f;
+        [Tooltip("逃げている間は、気づく確率にこれを掛ける(逃げるのに夢中で気づきにくい)")]
+        [Range(0.0f, 1.0f)] public float RockNoticeFleeFactor = 0.5f;
+        [Tooltip("積む・待つ・攻めに行く・逃げるの最中に、ハンマーが届く所に敵のいわだるの岩があれば振る確率(岩ごとに 1 回だけ決める。寄り道はしない)")]
+        [Range(0.0f, 1.0f)] public float RockBreakChance = 0.5f;
+
         [Header("必殺技:撃ちどころ(あおだる以外)")]
         [Tooltip("撃ちどころが来てから気づくまでの遅れ(秒)。気づくかは 余裕(1 − 集中度の割合) の確率で、見逃したら 1 秒ごとに引き直す")]
         [Min(0.0f)] public float SpecialNoticeDelay = 0.2f;

@@ -103,6 +103,9 @@ namespace Nakahira
         // ストーリー用(Yurube): 特定の相手だけを狙う指定（通常対戦では null）
         public MatchPlayer ForcedTarget { get; set; }
 
+        // 今の状態が「逃げる」か(前のフレームの状態。落石の岩の輪に気づきにくくなる。2026-12-07)
+        public bool IsFleeing { get; set; }
+
         // 焦り(0〜1)。集中度の割合が PanicStart を超えると上がり始め、割合 1 で最大
         public float Panic
         {

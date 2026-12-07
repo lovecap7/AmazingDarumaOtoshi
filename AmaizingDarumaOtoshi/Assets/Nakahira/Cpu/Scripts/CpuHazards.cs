@@ -13,6 +13,7 @@ namespace Nakahira
         Sword,      // だるきんぐのエクスカリバーの予定の線(詠唱が終わると線の上は即死)
         IceCrack,   // 割れる氷(Stage21)の点滅中のタイル(1秒で抜けて奈落。必殺技ではなくステージのもの。2026-11-18)
         GiantTile,  // 牌あつめの卓(Stage22)の、巨大な牌の落下予告(下敷きになると無敵でも即死。ステージのもの。2026-11-18)
+        RockBlast,  // 満タンのいわだるのそばにある、落石の岩の輪(必殺技の追撃で岩が砕けると 1 段落ちる。2026-12-07。気づくかは確率)
     }
 
     // 円の危ない場所(隕石の予告円・毒沼)
@@ -138,6 +139,20 @@ namespace Nakahira
                     });
                 }
             }
+            // 落石の岩:床に落ちた岩にナビメッシュの切り抜きを付ける。満タンのいわだるのそばの岩は、輪を危ない場所にする(2026-12-07)
+            CpuRocks.Refresh();
+            foreach (var rock in IwaRockfall.All)
+            {
+                if (rock == null || !rock.IsSolid || !CpuRocks.IsDangerous(rock)) continue;
+                s_circles.Add(new CpuHazardCircle
+                {
+                    Source = rock,
+                    Kind = CpuHazardKind.RockBlast,
+                    Owner = rock.Owner,
+                    Center = rock.transform.position,
+                    Radius = IwaRockfall.BlastRadius,
+                });
+            }
 
             s_segments.Clear();
             foreach (var beam in s_beams)
@@ -234,6 +249,12 @@ namespace Nakahira
                 if (Mathf.Abs(h.Center.y - selfY) > kMaxHeightGap) continue;
                 // 必殺技で無敵の間(きだるの黄金化・いわだるの隕石)は、落ちるまでに無敵が切れない隕石は気にしない(毒沼は無敵でも効くので避ける)
                 if (h.Kind == CpuHazardKind.Meteor && golden > h.TimeToImpact + c.Params.GoldenHazardMargin) continue;
+                // 落石の岩の輪:無敵なら岩が砕けても段は落ちない。気づくかは確率で、気づかなければうっかり近づく
+                if (h.Kind == CpuHazardKind.RockBlast)
+                {
+                    if (golden > c.Params.GoldenHazardMargin) continue;
+                    if (!NoticeRock(c, h.Source, now)) continue;
+                }
                 m_circles.Add(h);
             }
             foreach (var h in CpuHazardSources.Segments)
@@ -253,11 +274,37 @@ namespace Nakahira
             {
                 if (pair.Key == null || !m_present.Contains(pair.Key)) m_stale.Add(pair.Key);
             }
-            foreach (var key in m_stale) m_firstSeen.Remove(key);
+            foreach (var key in m_stale)
+            {
+                m_firstSeen.Remove(key);
+                m_rockNotice.Remove(key);
+            }
         }
+
+        // 落石の岩の輪に気づいたか(気づく遅れ HazardReaction のあとに呼ぶ)。
+        // 確率 = RockNoticeChance × 余裕(1 − 集中度の割合)。逃げている間は × RockNoticeFleeFactor(逃げるのに夢中)。
+        // 気づかなければ kRockRenoticeInterval 秒ごとに引き直す。危なくなくなった(満タンでなくなった等)ら忘れて、また危なくなったら引き直す
+        private bool NoticeRock(CpuContext c, Object source, float now)
+        {
+            if (!m_rockNotice.TryGetValue(source, out var state)) state = (false, now);
+            if (!state.noticed && now >= state.next)
+            {
+                float chance = c.Params.RockNoticeChance * c.Alertness;
+                if (c.IsFleeing) chance *= c.Params.RockNoticeFleeFactor;
+                state = (Random.value < chance, now + kRockRenoticeInterval);
+            }
+            m_rockNotice[source] = state;
+            return state.noticed;
+        }
+
+        // 落石の岩の輪に気づかなかったとき、引き直すまでの間隔(秒)
+        const float kRockRenoticeInterval = 1.0f;
+        // 落石の岩ごとの、気づいたか・次に引き直す時刻
+        readonly Dictionary<Object, (bool noticed, float next)> m_rockNotice = new Dictionary<Object, (bool noticed, float next)>();
 
         public void Clear()
         {
+            m_rockNotice.Clear();
             m_firstSeen.Clear();
             m_circles.Clear();
             m_segments.Clear();
