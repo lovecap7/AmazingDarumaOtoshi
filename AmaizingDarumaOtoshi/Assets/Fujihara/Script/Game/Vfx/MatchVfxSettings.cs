@@ -166,7 +166,7 @@ public class MatchVfxSettings : ScriptableObject
     public bool midaruHeroCutIn = true;
     [Tooltip("だるげんきの必殺技「烈震跳撃」で、新しいカットインを使う。オフで前のカットイン")]
     public bool kidaruHeroCutIn = true;
-    [Tooltip("いわだるの必殺技「いわだる崩し」で、新しいカットインを使う。オフで前のカットイン")]
+    [Tooltip("いわだるの必殺技「巨岩墜落」で、新しいカットインを使う。オフで前のカットイン")]
     public bool iwadaruHeroCutIn = true;
     [Tooltip("へびだるの必殺技「反転毒沼」で、新しいカットインを使う。オフで前のカットイン")]
     public bool hebidaruHeroCutIn = true;
@@ -191,12 +191,12 @@ public class MatchVfxSettings : ScriptableObject
     [Tooltip("衝撃波で飛び散る岩・土煙の量（倍率）")]
     public float kidaruDebris = 1f;
 
-    [Header("9. いわだるの必殺技「いわだる崩し」の試合中の演出")]
-    [Tooltip("予告円に、回る警告の輪・地面のひび・立ちのぼる火の粉を足す")]
+    [Header("9. いわだるの必殺技「巨岩墜落」の試合中の演出")]
+    [Tooltip("跳んでから余震までの間、即死の範囲に回る警告の輪、余震の範囲に点線の輪を出す")]
     public bool iwadaruWarningVfx = true;
-    [Tooltip("隕石に、燃える炎・光・火の粉の尾を足す")]
+    [Tooltip("跳んでいる岩に、燃える光・火の粉の尾を足す")]
     public bool iwadaruMeteorVfx = true;
-    [Tooltip("着弾に、火柱・炎の衝撃波・火の粉の爆発を足す")]
+    [Tooltip("着地（即死の赤い輪・土と火の柱）、余震（広がる輪と土煙の壁・地割れ）、落石が砕けた閃光を足す")]
     public bool iwadaruImpactVfx = true;
 
     [Header("10. ちえだるの必殺技「分身三角形」の見た目（色はプレイヤーの色）")]
