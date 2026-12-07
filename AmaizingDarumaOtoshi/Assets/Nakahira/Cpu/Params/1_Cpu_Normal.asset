@@ -135,6 +135,14 @@ MonoBehaviour:
   RockNoticeChance: 0.6
   RockNoticeFleeFactor: 0.5
   RockBreakChance: 0.35
+  DashChance: 0.7
+  DashRerollInterval: 2
+  DashReserve: 0.25
+  DashResumeMargin: 0.3
+  DashChaseDistance: 5
+  DashCollectDistance: 7
+  BlinkChance: 0.3
+  BlinkDelay: 0.3
   SpecialNoticeDelay: 0.5
   SpecialRashChance: 0.1
   SpecialStateScore: 0.7

@@ -187,8 +187,9 @@ namespace Nakahira
         public bool FreeDash { get; set; }
         // ジャンプのスタミナの効率(レベル用 2026-11-24。きだるのレベルで上がる)。2 ならジャンプの消費が半分(ダッシュ・ブリンク・回復には効かない)
         public float StaminaEfficiency { get => m_dashStamina.Efficiency; set => m_dashStamina.Efficiency = value; }
-        // ダッシュ(suehara): ジャンプでスタミナを使うか(ローカルの人の操作だけ。CPU・ネット対戦・デモは使わない)
-        private bool UsesJumpStamina => m_commandSource is DarumaInputHandler || m_commandSource is KeyboardDarumaInput;
+        // ダッシュ(suehara): ジャンプでスタミナを使うか(ローカルの人の操作だけ。ネット対戦・デモは使わない)
+        // CPU(DarumaCpu)も人と同じく使う(2026-12-07 中平。CPU 設計メモ 14)
+        private bool UsesJumpStamina => m_commandSource is DarumaInputHandler || m_commandSource is KeyboardDarumaInput || m_commandSource is DarumaCpu;
         public JumpParams JumpParams => m_jumpParams;
         public DarumaHammer Hammer => m_hammer;
         // ステージのギミック用(Nakagawa): 今の操作命令の供給元(読むだけ)。止めている間(SetSuspended)にギミックが入力を読むのに使う

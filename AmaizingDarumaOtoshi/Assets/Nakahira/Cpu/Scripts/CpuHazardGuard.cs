@@ -32,6 +32,8 @@ namespace Nakahira
         public enum Action { None, Escape, Slide }
         // 今の動き(デバッグ表示用)
         public Action Current { get; private set; }
+        // 出ている向きで、危ない場所の外へ出るまでの距離(m。ブリンクの判断用。分からなければ 0)
+        public float EscapeDistance { get; private set; }
 
         public void Reset()
         {
@@ -106,6 +108,7 @@ namespace Nakahira
             float depth = c.Params.GroundProbeDepth;
             float bestCost = float.MaxValue;
             Vector3 best = Vector3.zero;
+            float bestExit = 0.0f;
             // 今ナビメッシュの上にいれば、壁・穴へ向かう向きも選ばない(卓の壁際で、壁へ向かって出ようとして下敷きにならないように。2026-11-18)
             // (移動床の上などナビメッシュの外にいるときは、床があるかだけで決める)
             bool checkNavMesh = CpuNavMesh.IsOnNavMesh(pos, 0.6f);
@@ -135,8 +138,10 @@ namespace Nakahira
                 {
                     bestCost = cost;
                     best = dir;
+                    bestExit = exit;
                 }
             }
+            EscapeDistance = bestExit;
             if (best.sqrMagnitude > 0.0f) return best;
             return CpuSensor.HasGround(pos + fallback * kProbeDistance, depth) ? fallback : Vector3.zero;
         }

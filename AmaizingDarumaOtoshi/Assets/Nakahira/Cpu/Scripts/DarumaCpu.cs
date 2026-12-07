@@ -36,6 +36,8 @@ namespace Nakahira
         readonly CpuSpecial m_special = new CpuSpecial();
         readonly CpuBackSwing m_backSwing = new CpuBackSwing();
         readonly CpuRockBreak m_rockBreak = new CpuRockBreak();
+        readonly CpuDash m_dash = new CpuDash();
+        readonly CpuBlink m_blink = new CpuBlink();
         // 状態「必殺技」(撃てる所まで近づく。CpuSpecial を使うので Awake で作る)
         CpuSpecialState m_specialState;
         // 状態「牌を集める」(Stage22 の牌あつめ。必殺技を撃ちに近づきたいときはそちらを先にするので Awake で作る)
@@ -83,6 +85,11 @@ namespace Nakahira
         public float LastBackSwingTime => m_backSwing.LastSwingTime;
         // 通りがかりに落石の岩へ振った回数(テスト用)
         public int RockBreakCount => m_rockBreak.SwingCount;
+        // ダッシュ:走りたい場面・今走っているか / ブリンク:使った回数・使わないと決めた回数(デバッグ表示・テスト用)
+        public CpuDash.Reason DashReason => m_dash.Current;
+        public bool IsDashing => m_dash.Dashing;
+        public int BlinkCount => m_blink.BlinkCount;
+        public int BlinkSkipCount => m_blink.SkipCount;
         // 集中度(認識の疲れ)の割合(デバッグ表示用)
         public float LoadRatio => m_params != null ? m_context.LoadRatio : 0.0f;
 
@@ -151,6 +158,8 @@ namespace Nakahira
                 m_context.ResetLoad();
                 m_reflex.Reset();
                 m_hazardGuard.Reset();
+                m_dash.Reset();
+                m_blink.Reset();
                 m_context.Hazards.Clear();
             }
 
@@ -210,7 +219,35 @@ namespace Nakahira
             //  (その前の、ふたの縁が点滅している間は、ふたの上から降りる・乗らない)
             CpuMahjong.ApplyLidWarning(m_context, ref cmd);
             CpuMahjong.ApplyResistFlow(m_context, ref cmd);
+
+            // ダッシュ・ブリンク(2026-12-07。設計メモ 14):動きが全部決まってから、走るか・瞬間移動するかだけ足す
+            m_dash.Apply(m_context, ChooseDashReason(), ref cmd);
+            m_blink.Apply(m_context, m_hazardGuard, ref cmd);
             return cmd;
+        }
+
+        // 走りたい場面(逃げる・追う・攻めに行く・積み木が遠い・危ない場所から出る)
+        private CpuDash.Reason ChooseDashReason()
+        {
+            if (m_hazardGuard.Current == CpuHazardGuard.Action.Escape) return CpuDash.Reason.Hazard;
+            // 乗り降り・とっさの反応・必殺技の向き直りの最中は走らない(狙いが狂う)
+            if (m_ride.Current != CpuRide.Action.None || m_reflex.Current != CpuReflex.Action.None || m_special.IsAiming) return CpuDash.Reason.None;
+            if (m_current == m_flee) return CpuDash.Reason.Flee;
+            MatchPlayer target = null;
+            if (m_current == m_approach) target = m_approach.Target;
+            else if (m_current == m_melee) target = m_melee.Target;
+            else if (m_current == m_specialState) target = m_specialState.Target;
+            if (target != null)
+            {
+                CpuOpponent o = m_context.Perception.Find(target);
+                return o != null && o.PathDistance > m_params.DashChaseDistance ? CpuDash.Reason.Chase : CpuDash.Reason.None;
+            }
+            if (m_current == m_collect)
+            {
+                CpuPathFollower route = m_collect.Route;
+                if (route != null && CpuContext.FlatDistance(m_context.Position, route.Destination) > m_params.DashCollectDistance) return CpuDash.Reason.Collect;
+            }
+            return CpuDash.Reason.None;
         }
 
         // 各状態のやりたさを比べて、一番高い状態にする。force なら最低継続時間を待たない

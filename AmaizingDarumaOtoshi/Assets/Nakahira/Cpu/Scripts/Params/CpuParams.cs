@@ -278,6 +278,26 @@ namespace Nakahira
         [Tooltip("積む・待つ・攻めに行く・逃げるの最中に、ハンマーが届く所に敵のいわだるの岩があれば振る確率(岩ごとに 1 回だけ決める。寄り道はしない)")]
         [Range(0.0f, 1.0f)] public float RockBreakChance = 0.5f;
 
+        [Header("ダッシュ(2026-12-07。設計メモ 14。逃げる・追う・攻めに行く・積み木が遠い・危ない場所から出るとき)")]
+        [Tooltip("走りたい場面になったとき、走る確率(場面が変わるか、DashRerollInterval 秒ごとに引き直す)")]
+        [Range(0.0f, 1.0f)] public float DashChance = 0.9f;
+        [Tooltip("走る確率を引き直す間隔(秒)")]
+        [Min(0.1f)] public float DashRerollInterval = 2.0f;
+        [Tooltip("スタミナがこの割合まで減ったら走るのをやめる(ジャンプ・ブリンクの分を残す)。0 なら切れるまで走る。危ない場所から出るときは残さない")]
+        [Range(0.0f, 1.0f)] public float DashReserve = 0.4f;
+        [Tooltip("残すために止めたあと、スタミナが 残す量 + これ まで戻ったらまた走れる")]
+        [Range(0.0f, 1.0f)] public float DashResumeMargin = 0.3f;
+        [Tooltip("追う・攻めに行くときは、相手が道のりでこの距離(m)より遠いときだけ走る")]
+        [Min(0.0f)] public float DashChaseDistance = 5.0f;
+        [Tooltip("積むときは、狙う積み木がこの距離(m)より遠いときだけ走る(近くでは跳んで拾う狙いが狂うので歩く)")]
+        [Min(0.0f)] public float DashCollectDistance = 7.0f;
+
+        [Header("ブリンク(2026-12-07。設計メモ 14。即死の必殺技(隕石・エクスカリバー)から走っては出られないときだけ)")]
+        [Tooltip("走っても間に合わず、ブリンクなら間に合うときに使う確率(必殺技 1 回につき 1 回だけ決める)")]
+        [Range(0.0f, 1.0f)] public float BlinkChance = 0.5f;
+        [Tooltip("危ない場所から出始めてから、ブリンクを考えるまでの遅れ(秒。とっさには出ない)")]
+        [Min(0.0f)] public float BlinkDelay = 0.2f;
+
         [Header("必殺技:撃ちどころ(あおだる以外)")]
         [Tooltip("撃ちどころが来てから気づくまでの遅れ(秒)。気づくかは 余裕(1 − 集中度の割合) の確率で、見逃したら 1 秒ごとに引き直す")]
         [Min(0.0f)] public float SpecialNoticeDelay = 0.2f;
