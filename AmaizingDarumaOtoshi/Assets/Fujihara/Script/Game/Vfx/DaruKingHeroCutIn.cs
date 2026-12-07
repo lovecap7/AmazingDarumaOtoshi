@@ -186,15 +186,16 @@ public class DaruKingHeroCutIn : MonoBehaviour
         m_owned.Add(m_bgRaysMat);
         m_bgRays = MakeQuad("BgRays", m_bgRaysMat, camGo.transform).transform;
 
-        // だるきんぐ（試合のものを複製）
-        m_hero = Clone(visual, "Hero");
+        // だるきんぐ（試合のものを複製。ほかのキャラのカットインと同じ AkadaruHeroCutIn.Clone を使う。
+        //  積み木を消してからスクリプトを外すので、積み木の HitStop を外せないエラーが出ない。2026-12-07 中平（藤原と合意））
+        m_hero = AkadaruHeroCutIn.Clone(visual, "Hero", m_stage.transform);
         m_heroPivot = FindChild(m_hero, "HammerPivot");
         m_swordLen = SwordLength(m_heroPivot);
 
         // 背後の巨大な光の王（同じ形を、光る材質で）
         m_ghostMat = VfxKit.AddMat(Texture2D.whiteTexture, 0.7f);
         m_owned.Add(m_ghostMat);
-        m_giant = Clone(visual, "Giant");
+        m_giant = AkadaruHeroCutIn.Clone(visual, "Giant", m_stage.transform);
         foreach (var r in m_giant.GetComponentsInChildren<Renderer>(true))
         {
             var mats = new Material[r.sharedMaterials.Length];
@@ -230,49 +231,6 @@ public class DaruKingHeroCutIn : MonoBehaviour
             m_audio.ignoreListenerPause = true;
         }
         m_letterAudio = LetterSource(gameObject, m_letterAudio);
-    }
-
-    Transform Clone(Transform source, string name)
-    {
-        // 止めた入れ物の中で複製して、動き出す前にスクリプトを外す（マント・鉢巻などのスクリプトが、複製の瞬間に動いてしまわないように）
-        var holder = new GameObject("CloneHolder");
-        holder.SetActive(false);
-        var go = Instantiate(source.gameObject, holder.transform, false);
-        go.name = name;
-        StripScripts(go);
-        foreach (var b in go.GetComponentsInChildren<Behaviour>(true)) if (!(b is Animator)) b.enabled = false;
-        go.transform.SetParent(m_stage.transform, false);
-        Destroy(holder);
-        foreach (var c in go.GetComponentsInChildren<Collider>(true)) c.enabled = false;
-        foreach (var rb in go.GetComponentsInChildren<Rigidbody>(true)) { rb.isKinematic = true; rb.detectCollisions = false; }
-        foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layer;
-        // 頭のモデルの色（試合では MaterialPropertyBlock で白にしている）を写す。点滅で消えていても出す
-        var src = source.GetComponentsInChildren<Renderer>(true);
-        var dst = go.GetComponentsInChildren<Renderer>(true);
-        var block = new MaterialPropertyBlock();
-        for (int i = 0; i < dst.Length; i++)
-        {
-            dst[i].enabled = true;
-            dst[i].shadowCastingMode = ShadowCastingMode.Off;
-            if (dst[i] is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = true;
-            if (i >= src.Length || !src[i].HasPropertyBlock()) continue;
-            src[i].GetPropertyBlock(block); dst[i].SetPropertyBlock(block);
-            for (int m = 0; m < src[i].sharedMaterials.Length; m++) { src[i].GetPropertyBlock(block, m); dst[i].SetPropertyBlock(block, m); }
-        }
-        StripOutlineMaterials(go);
-        // 積んでいる積み木は消す（本体＝頭だけ映す。積み木の中にだるきんぐが埋もれないように）。
-        // 色を写したあとで消す（先に消すと、上の Renderer の並びがずれて色が合わなくなる）
-        var stack = FindChild(go.transform, "Stack");
-        if (stack != null)
-            for (int i = stack.childCount - 1; i >= 0; i--)
-                if (stack.GetChild(i).name != "Head") DestroyImmediate(stack.GetChild(i).gameObject);
-        // 積み木の数で頭の高さが変わるので、積み木が無いときの高さにそろえる
-        var head = FindChild(go.transform, "Head");
-        if (head != null) head.localPosition = new Vector3(0f, 0.45f, 0f);
-        go.transform.localPosition = Vector3.zero;
-        go.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);   // 顔（+Z）をカメラ（-Z 側）へ向ける
-        go.transform.localScale = Vector3.one;
-        return go.transform;
     }
 
     static Transform FindChild(Transform root, string name)

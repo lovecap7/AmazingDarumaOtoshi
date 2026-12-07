@@ -1030,8 +1030,9 @@
   - 隕石とエクスカリバーのどちらを避けたものかは見分けていない。
   - だるきんぐのカットインのエラー（下）があるので、長くは回していない。
   - エクスカリバーを避けるブリンクは、確かめていない。
-- 気づいたこと：だるきんぐのカットイン（藤原の `DaruKingHeroCutIn.StripScripts`）で「Can't remove HitStop because TumikiBlock depends on it」のエラーが出る。
-  - 積み木の部品の付いた順が想定と逆のときに出る。ダッシュとは関係ない。
+- 気づいたこと：だるきんぐのカットインで「Can't remove HitStop because TumikiBlock depends on it」のエラーが出ていた。ダッシュとは関係ない。
+  - 原因：だるきんぐだけ、専用の複製処理でスクリプトを外してから積み木を消していた。ほかのキャラが使う `AkadaruHeroCutIn.Clone` は、積み木を消してから外す。
+  - 藤原と合意して、だるきんぐも `AkadaruHeroCutIn.Clone` を使うようにし、専用の複製処理は消した（2026-12-07。`DaruKingHeroCutIn.cs`）。
 
 ---
 
