@@ -148,6 +148,10 @@ namespace Yurube.Story
         float m_runnerStart, m_runnerDuration;
         bool m_runnerActive;
         bool m_swingerActive;
+        bool m_stageIntroCastActive;
+        Transform m_swingerPivot;
+        Transform m_swingerHead;
+        Quaternion m_swingerHeadBaseRot = Quaternion.identity;
         Nakahira.DarumaHammer m_swingerHammer;
         Vector3 m_swingerHammerBasePos;
         Quaternion m_swingerHammerBaseRot;
@@ -827,6 +831,8 @@ namespace Yurube.Story
             var frameMat = m_woodMat;
             var doorGlowMat = Unlit(new Color(0.96f, 0.97f, 1.0f));
             var glowQuad = TitleDressingKit.Quad(doorRoot, "DoorBackGlow", new Vector3(0.02f, 1.55f, 0f), new Vector3(1.85f, 3.05f, 1f), doorGlowMat);
+            // TitleDressingKit.Quad は world position を直接設定するため、ローカル座標を明示して原点(0,0,0)への残留を防ぐ
+            glowQuad.localPosition = new Vector3(0.02f, 1.55f, 0f);
             glowQuad.localRotation = Quaternion.Euler(0f, 90f, 0f);
             var frameL = ToyKit.Primitive(PrimitiveType.Cube, "DoorFrameL", doorRoot);
             frameL.localPosition = new Vector3(-0.08f, 1.55f, -0.96f);
@@ -2661,6 +2667,12 @@ namespace Yurube.Story
             m_baseScale = 1f;
             m_opening = true;
             m_stageMode = true;
+            BuildStageConversationCast();
+            if (m_stageConvRoot != null) m_stageConvRoot.gameObject.SetActive(true);
+            HideMatchVisualsForStageConv();
+            ResetDialogueGazeState();
+            ClearAllLookAt(immediate: true);
+            EnterStageIntroCast();
             Show();
             m_camera.clearFlags = CameraClearFlags.Skybox;
             m_camera.farClipPlane = 120f;
@@ -2739,8 +2751,10 @@ namespace Yurube.Story
             m_baseScale = 1f;
             m_advance = false;
             WasSkipped = m_skipped;
-            RestoreRunner();
             yield return FadeTo(1f, 0.35f);
+            // 画面が完全に黒くなってから会話用配置・視線へ切り替える（暗転前に一瞬だけカメラ目線へ切り替わるのを防ぐ）
+            RestoreRunner();
+            RestoreStageIntroCast();
             ShowStageConversation(false);
             yield return FadeTo(0f, 0.6f);
             m_skipped = false;
@@ -3145,6 +3159,7 @@ namespace Yurube.Story
             m_advance = false;
             WasSkipped = m_skipped;
             RestoreRunner();
+            RestoreStageIntroCast();
             yield return FadeTo(1f, 0.35f);
             ShowFinalConversation(true, false);
             yield return FadeTo(0f, 0.6f);
@@ -4110,7 +4125,10 @@ namespace Yurube.Story
             for (int i = 0; i < s_stageCastSlots.Length; i++)
             {
                 var s = s_stageCastSlots[i];
-                m_stageMembers[s.Id] = AddGameVisualMember(s.Id, s.Position, s.Yaw,
+                var ov = m_chapter != null ? m_chapter.FindStageCast(s.Id) : null;
+                Vector3 pos = (ov != null && ov.hasPose) ? ov.position : s.Position;
+                float yaw = (ov != null && ov.hasPose) ? ov.yaw : s.Yaw;
+                m_stageMembers[s.Id] = AddGameVisualMember(s.Id, pos, yaw,
                     s.TumikiColor, s.FallbackColor, m_stageConvRoot, 3, true);
             }
 
@@ -4147,6 +4165,7 @@ namespace Yurube.Story
         void CleanupStageConversationCast()
         {
             m_currentStageShotKey = null;
+            RestoreStageIntroCast();
             if (m_stageConvRoot != null) m_stageConvRoot.gameObject.SetActive(false);
             RestoreMatchVisualsForStageConv();
         }
@@ -4211,6 +4230,16 @@ namespace Yurube.Story
                 return;
             }
 
+            var ov = m_chapter != null ? m_chapter.FindStageCast(speakerId) : null;
+            if (ov != null && ov.hasCamera)
+            {
+                Vector3 camPos = origin + ov.camPos;
+                Vector3 lookPos = member.root.position + ov.camLookOffset;
+                float fov = ov.fov > 5f ? ov.fov : 36f;
+                MoveStageCamera("SPK:" + speakerId, camPos, lookPos, fov, immediate);
+                return;
+            }
+
             if (TryGetStageCastSlot(speakerId, out var slot))
             {
                 Vector3 camPos = origin + slot.CamPos;
@@ -4237,8 +4266,91 @@ namespace Yurube.Story
             if (m_caption != null) m_caption.text = text ?? "";
         }
 
+        static readonly (string Id, Vector3 Pos, float Yaw, string GazeId)[] s_stageIntroPoses = new[]
+        {
+            ("akadaru", new Vector3(-0.75f, 0f, 0.20f), 104f, "iwadaru"),
+            ("aodaru",  new Vector3(-1.95f, 0f, 1.55f), 108f, "iwadaru"),
+            ("midaru",  new Vector3(-2.45f, 0f, 0.20f),  95f, "iwadaru"),
+            ("kidaru",  new Vector3(-2.10f, 0f,-1.25f),  80f, "akadaru"),
+            ("iwadaru", new Vector3( 1.95f, 0f, 0.55f), -98f, "akadaru"),
+        };
+
+        void EnterStageIntroCast()
+        {
+            if (m_stageConvRoot == null) return;
+            m_stageIntroCastActive = true;
+            for (int i = 0; i < s_stageIntroPoses.Length; i++)
+            {
+                var p = s_stageIntroPoses[i];
+                if (!m_stageMembers.TryGetValue(p.Id, out var m) || m == null || m.root == null) continue;
+                m.basePos = p.Pos;
+                m.baseRot = Quaternion.Euler(0f, p.Yaw, 0f);
+                if (m.lookAt != null) m.lookAt.SetBasePose(p.Pos, m.baseRot);
+                else
+                {
+                    m.root.localPosition = p.Pos;
+                    m.root.localRotation = m.baseRot;
+                }
+            }
+            // 対戦前のお互いを意識するよう視線を向ける
+            for (int i = 0; i < s_stageIntroPoses.Length; i++)
+            {
+                var p = s_stageIntroPoses[i];
+                if (!m_stageMembers.TryGetValue(p.Id, out var m) || m == null || m.lookAt == null) continue;
+                if (m_stageMembers.TryGetValue(p.GazeId, out var target) && target != null && target.root != null)
+                {
+                    Vector3 aimOffset = target.head != null
+                        ? target.root.InverseTransformPoint(target.head.position)
+                        : new Vector3(0f, 1.65f, 0f);
+                    m.lookAt.SetTarget(target.root, aimOffset);
+                    m.lookAt.SnapToTarget();
+                }
+            }
+        }
+
+        void RestoreStageIntroCast()
+        {
+            if (!m_stageIntroCastActive) return;
+            m_stageIntroCastActive = false;
+            for (int i = 0; i < s_stageCastSlots.Length; i++)
+            {
+                var s = s_stageCastSlots[i];
+                if (!m_stageMembers.TryGetValue(s.Id, out var m) || m == null || m.root == null) continue;
+                var ov = m_chapter != null ? m_chapter.FindStageCast(s.Id) : null;
+                Vector3 pos = (ov != null && ov.hasPose) ? ov.position : s.Position;
+                float yaw = (ov != null && ov.hasPose) ? ov.yaw : s.Yaw;
+                m.basePos = pos;
+                m.baseRot = Quaternion.Euler(0f, yaw, 0f);
+                if (m.lookAt != null)
+                {
+                    m.lookAt.ClearTarget(immediate: true);
+                    m.lookAt.SetBasePose(pos, m.baseRot);
+                }
+                else
+                {
+                    m.root.localPosition = pos;
+                    m.root.localRotation = m.baseRot;
+                }
+                var hp = m.root.Find("HammerPivot");
+                if (hp != null)
+                {
+                    hp.localPosition = new Vector3(0.6f, 0.6f, 0f);
+                    hp.localRotation = Quaternion.Euler(-30f, 0f, 0f);
+                }
+            }
+        }
+
         void SetStageWide()
         {
+            if (m_stageConvRoot != null && m_stageConvRoot.gameObject.activeSelf && !m_finalMode && !m_ch4FinalMode)
+            {
+                Vector3 origin = m_stageConvRoot.position;
+                SetShot(
+                    lt => Vector3.Lerp(origin + new Vector3(0f, 5.2f, -8.8f), origin + new Vector3(0f, 4.4f, -7.5f), Mathf.Clamp01(lt / 3.2f)),
+                    lt => origin + new Vector3(0f, 1.25f, 0.45f),
+                    48f);
+                return;
+            }
             // スタンドの中に入り込まないよう、競技場の内側から見下ろす
             SetShot(lt => W(0f, 15f, -8f), lt => W(0f, 1.2f, 0f), 50f);
         }
@@ -4252,12 +4364,22 @@ namespace Yurube.Story
                     lt => runner.position + new Vector3(0f, 1.0f, 0f), 45f);
         }
 
-        // 黙々と素振りをするカット（第1章：あかだる）。中央側から斜め45度でハンマーの軌道と顔を見せる
+        // 黙々と素振りをするカット（第1章：あつだる）。全身と頭上余白を確保してハンマーの軌道を見せる
         void SetStageSwinger()
         {
             Transform swinger = m_runner;
             if (swinger == null) { SetStageWide(); return; }
             Vector3 target = swinger.position;
+            if (m_stageConvRoot != null && m_stageConvRoot.gameObject.activeSelf && !m_finalMode && !m_ch4FinalMode)
+            {
+                Vector3 camFrom = target + new Vector3(1.55f, 2.30f, -3.95f);
+                Vector3 camTo = target + new Vector3(1.20f, 2.15f, -3.65f);
+                SetShot(
+                    lt => Vector3.Lerp(camFrom, camTo, Mathf.Clamp01(lt / 4.2f)),
+                    lt => target + new Vector3(0.05f, 1.18f, 0f),
+                    42f);
+                return;
+            }
             Vector3 toCenter = W(0f, 0f, 0f) - target;
             toCenter.y = 0f;
             if (toCenter.sqrMagnitude < 0.01f) toCenter = Vector3.forward;
@@ -4273,6 +4395,29 @@ namespace Yurube.Story
             RestoreRunner();
             string id = chapter != null && chapter.cutscene != null && !string.IsNullOrEmpty(chapter.cutscene.runner)
                 ? chapter.cutscene.runner : (chapter != null ? chapter.playerCharacter : null);
+
+            if (m_stageConvRoot != null && m_stageConvRoot.gameObject.activeSelf
+                && !string.IsNullOrEmpty(id)
+                && m_stageMembers.TryGetValue(id, out var swMember)
+                && swMember != null && swMember.root != null)
+            {
+                m_runner = swMember.root;
+                m_runnerHome = swMember.basePos;
+                m_runnerHomeRot = swMember.baseRot;
+                m_swingerHead = swMember.head;
+                if (m_swingerHead != null) m_swingerHeadBaseRot = m_swingerHead.localRotation;
+                m_swingerHammer = null;
+                m_swingerPivot = m_runner.Find("HammerPivot");
+                if (m_swingerPivot != null)
+                {
+                    m_swingerHammerBasePos = m_swingerPivot.localPosition;
+                    m_swingerHammerBaseRot = m_swingerPivot.localRotation;
+                }
+                m_runnerStart = m_time;
+                m_swingerActive = true;
+                return;
+            }
+
             var player = FindPlayer(id);
             if (player == null || player.Character == null) return;
 
@@ -4284,7 +4429,9 @@ namespace Yurube.Story
             toCenter.y = 0f;
             if (toCenter.sqrMagnitude > 0.01f) m_runner.rotation = Quaternion.LookRotation(toCenter.normalized);
 
+            m_swingerHead = null;
             m_swingerHammer = player.Character.GetComponentInChildren<Nakahira.DarumaHammer>(true);
+            m_swingerPivot = m_swingerHammer != null ? m_swingerHammer.transform : null;
             if (m_swingerHammer != null)
             {
                 m_swingerHammerWasEnabled = m_swingerHammer.enabled;
@@ -4298,7 +4445,26 @@ namespace Yurube.Story
 
         void SetStageRival(StoryChapter chapter)
         {
-            var rival = FindPlayer(chapter.cutscene != null ? chapter.cutscene.rival : null);
+            string rivalId = chapter != null && chapter.cutscene != null && !string.IsNullOrEmpty(chapter.cutscene.rival)
+                ? chapter.cutscene.rival
+                : (chapter != null && chapter.cpu != null && chapter.cpu.Count > 0 && chapter.cpu[0] != null ? chapter.cpu[0].character : null);
+
+            if (m_stageConvRoot != null && m_stageConvRoot.gameObject.activeSelf && !m_finalMode && !m_ch4FinalMode
+                && !string.IsNullOrEmpty(rivalId)
+                && m_stageMembers.TryGetValue(rivalId, out var rivalMember)
+                && rivalMember != null && rivalMember.root != null)
+            {
+                Vector3 rivalTarget = rivalMember.root.position;
+                Vector3 camFrom = rivalTarget + new Vector3(-2.15f, 2.25f, -3.55f);
+                Vector3 camTo = rivalTarget + new Vector3(-1.85f, 2.10f, -3.20f);
+                SetShot(
+                    lt => Vector3.Lerp(camFrom, camTo, Mathf.Clamp01(lt / 3.0f)),
+                    lt => rivalTarget + new Vector3(0f, 1.20f, 0f),
+                    40f);
+                return;
+            }
+
+            var rival = FindPlayer(rivalId);
             if (rival == null || rival.Character == null) rival = FindFirstCpu();
             Vector3 target = rival != null && rival.Character != null
                 ? rival.Character.transform.position
@@ -4338,32 +4504,93 @@ namespace Yurube.Story
 
         void AnimateStage()
         {
+            // カットシーン中の待機キャラにも呼吸・重心移動・ハンマーの小さな構え動きを入れ、人形のように固まらないようにする
+            if (m_stageIntroCastActive && m_stageConvRoot != null && m_stageConvRoot.gameObject.activeSelf)
+            {
+                foreach (var kv in m_stageMembers)
+                {
+                    var m = kv.Value;
+                    if (m == null || m.root == null) continue;
+                    if (m_swingerActive && m.root == m_runner) continue;
+                    float freq = kv.Key == "kidaru" ? 4.2f : (kv.Key == "iwadaru" ? 2.1f : 2.6f);
+                    float ampY = kv.Key == "kidaru" ? 0.045f : 0.024f;
+                    float swayRoll = kv.Key == "iwadaru" ? 3.2f : 2.2f;
+                    float wave = Mathf.Sin(m_time * freq + m.phase);
+                    float bob = Mathf.Abs(wave) * ampY;
+                    m.root.localPosition = m.basePos + Vector3.up * bob;
+                    m.root.localRotation = m.baseRot * Quaternion.Euler(
+                        Mathf.Sin(m_time * (freq * 0.5f) + m.phase) * 1.5f,
+                        Mathf.Cos(m_time * (freq * 0.4f) + m.phase) * 2.5f,
+                        Mathf.Sin(m_time * (freq * 0.5f) + m.phase) * swayRoll);
+                    var hp = m.root.Find("HammerPivot");
+                    if (hp != null)
+                    {
+                        float heft = Mathf.Sin(m_time * (freq * 0.6f) + m.phase) * (kv.Key == "iwadaru" ? 7f : 4.5f);
+                        hp.localPosition = new Vector3(0.6f, 0.6f + bob * 0.4f, 0f);
+                        hp.localRotation = Quaternion.Euler(-30f + heft, 0f, 0f);
+                    }
+                }
+            }
+
             if (m_swingerActive && m_runner != null)
             {
-                // 1.15秒周期で「構え → 鋭く薙ぎ払い → 戻り」を繰り返す素振りアニメーション
+                // 1.35秒周期で「溜め・体ひねり → 踏み込み薙ぎ払い → 余韻 → 構え戻し」の全身連動素振り
                 float elapsed = Mathf.Max(0f, m_time - m_runnerStart);
-                const float cycle = 1.15f;
+                const float cycle = 1.35f;
                 float phase = (elapsed % cycle) / cycle;
                 float yaw;
-                if (phase < 0.25f)
+                float bodyTwist;
+                float bodyLean;
+                float bounceY;
+                if (phase < 0.28f)
                 {
-                    float u = Mathf.SmoothStep(0f, 1f, phase / 0.25f);
-                    yaw = Mathf.Lerp(90f, 112f, u);
+                    float u = Mathf.SmoothStep(0f, 1f, phase / 0.28f);
+                    yaw = Mathf.Lerp(70f, 108f, u);
+                    bodyTwist = Mathf.Lerp(0f, 24f, u);
+                    bodyLean = Mathf.Lerp(0f, -6f, u);
+                    bounceY = -0.025f * u;
                 }
-                else if (phase < 0.55f)
+                else if (phase < 0.48f)
                 {
-                    float u = (phase - 0.25f) / 0.30f;
-                    yaw = Mathf.Lerp(112f, -110f, Mathf.Pow(u, 1.8f));
+                    float u = (phase - 0.28f) / 0.20f;
+                    float e = Mathf.Pow(u, 1.5f);
+                    yaw = Mathf.Lerp(108f, -104f, e);
+                    bodyTwist = Mathf.Lerp(24f, -30f, e);
+                    bodyLean = Mathf.Lerp(-6f, 8f, e);
+                    bounceY = Mathf.Sin(u * Mathf.PI) * 0.055f;
+                }
+                else if (phase < 0.72f)
+                {
+                    float u = Mathf.SmoothStep(0f, 1f, (phase - 0.48f) / 0.24f);
+                    yaw = Mathf.Lerp(-104f, -85f, u);
+                    bodyTwist = Mathf.Lerp(-30f, -14f, u);
+                    bodyLean = Mathf.Lerp(8f, 2f, u);
+                    bounceY = 0f;
                 }
                 else
                 {
-                    float u = Mathf.SmoothStep(0f, 1f, (phase - 0.55f) / 0.45f);
-                    yaw = Mathf.Lerp(-110f, 90f, u);
+                    float u = Mathf.SmoothStep(0f, 1f, (phase - 0.72f) / 0.28f);
+                    yaw = Mathf.Lerp(-85f, 70f, u);
+                    bodyTwist = Mathf.Lerp(-14f, 0f, u);
+                    bodyLean = Mathf.Lerp(2f, 0f, u);
+                    bounceY = Mathf.Sin(u * Mathf.PI) * 0.015f;
                 }
-                if (m_swingerHammer != null)
+
+                if (m_stageIntroCastActive)
                 {
-                    m_swingerHammer.transform.localPosition = new Vector3(0f, 0.28f, 0f);
-                    m_swingerHammer.transform.localRotation = Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(0f, 0f, 90f);
+                    m_runner.localPosition = m_runnerHome + Vector3.up * bounceY;
+                    m_runner.localRotation = m_runnerHomeRot * Quaternion.Euler(bodyLean, bodyTwist, 0f);
+                    if (m_swingerHead != null)
+                        m_swingerHead.localRotation = m_swingerHeadBaseRot * Quaternion.Euler(-bodyLean * 0.5f, -bodyTwist * 0.45f, 0f);
+                }
+
+                if (m_swingerPivot != null)
+                {
+                    float px = m_stageIntroCastActive ? Mathf.Sin(yaw * Mathf.Deg2Rad) * 0.16f : 0f;
+                    float py = m_stageIntroCastActive ? 0.55f : 0.28f;
+                    float pz = m_stageIntroCastActive ? 0.26f : 0f;
+                    m_swingerPivot.localPosition = new Vector3(px, py, pz);
+                    m_swingerPivot.localRotation = Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(0f, 0f, 90f);
                 }
                 return;
             }
@@ -4378,18 +4605,35 @@ namespace Yurube.Story
 
         void RestoreRunner()
         {
+            if (m_swingerPivot != null)
+            {
+                m_swingerPivot.localPosition = m_swingerHammerBasePos;
+                m_swingerPivot.localRotation = m_swingerHammerBaseRot;
+                m_swingerPivot = null;
+            }
+            if (m_swingerHead != null)
+            {
+                m_swingerHead.localRotation = m_swingerHeadBaseRot;
+                m_swingerHead = null;
+            }
             if (m_swingerHammer != null)
             {
-                m_swingerHammer.transform.localPosition = m_swingerHammerBasePos;
-                m_swingerHammer.transform.localRotation = m_swingerHammerBaseRot;
                 m_swingerHammer.enabled = m_swingerHammerWasEnabled;
                 m_swingerHammer = null;
             }
             m_swingerActive = false;
             if (m_runner != null)
             {
-                m_runner.position = m_runnerHome;
-                m_runner.rotation = m_runnerHomeRot;
+                if (m_stageIntroCastActive)
+                {
+                    m_runner.localPosition = m_runnerHome;
+                    m_runner.localRotation = m_runnerHomeRot;
+                }
+                else
+                {
+                    m_runner.position = m_runnerHome;
+                    m_runner.rotation = m_runnerHomeRot;
+                }
             }
             m_runner = null;
             m_runnerActive = false;
@@ -6287,6 +6531,7 @@ namespace Yurube.Story
             m_advance = false;
             WasSkipped = m_skipped;
             RestoreRunner();
+            RestoreStageIntroCast();
             yield return FadeTo(1f, 0.35f);
             ShowCh4FinalConversation(false);
             yield return FadeTo(0f, 0.6f);

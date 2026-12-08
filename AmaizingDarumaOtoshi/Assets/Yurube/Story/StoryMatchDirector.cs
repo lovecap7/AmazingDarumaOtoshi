@@ -213,6 +213,7 @@ namespace Yurube.Story
             {
                 StorySession.End();
                 DarumaMatch.AutoReturnToSelect = true;
+                StoryLauncher.RestoreDefaultFadeAfterLoad();
             }
 
             PauseMenu.SuppressForStory = false;
@@ -1209,6 +1210,20 @@ namespace Yurube.Story
             if (cpu != null) cpu.ForcedTarget = target;
         }
 
+        // 指定以外の全CPUのターゲットを固定する／解除する（供給役を守る B案：他CPUの攻撃目標をプレイヤー優先にする）
+        public void SetOtherCpusForcedTarget(string excludeCharacterId, MatchPlayer target)
+        {
+            if (m_match == null) return;
+            foreach (var p in m_match.Players)
+            {
+                if (p == null || !p.IsCpu || p.CharacterData == null) continue;
+                if (!string.IsNullOrEmpty(excludeCharacterId) && p.CharacterData.id == excludeCharacterId) continue;
+                var cpu = p.CommandSource as DarumaCpu;
+                if (cpu == null) cpu = p.GetComponent<DarumaCpu>();
+                if (cpu != null) cpu.ForcedTarget = target;
+            }
+        }
+
         // 打ち返しチュートリアル中、指定CPUが積み木を使い切ったときに拾い直せるよう周囲へ補充する
         public void EnsureReflectThrowerHasBlocks(string cpuCharacterId)
         {
@@ -1243,6 +1258,9 @@ namespace Yurube.Story
             var thrower = FindCpu(string.IsNullOrEmpty(cpuCharacterId) ? "iwadaru" : cpuCharacterId);
             if (thrower == null || thrower.Character == null)
             {
+                // 保護ありの章では、供給役不在時の他CPU／中立代替発射を行わない
+                if (m_chapter != null && m_chapter.rules != null && m_chapter.rules.ProtectsReflectSupplierByTarget)
+                    return false;
                 bool isOut = thrower == null || thrower.State == MatchPlayer.PlayerState.Out;
                 if (isOut || allowNeutralFallback)
                     return FireNeutralAssist();
@@ -1615,6 +1633,8 @@ namespace Yurube.Story
             StorySession.ReturnToChapterSelect = true;
             DarumaMatch.AutoReturnToSelect = true;
             m_leavingForRetry = true;
+            StoryLauncher.BeginStorySceneFade();
+            StoryLauncher.RestoreDefaultFadeAfterLoad();
             Fader.Load(MenuSceneName);
         }
 
@@ -1693,6 +1713,7 @@ namespace Yurube.Story
             // 次のシーンの Awake 前に、名前表示（1P/CPU ではなく だるま名）を戻しておく
             MatchSetup.StoryNames = true;
             Nakagawa.StageSwitcher.RequestStage(m_chapter.stageId);
+            StoryLauncher.BeginStorySceneFade();
             Fader.Load(SceneManager.GetActiveScene().name);
         }
     }

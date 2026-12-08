@@ -43,6 +43,7 @@ namespace Yurube.Story
         float m_lastActivityTime;
         bool m_freezeCpus = true;
         string m_forcedTargetCpuId;
+        bool m_protectOtherCpusDuringReflect;
         readonly Dictionary<MatchPlayer, bool> m_cpuIdle = new Dictionary<MatchPlayer, bool>();
         readonly Dictionary<MatchPlayer, DarumaCharacter> m_cpuBodies = new Dictionary<MatchPlayer, DarumaCharacter>();
 
@@ -86,8 +87,13 @@ namespace Yurube.Story
         void ClearForcedTarget()
         {
             if (!string.IsNullOrEmpty(m_forcedTargetCpuId) && m_director != null)
+            {
                 m_director.SetCpuForcedTarget(m_forcedTargetCpuId, null);
+                if (m_protectOtherCpusDuringReflect)
+                    m_director.SetOtherCpusForcedTarget(m_forcedTargetCpuId, null);
+            }
             m_forcedTargetCpuId = null;
+            m_protectOtherCpusDuringReflect = false;
         }
 
         // プレイヤーが飛んできた積み木を打ち返した
@@ -476,10 +482,14 @@ namespace Yurube.Story
             float firstThrowDelay = Mathf.Min(throwInterval, 3.0f);
             bool reflectFirstShotDone = false;
             string reflectThrowerId = step != null && !string.IsNullOrEmpty(step.cpu) && step.cpu != "all" ? step.cpu : "iwadaru";
+            bool protectSupplier = m_chapter != null && m_chapter.rules != null && m_chapter.rules.ProtectsReflectSupplierByTarget;
             if (condition == "Reflect" && m_director != null)
             {
                 m_forcedTargetCpuId = reflectThrowerId;
+                m_protectOtherCpusDuringReflect = protectSupplier;
                 m_director.SetCpuForcedTarget(reflectThrowerId, m_player);
+                if (protectSupplier)
+                    m_director.SetOtherCpusForcedTarget(reflectThrowerId, m_player);
             }
             float idleAnchor = Time.unscaledTime;
             m_lastActivityTime = Time.unscaledTime;
@@ -549,7 +559,7 @@ namespace Yurube.Story
                                 reflectNextCheckBlocks = reflectElapsed + 2.0f;
                             }
 
-                            // 15秒経過でボタン表示つきのヒントを強めに出す
+                            // 15秒経過でボタン表示つきのヒントを指示バーへ強調表示（字幕には重複出ししない）
                             if (!reflectHintShown && reflectElapsed >= reflectHintSeconds)
                             {
                                 reflectHintShown = true;
@@ -560,8 +570,6 @@ namespace Yurube.Story
                                         : "{btn:Sweep} をタイミングよく押して、飛んでくる積み木を打ち返そう！";
                                     m_dialogue.ShowObjective(m_chapter, "", strongObj);
                                     m_dialogue.SetObjectiveEmphasis(true);
-                                    string spk = step != null && !string.IsNullOrEmpty(step.speaker) ? step.speaker : "midaru";
-                                    m_dialogue.StartCoroutine(m_dialogue.PlaySmall(spk, "飛んでくる積み木に {btn:Sweep} でハンマーを合わせましょう！", m_chapter, 3.5f));
                                 }
                             }
 
@@ -595,7 +603,7 @@ namespace Yurube.Story
 
                             if (m_reflectIdle >= currentInterval)
                             {
-                                bool allowFallback = reflectUnavailableTime >= 4.0f;
+                                bool allowFallback = !protectSupplier && reflectUnavailableTime >= 4.0f;
                                 bool fired = m_director != null && m_director.FireReflectAssist(reflectThrowerId, allowFallback);
                                 if (fired)
                                 {

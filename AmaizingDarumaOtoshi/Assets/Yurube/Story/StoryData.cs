@@ -216,6 +216,11 @@ namespace Yurube.Story
         public int cpuBlockLimit;
         // チュートリアル中にCPUを凍結するか（既定 true。第1章など開始直後から全員動かす章は false）
         public bool freezeCpusDuringTutorial = true;
+        // 打ち返しチュートリアル中に供給役を守る方式（"" = 保護なし / "target_player" = 他CPUの目標をプレイヤー優先）
+        public string reflectSupplierProtection = "";
+
+        public bool ProtectsReflectSupplierByTarget =>
+            string.Equals(reflectSupplierProtection, "target_player", StringComparison.OrdinalIgnoreCase);
     }
 
     // 対戦中の「追い詰められたら撃つ」イベント（第2章以降）。
@@ -323,6 +328,20 @@ namespace Yurube.Story
         public List<StoryLine> lines = new List<StoryLine>();
     }
 
+    // 第1章などのステージ会話用：章データ側から立ち位置・話者カメラを上書き指定する
+    [Serializable]
+    public class StoryStageCastOverride
+    {
+        public string id;
+        public bool hasPose;
+        public Vector3 position;
+        public float yaw;
+        public bool hasCamera;
+        public Vector3 camPos;
+        public Vector3 camLookOffset = new Vector3(0f, 1.62f, 0f);
+        public float fov = 36f;
+    }
+
     // 章1つ分
     [Serializable]
     public class StoryChapter
@@ -388,6 +407,8 @@ namespace Yurube.Story
         public List<StoryLine> lastTwoLines = new List<StoryLine>();
         // 対戦相手が積み木をすべて失ったときの初回掛け合い（最終章など）
         public List<StoryLine> opponentZeroStackLines = new List<StoryLine>();
+        // ステージ会話（第1章など）の話者位置・カメラ上書き指定
+        public List<StoryStageCastOverride> stageCast = new List<StoryStageCastOverride>();
         // 2択の branchId でジャンプする分岐先台詞ブロック一覧（最終章のエンディング分岐など）
         public List<StoryBranch> branches = new List<StoryBranch>();
         // 勝利後、会話（後）の最後のト書きに合わせて掲げる横断幕（空なら出さない）
@@ -413,6 +434,16 @@ namespace Yurube.Story
             for (int i = 0; i < vfxAnchors.Count; i++)
             {
                 if (vfxAnchors[i] != null && vfxAnchors[i].name == anchorName) return vfxAnchors[i];
+            }
+            return null;
+        }
+
+        public StoryStageCastOverride FindStageCast(string characterId)
+        {
+            if (string.IsNullOrEmpty(characterId) || stageCast == null) return null;
+            for (int i = 0; i < stageCast.Count; i++)
+            {
+                if (stageCast[i] != null && stageCast[i].id == characterId) return stageCast[i];
             }
             return null;
         }

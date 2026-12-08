@@ -16,7 +16,8 @@
     "awakening": false,
     "gaugeFromStart": false,
     "cpuBlockLimit": 0,
-    "freezeCpusDuringTutorial": false
+    "freezeCpusDuringTutorial": false,
+    "reflectSupplierProtection": "target_player"
   },
   "cpu": [
     { "character": "iwadaru", "level": 2, "stocks": 2 },
@@ -30,6 +31,58 @@
     { "id": "kidaru", "name": "だるげんき", "color": "#E8C64B" },
     { "id": "iwadaru", "name": "いわだる", "color": "#80786B" }
   ],
+  "stageCast": [
+    {
+      "id": "akadaru",
+      "hasPose": true,
+      "position": { "x": -0.35, "y": 0.0, "z": 0.50 },
+      "yaw": 142.0,
+      "hasCamera": true,
+      "camPos": { "x": 1.35, "y": 2.18, "z": -1.55 },
+      "camLookOffset": { "x": 0.0, "y": 1.65, "z": 0.0 },
+      "fov": 35.0
+    },
+    {
+      "id": "midaru",
+      "hasPose": true,
+      "position": { "x": -1.30, "y": 0.0, "z": 2.35 },
+      "yaw": 165.0,
+      "hasCamera": true,
+      "camPos": { "x": -1.20, "y": 2.18, "z": 0.25 },
+      "camLookOffset": { "x": 0.0, "y": 1.65, "z": 0.0 },
+      "fov": 32.0
+    },
+    {
+      "id": "aodaru",
+      "hasPose": true,
+      "position": { "x": 0.45, "y": 0.0, "z": 2.35 },
+      "yaw": 178.0,
+      "hasCamera": true,
+      "camPos": { "x": 0.75, "y": 2.18, "z": -0.35 },
+      "camLookOffset": { "x": 0.0, "y": 1.65, "z": 0.0 },
+      "fov": 34.0
+    },
+    {
+      "id": "kidaru",
+      "hasPose": true,
+      "position": { "x": -2.50, "y": 0.0, "z": 1.45 },
+      "yaw": 150.0,
+      "hasCamera": true,
+      "camPos": { "x": -1.55, "y": 2.18, "z": -1.20 },
+      "camLookOffset": { "x": 0.0, "y": 1.65, "z": 0.0 },
+      "fov": 34.0
+    },
+    {
+      "id": "iwadaru",
+      "hasPose": true,
+      "position": { "x": 2.05, "y": 0.0, "z": 0.85 },
+      "yaw": -140.0,
+      "hasCamera": true,
+      "camPos": { "x": 0.70, "y": 2.18, "z": -1.75 },
+      "camLookOffset": { "x": 0.0, "y": 1.65, "z": 0.0 },
+      "fov": 35.0
+    }
+  ],
   "cutscene": {
     "type": "stage",
     "caption": "夏 ― 地区予選 決勝",
@@ -42,9 +95,9 @@
     ]
   },
   "before": [
-    { "speaker": "", "direction": true, "text": "（夏。地区予選の会場。あつだるが黙々と素振りをしている）" },
+    { "speaker": "", "direction": true, "text": "（夏。地区予選の会場。選手たちが決勝を前に顔をそろえている）" },
     { "speaker": "midaru", "text": "決勝の相手は巌高校。主将のいわだるの積み木は、\n他の積み木に当たっても壊れません。\nただし、壁に当たると砕けます" },
-    { "speaker": "kidaru", "text": "かべ、ですか？" },
+    { "speaker": "kidaru", "lookTarget": "akadaru", "text": "かべ、ですか？" },
     { "speaker": "midaru", "text": "去年の大会で、いわだるは\n準決勝の『壁』に砕けて敗退しています。\n会場図面にそんな壁はなかった、という記録もあります" },
     { "speaker": "aodaru", "text": "……誰かが、置いた" },
     { "speaker": "iwadaru", "text": "ガハハ！ 来たな、七転の主将！ 噂は聞いてるぞ！" },
@@ -117,11 +170,15 @@
   ],
   "newspaper": {
     "header": "だるま新聞",
+    "isGogai": false,
     "headline": "七転高校、地区予選を制す",
+    "subhead": "いわだる主将『決勝で待ってるぞ』",
     "body": "七転高校だるま落とし部が、王冠大会の地区予選決勝を制した。主将のあつだるは勝利後、静かに拳を握ったという。一方、敗れた巌高校は、敗者復活からの全国大会進出を目指す。",
     "image": "",
-    "caption": "地区予選 決勝 七転高校だるま落とし部",
-    "subHeader": "去年の壁は、誰が置いたのか",
-    "subBody": "昨年の準決勝でいわだるの前に突如現れた謎の壁。会場図面に記録はなく、その正体は不明のままだ。"
+    "art": "",
+    "photoShot": { "preset": "akadaru_victory_closeup", "character": "akadaru", "prop": "hammer" },
+    "caption": "試合後、静かに拳を握るあつだる主将（3年）",
+    "columnTitle": "去年の壁は、誰が置いたのか",
+    "columnBody": "昨年の準決勝でいわだるの前に突如現れた謎の壁。会場図面に記録はなく、その正体は不明のままだ。"
   }
 }

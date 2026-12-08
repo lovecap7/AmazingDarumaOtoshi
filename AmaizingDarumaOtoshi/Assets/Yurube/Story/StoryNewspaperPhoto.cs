@@ -9,6 +9,7 @@ namespace Yurube.Story
     //  ・シーン内の DirectionalLight が暗転スタジオに干渉しないよう cullingMask で完全分離する
     //  ・序章 "kidaru_onigiri"：だるげんきとおにぎりを大きく収めるクローズアップ
     //  ・プロローグ "prelude_hammer_spotlight"：暗い舞台床に部室の年季入り古い槌1本＋スポットライト（背景黒・人物なし）
+    //  ・第1章 "akadaru_victory_closeup"：暗い背景にあつだるの顔アップ＋画面端にハンマーの一部（試合後の精悍な眼差し）
     public static class StoryNewspaperPhoto
     {
         const int PhotoLayer = 30;
@@ -75,6 +76,12 @@ namespace Yurube.Story
                 cam.backgroundColor = new Color(0.18f, 0.16f, 0.14f, 1f);
                 defaultFov = 33f;
                 BuildKidaruOnigiriCloseupScene(studio.transform, ownedObjects, out camPos, out lookPos, out focusWorldLocal);
+            }
+            else if (preset == "akadaru_victory_closeup")
+            {
+                cam.backgroundColor = new Color(0.05f, 0.045f, 0.045f, 1f);
+                defaultFov = 32f;
+                BuildAkadaruVictoryCloseupScene(studio.transform, ownedObjects, out camPos, out lookPos, out focusWorldLocal);
             }
             else
             {
@@ -215,6 +222,69 @@ namespace Yurube.Story
             camPos = new Vector3(0.32f, 1.96f, 1.32f);
             lookPos = new Vector3(0.08f, 1.78f, -0.12f);
             focusPos = handOniPos;
+        }
+
+        // 第1章：「あつだるの顔アップ＋暗い背景にクリーム色＋画面端にハンマーの一部」
+        static void BuildAkadaruVictoryCloseupScene(Transform root, List<Object> owned, out Vector3 camPos, out Vector3 lookPos, out Vector3 focusPos)
+        {
+            // 光の範囲から十分に奥へ置いた極暗背景壁（墨色背景にあつだるの顔と鉢巻が浮かぶ）
+            var bgMat = ToyKit.Lit(new Color(0.06f, 0.055f, 0.05f), 0.02f);
+            owned.Add(bgMat);
+
+            var backWall = ToyKit.Primitive(PrimitiveType.Cube, "StudioWall", root);
+            backWall.localPosition = new Vector3(0f, 2.0f, -4.5f);
+            backWall.localScale = new Vector3(12f, 7f, 0.2f);
+            backWall.GetComponent<Renderer>().sharedMaterial = bgMat;
+
+            // あつだる（カメラから見てやや左寄りに配置し、静かに前を見据える姿勢）
+            SpawnVisualCharacter("akadaru", root, new Vector3(0.16f, 0f, -0.22f), 8f, 3, Nakahira.TumikiColor.Red, new Color(0.85f, 0.22f, 0.18f), owned, out var head);
+            if (head != null)
+            {
+                head.localRotation = Quaternion.Euler(2f, -6f, 0f);
+                // キャプション「静かに拳を握る」に合わせ、新聞撮影時だけ口を閉じた真顔テクスチャへ差し替える
+                var seriousTex = Resources.Load<Texture2D>("Story/akadaru_serious_BaseColor");
+                var headMr = head.GetComponent<MeshRenderer>();
+                if (seriousTex != null && headMr != null && headMr.sharedMaterial != null)
+                {
+                    var seriousMat = new Material(headMr.sharedMaterial);
+                    if (seriousMat.HasProperty("_BaseMap")) seriousMat.SetTexture("_BaseMap", seriousTex);
+                    if (seriousMat.HasProperty("_MainTex")) seriousMat.SetTexture("_MainTex", seriousTex);
+                    headMr.sharedMaterial = seriousMat;
+                    owned.Add(seriousMat);
+                }
+            }
+
+            // 画面右端〜右下にハンマーの一部（槌頭と柄）が見切れて映る位置に配置
+            var data = FindCharacterData("akadaru");
+            GameObject hammerSrc = data != null ? (data.HammerFor(DarumaColor.Wood) ?? GameModelSettings.HammerModel) : GameModelSettings.HammerModel;
+            Transform hammer = hammerSrc != null
+                ? ToyKit.CreateHammerModel("HammerModelHead", hammerSrc)
+                : null;
+            if (hammer != null)
+            {
+                hammer.SetParent(root, false);
+                hammer.localPosition = new Vector3(-0.78f, 0.78f, -0.45f);
+                hammer.localRotation = Quaternion.Euler(-55f, 18f, 0f);
+                float scale = 1.15f / ToyKit.HammerLength;
+                hammer.localScale = Vector3.one * scale;
+            }
+            else
+            {
+                // モデル未取得時のフォールバック槌
+                var fallbackHammer = BuildOldHammerProp(root, new Vector3(-0.56f, 1.72f, 0.12f), owned);
+                fallbackHammer.localRotation = Quaternion.Euler(-38f, 45f, 52f);
+                fallbackHammer.localScale = Vector3.one * 0.95f;
+            }
+
+            // 顔・鉢巻を明るく起こし、背景を暗く保つキー＋リム＋ハンマー補助ライト
+            AddStudioPointLight(root, "AkadaruKeyLight", new Vector3(0.95f, 2.80f, 1.75f), new Color(1f, 0.96f, 0.88f), 16f, 5.4f);
+            AddStudioPointLight(root, "AkadaruFillLight", new Vector3(-1.10f, 2.15f, 1.60f), new Color(0.92f, 0.92f, 0.96f), 5.0f, 4.8f);
+            AddStudioPointLight(root, "AkadaruRimLight", new Vector3(-0.55f, 2.90f, -1.25f), new Color(1f, 0.95f, 0.88f), 11f, 4.2f);
+            AddStudioPointLight(root, "HammerRimLight", new Vector3(-1.05f, 1.95f, 0.85f), new Color(1f, 0.95f, 0.86f), 7.5f, 3.4f);
+
+            camPos = new Vector3(0.30f, 2.05f, 1.72f);
+            lookPos = new Vector3(0.02f, 1.92f, -0.20f);
+            focusPos = new Vector3(0.16f, 1.95f, -0.22f);
         }
 
         static void BuildGenericScene(Transform root, StoryNewspaperPhotoShot shot, List<Object> owned, out Vector3 camPos, out Vector3 lookPos, out Vector3 focusPos)

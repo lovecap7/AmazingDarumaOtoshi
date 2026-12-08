@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using Nakahira;
 using UnityEngine;
@@ -95,7 +96,40 @@ namespace Yurube.Story
             DarumaMatch.AutoReturnToSelect = false;
 
             Nakagawa.StageSwitcher.RequestStage(chapter.stageId);
+            BeginStorySceneFade();
             Fader.Load(string.IsNullOrEmpty(chapter.sceneName) ? "AllStages" : chapter.sceneName);
+        }
+
+        // ストーリーのシーン遷移中は白フラッシュを避け、短い黒フェードへ切り替える
+        public static void BeginStorySceneFade()
+        {
+            Fader.FadeColor = Color.black;
+            Fader.FadeOutDuration = 0.22f;
+            Fader.FadeInDuration = 0.22f;
+        }
+
+        // メニュー復帰のフェードイン完了後に通常遷移のフェード設定（SceneFadeStyle）へ戻す
+        public static void RestoreDefaultFadeAfterLoad()
+        {
+            var go = new GameObject("StoryFadeRestorer");
+            Object.DontDestroyOnLoad(go);
+            var host = go.AddComponent<CoroutineHost>();
+            host.StartCoroutine(RestoreFadeRoutine(go));
+        }
+
+        static IEnumerator RestoreFadeRoutine(GameObject hostGo)
+        {
+            yield return null;
+            float timeout = 5.0f;
+            while (Fader.IsBusy && timeout > 0f)
+            {
+                timeout -= Time.unscaledDeltaTime;
+                yield return null;
+            }
+            Fader.FadeColor = SceneFadeStyle.FadeColor;
+            Fader.FadeOutDuration = SceneFadeStyle.FadeOut;
+            Fader.FadeInDuration = SceneFadeStyle.FadeIn;
+            if (hostGo != null) Object.Destroy(hostGo);
         }
 
         static MatchSetup.MatchMode ParseMode(StoryRules rules)

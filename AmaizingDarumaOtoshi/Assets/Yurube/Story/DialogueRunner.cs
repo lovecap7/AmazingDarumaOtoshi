@@ -110,6 +110,7 @@ namespace Yurube.Story
         bool m_smallShowing;
         bool m_bigShowing;
         bool m_choiceShowing;
+        readonly List<string> m_bigPages = new List<string>();
         // いま出している小窓のコルーチン。新しい小窓が来たら止めて、すぐ切り替える
         Coroutine m_smallRoutine;
 
@@ -606,13 +607,11 @@ namespace Yurube.Story
             m_speakerLineRect = lineRect;
             m_speakerLine = lineRect.GetComponent<Image>();
 
-            // 本文（生成り・黒アウトライン＋影・左右各10%余白で1行約30文字折り返し・2行収容）
+            // 本文（生成り・黒アウトライン＋影・固定文字サイズ・最大2行収容／超過時は自動ページ送り）
             m_bigText = ToyKit.UIText("Text", panel, m_font, "", m_bandBodyFontSize, m_bandTextColor);
             m_bigText.alignment = TextAlignmentOptions.TopLeft;
             m_bigText.textWrappingMode = TextWrappingModes.Normal;
-            m_bigText.enableAutoSizing = true;
-            m_bigText.fontSizeMin = 26f;
-            m_bigText.fontSizeMax = m_bandBodyFontSize;
+            m_bigText.enableAutoSizing = false;
             m_bigText.lineSpacing = 8f;
             ApplyBandTextOutline(m_bigText);
             var bodyShadow = m_bigText.gameObject.AddComponent<Shadow>();
@@ -649,6 +648,13 @@ namespace Yurube.Story
             textRect.pivot = new Vector2(0f, 1f);
             textRect.offsetMin = new Vector2(left, bottomPad);
             textRect.offsetMax = new Vector2(-sideMargin, -topPad);
+        }
+
+        float BigBodyWidth(bool showPortrait)
+        {
+            float sideMargin = 1920f * m_bandSideMarginRatio;
+            float portraitOffset = (showPortrait && m_portrait != null) ? (m_portrait.rectTransform.sizeDelta.x + 28f) : 0f;
+            return Mathf.Max(200f, 1920f - (sideMargin + portraitOffset) - sideMargin);
         }
 
         void BuildChoice()
@@ -758,8 +764,9 @@ namespace Yurube.Story
         // 対戦中の掛け合いも会話と同じ「下部の暗い半透明の帯」に統合する（白い吹き出し＋顔アイコンは廃止）
         void BuildSmall()
         {
-            float bandH = 1080f * m_bandHeightRatio;
-            float gradH = bandH * m_bandTopGradRatio;
+            // HUDパネル（上端 y=184）＋状態/必殺技ゲージ（上端 y=〜218）と重ならないよう上に余白を確保して配置する
+            const float smallBottomY = 232f;
+            const float smallBandH = 160f;
             float sideMargin = 1920f * m_bandSideMarginRatio;
 
             var panelGo = new GameObject("Small", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
@@ -768,13 +775,14 @@ namespace Yurube.Story
             panel.anchorMin = new Vector2(0f, 0f);
             panel.anchorMax = new Vector2(1f, 0f);
             panel.pivot = new Vector2(0.5f, 0f);
-            panel.anchoredPosition = Vector2.zero;
-            panel.sizeDelta = new Vector2(0f, bandH);
+            panel.anchoredPosition = new Vector2(0f, smallBottomY);
+            panel.sizeDelta = new Vector2(0f, smallBandH);
 
+            // 背景はHUD・背景が透けて読みにくくならない不透明度にする
             var bandImg = panelGo.GetComponent<Image>();
-            bandImg.sprite = m_bandGradSprite != null ? m_bandGradSprite : CreateBandGradientSprite(m_bandTopGradRatio);
+            bandImg.sprite = null;
             bandImg.type = Image.Type.Simple;
-            bandImg.color = m_bandColor;
+            bandImg.color = new Color(m_bandColor.r, m_bandColor.g, m_bandColor.b, Mathf.Max(0.94f, m_bandColor.a));
             bandImg.raycastTarget = false;
 
             m_smallPanel = panel;
@@ -785,7 +793,7 @@ namespace Yurube.Story
             var plate = (RectTransform)headerGo.transform;
             plate.anchorMin = plate.anchorMax = new Vector2(0f, 1f);
             plate.pivot = new Vector2(0f, 0f);
-            plate.anchoredPosition = new Vector2(sideMargin, 2f);
+            plate.anchoredPosition = new Vector2(sideMargin, 4f);
             plate.sizeDelta = new Vector2(640f, 52f);
             m_smallPlate = plate;
 
@@ -817,9 +825,7 @@ namespace Yurube.Story
             m_smallText = ToyKit.UIText("Text", panel, m_font, "", m_bandBodyFontSize, m_bandTextColor);
             m_smallText.alignment = TextAlignmentOptions.TopLeft;
             m_smallText.textWrappingMode = TextWrappingModes.Normal;
-            m_smallText.enableAutoSizing = true;
-            m_smallText.fontSizeMin = 24f;
-            m_smallText.fontSizeMax = m_bandBodyFontSize;
+            m_smallText.enableAutoSizing = false;
             m_smallText.lineSpacing = 8f;
             ApplyBandTextOutline(m_smallText);
             var bodyShadow = m_smallText.gameObject.AddComponent<Shadow>();
@@ -829,8 +835,8 @@ namespace Yurube.Story
             textRect.anchorMin = new Vector2(0f, 0f);
             textRect.anchorMax = new Vector2(1f, 1f);
             textRect.pivot = new Vector2(0f, 1f);
-            textRect.offsetMin = new Vector2(sideMargin, 24f);
-            textRect.offsetMax = new Vector2(-sideMargin, -Mathf.Max(14f, gradH * 0.58f));
+            textRect.offsetMin = new Vector2(sideMargin, 18f);
+            textRect.offsetMax = new Vector2(-sideMargin, -18f);
 
             m_smallGroup.alpha = 0f;
             panel.gameObject.SetActive(false);
@@ -1167,6 +1173,7 @@ namespace Yurube.Story
             m_newsBody = ToyKit.UIText("Body", contentRoot, m_font, "", NewsBodyFontMax, new Color(0.11f, 0.09f, 0.08f, 1f));
             m_newsBody.alignment = TextAlignmentOptions.TopLeft;
             m_newsBody.textWrappingMode = TextWrappingModes.Normal;
+            m_newsBody.richText = true;
             m_newsBody.enableAutoSizing = true;
             m_newsBody.fontSizeMin = 20f;
             m_newsBody.fontSizeMax = NewsBodyFontMax;
@@ -1223,6 +1230,7 @@ namespace Yurube.Story
             m_newsSubBody = ToyKit.UIText("SubBody", subBg, m_font, "", 23f, deepInk);
             m_newsSubBody.alignment = TextAlignmentOptions.TopLeft;
             m_newsSubBody.textWrappingMode = TextWrappingModes.Normal;
+            m_newsSubBody.richText = true;
             m_newsSubBody.enableAutoSizing = true;
             m_newsSubBody.fontSizeMin = 17f;
             m_newsSubBody.fontSizeMax = 23f;
@@ -1502,7 +1510,7 @@ namespace Yurube.Story
                         m_skipped = false;
                         if (lastDialogueLine != null)
                         {
-                            PrepareLine(chapter, lastDialogueLine, true);
+                            PrepareLine(chapter, lastDialogueLine, true, showLastPage: true);
                             m_bigText.maxVisibleCharacters = m_bigText.textInfo.characterCount;
                         }
                     }
@@ -2041,6 +2049,255 @@ namespace Yurube.Story
             return false;
         }
 
+        static readonly char[] BodyParticleChars = { 'は', 'が', 'を', 'に', 'へ', 'と', 'で', 'の', 'も', 'や', 'か' };
+        static readonly char[] BodyOpenBrackets = { '「', '『', '（', '【', '〔', '〈', '《' };
+        static readonly char[] BodyClosePuncts = { '、', '。', '，', '．', '！', '？', '」', '』', '）', '】', '〕', '〉', '》', '・', 'ー' };
+
+        enum BodyCharKind
+        {
+            Other,
+            Kanji,
+            Katakana,
+            Hiragana,
+            Alnum,
+            OpenBracket,
+            ClosePunct,
+        }
+
+        static bool IsBodyParticle(char c)
+        {
+            for (int i = 0; i < BodyParticleChars.Length; i++)
+                if (BodyParticleChars[i] == c) return true;
+            return false;
+        }
+
+        static BodyCharKind ClassifyBodyChar(char c)
+        {
+            for (int i = 0; i < BodyOpenBrackets.Length; i++)
+                if (BodyOpenBrackets[i] == c) return BodyCharKind.OpenBracket;
+            for (int i = 0; i < BodyClosePuncts.Length; i++)
+                if (BodyClosePuncts[i] == c) return BodyCharKind.ClosePunct;
+            if ((c >= '\u4E00' && c <= '\u9FFF') || (c >= '\u3400' && c <= '\u4DBF') || c == '々' || c == 'ヶ' || c == '〆')
+                return BodyCharKind.Kanji;
+            if ((c >= '\u30A0' && c <= '\u30FF') || c == 'ー')
+                return BodyCharKind.Katakana;
+            if (c >= '\u3040' && c <= '\u309F')
+                return BodyCharKind.Hiragana;
+            if ((c >= '0' && c <= '9') || (c >= '０' && c <= '９') ||
+                (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+                c == '.' || c == '%' || c == '％')
+                return BodyCharKind.Alnum;
+            return BodyCharKind.Other;
+        }
+
+        // 本文・囲み記事を日本語の語句・文節単位で分割し、実測幅に収まる最大フォントサイズで自然な位置に改行を挿入する
+        // （文字内容・文字数は変えず、熟語や固有名詞の途中で折り返さない）
+        static List<string> SplitJapanesePhrases(string line)
+        {
+            var list = new List<string>();
+            if (string.IsNullOrEmpty(line)) return list;
+            int len = line.Length;
+            int start = 0;
+            bool inBrace = line[0] == '{';
+            bool inAngle = line[0] == '<';
+
+            for (int i = 1; i < len; i++)
+            {
+                char prev = line[i - 1];
+                char cur = line[i];
+
+                if (inBrace)
+                {
+                    if (prev == '}') inBrace = false;
+                    else continue;
+                }
+                if (inAngle)
+                {
+                    if (prev == '>') inAngle = false;
+                    else continue;
+                }
+                if (cur == '{') inBrace = true;
+                else if (cur == '<') inAngle = true;
+
+                var pk = ClassifyBodyChar(prev);
+                var ck = ClassifyBodyChar(cur);
+
+                bool canBreak = false;
+                if (char.IsWhiteSpace(prev) || char.IsWhiteSpace(cur))
+                {
+                    canBreak = true;
+                }
+                else if (ck == BodyCharKind.ClosePunct)
+                {
+                    // 句読点・閉じ括弧・中黒・長音は前の文字にくっつける（行頭禁則）
+                    canBreak = false;
+                }
+                else if (pk == BodyCharKind.OpenBracket)
+                {
+                    // 開き括弧の後では切らない（行末禁則）
+                    canBreak = false;
+                }
+                else if (pk == BodyCharKind.ClosePunct)
+                {
+                    // 句読点・閉じ括弧・中黒の直後は自然に切れる
+                    canBreak = true;
+                }
+                else if (ck == BodyCharKind.OpenBracket)
+                {
+                    // 開き括弧の手前は切れる
+                    canBreak = true;
+                }
+                else if (pk == BodyCharKind.Kanji && ck == BodyCharKind.Kanji)
+                {
+                    // 漢字連続は熟語としてまとめる（極端な長大語のみ12文字上限）
+                    canBreak = (i - start) >= 12;
+                }
+                else if (pk == BodyCharKind.Katakana && ck == BodyCharKind.Katakana)
+                {
+                    canBreak = (i - start) >= 12;
+                }
+                else if (pk == BodyCharKind.Alnum && ck == BodyCharKind.Alnum)
+                {
+                    canBreak = false;
+                }
+                else if (pk == BodyCharKind.Alnum && ck == BodyCharKind.Kanji)
+                {
+                    // 「3年」「1年」等の数値＋助数詞を切らない
+                    canBreak = false;
+                }
+                else if (pk == BodyCharKind.Hiragana && IsBodyParticle(prev))
+                {
+                    bool nextIsParticle = ck == BodyCharKind.Hiragana && IsBodyParticle(cur);
+                    bool prevWasNonHiragana = i >= 2 && (ClassifyBodyChar(line[i - 2]) == BodyCharKind.Kanji
+                        || ClassifyBodyChar(line[i - 2]) == BodyCharKind.Katakana
+                        || ClassifyBodyChar(line[i - 2]) == BodyCharKind.Alnum
+                        || ClassifyBodyChar(line[i - 2]) == BodyCharKind.ClosePunct);
+                    bool twoCharParticleTail = i >= 2 && (
+                        (line[i - 2] == 'か' && prev == 'ら') ||
+                        (line[i - 2] == 'ら' && prev == 'の') ||
+                        (line[i - 2] == 'と' && prev == 'の') ||
+                        (line[i - 2] == 'で' && prev == 'は') ||
+                        (line[i - 2] == 'に' && prev == 'は'));
+                    if (!nextIsParticle && (prevWasNonHiragana || twoCharParticleTail))
+                    {
+                        canBreak = true;
+                    }
+                }
+                else if (pk == BodyCharKind.Hiragana && ck == BodyCharKind.Kanji && (i - start) >= 4)
+                {
+                    // ひらがな語・連体修飾の後で次の漢字語が始まる位置（「落ちる／事故」「静かに／拳」）
+                    canBreak = true;
+                }
+
+                if (canBreak)
+                {
+                    list.Add(line.Substring(start, i - start));
+                    start = i;
+                }
+            }
+
+            if (start < len)
+            {
+                list.Add(line.Substring(start));
+            }
+            return list;
+        }
+
+        static void ApplyFormattedWrappedText(TextMeshProUGUI target, string raw, float width, float maxHeight, float minFont, float maxFont)
+        {
+            if (target == null) return;
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                target.text = "";
+                return;
+            }
+
+            string normalized = raw.Replace("\\n", "\n").Replace("\r\n", "\n").Trim();
+            string[] paragraphs = normalized.Split('\n');
+            var paraPhrases = new List<List<string>>(paragraphs.Length);
+            for (int p = 0; p < paragraphs.Length; p++)
+            {
+                paraPhrases.Add(SplitJapanesePhrases(paragraphs[p].Trim()));
+            }
+
+            // わずかな小数誤差による勝手な再折り返しを防ぐため、判定幅に少し余裕を持たせる
+            float measureWidth = Mathf.Max(20f, width - 6f);
+            target.enableAutoSizing = false;
+
+            var sb = new System.Text.StringBuilder(normalized.Length + 32);
+            for (float size = maxFont; size >= minFont; size -= 1f)
+            {
+                target.fontSize = size;
+                sb.Clear();
+                bool phraseOverflow = false;
+
+                for (int p = 0; p < paraPhrases.Count; p++)
+                {
+                    if (p > 0) sb.Append('\n');
+                    var phrases = paraPhrases[p];
+                    string curLine = "";
+
+                    for (int k = 0; k < phrases.Count; k++)
+                    {
+                        string ph = phrases[k];
+                        if (string.IsNullOrEmpty(ph)) continue;
+
+                        if (string.IsNullOrEmpty(curLine))
+                        {
+                            string trimmed = ph.TrimStart();
+                            if (target.GetPreferredValues(trimmed, 10000f, 1000f).x > measureWidth)
+                            {
+                                phraseOverflow = true;
+                                break;
+                            }
+                            curLine = trimmed;
+                        }
+                        else
+                        {
+                            string combined = curLine + ph;
+                            if (target.GetPreferredValues(combined, 10000f, 1000f).x <= measureWidth)
+                            {
+                                curLine = combined;
+                            }
+                            else
+                            {
+                                sb.Append(curLine.TrimEnd());
+                                sb.Append('\n');
+                                string trimmed = ph.TrimStart();
+                                if (target.GetPreferredValues(trimmed, 10000f, 1000f).x > measureWidth)
+                                {
+                                    phraseOverflow = true;
+                                    break;
+                                }
+                                curLine = trimmed;
+                            }
+                        }
+                    }
+
+                    if (phraseOverflow) break;
+                    if (!string.IsNullOrEmpty(curLine)) sb.Append(curLine.TrimEnd());
+                }
+
+                if (phraseOverflow) continue;
+
+                string built = sb.ToString();
+                float totalH = target.GetPreferredValues(built, 10000f, 10000f).y;
+                if (totalH <= maxHeight + 2f)
+                {
+                    target.text = built;
+                    target.ForceMeshUpdate(true, true);
+                    return;
+                }
+            }
+
+            // 最小サイズでも収まらない極端な長文のみ TMP 自動縮小へフォールバック
+            target.enableAutoSizing = true;
+            target.fontSizeMin = minFont;
+            target.fontSizeMax = maxFont;
+            target.text = normalized;
+            target.ForceMeshUpdate(true, true);
+        }
+
         // 見出しを「最大2行」「1文字だけ次の行に落ちない」「禁則考慮」で整え、実描画高さを返す
         float ApplyFormattedHeadline(string rawHeadline)
         {
@@ -2234,7 +2491,6 @@ namespace Yurube.Story
             {
                 m_newsBody.rectTransform.anchoredPosition = new Vector2(NewsRightX, colTopY);
             }
-            m_newsBody.text = string.IsNullOrWhiteSpace(paper.body) ? "" : paper.body.Trim();
 
             float clipW = NewsPhotoWidth - NewsPhotoBorderInset * 2f;
             float clipH = colH - NewsPhotoBorderInset * 2f;
@@ -2324,7 +2580,10 @@ namespace Yurube.Story
                 if (m_newsSubBody != null)
                 {
                     m_newsSubBody.gameObject.SetActive(hasColBody);
-                    m_newsSubBody.text = colBody;
+                    if (hasColBody)
+                        ApplyFormattedWrappedText(m_newsSubBody, colBody, NewsRightWidth - 36f, 104f, 17f, 23f);
+                    else
+                        m_newsSubBody.text = "";
                 }
                 if (m_newsSubBg != null)
                 {
@@ -2333,18 +2592,22 @@ namespace Yurube.Story
                 }
                 if (m_newsBody != null)
                 {
-                    m_newsBody.rectTransform.sizeDelta = new Vector2(NewsRightWidth, Mathf.Max(140f, colTopY - (NewsBottomY + subH + 16f)));
+                    float bodyMaxH = Mathf.Max(140f, colTopY - (NewsBottomY + subH + 16f));
+                    m_newsBody.rectTransform.sizeDelta = new Vector2(NewsRightWidth, bodyMaxH);
+                    ApplyFormattedWrappedText(m_newsBody, paper.body, NewsRightWidth, bodyMaxH, 20f, NewsBodyFontMax);
                 }
             }
             else if (m_newsBody != null)
             {
-                m_newsBody.fontSize = NewsBodyFontMax;
+                ApplyFormattedWrappedText(m_newsBody, paper.body, NewsRightWidth, colH, 20f, NewsBodyFontMax);
                 float bodyPrefH = m_newsBody.GetPreferredValues(m_newsBody.text, NewsRightWidth, colH).y;
                 if (isGogai && bodyPrefH <= colH - 134f)
                 {
                     stampInLowerRight = true;
-                    m_newsBody.rectTransform.sizeDelta = new Vector2(NewsRightWidth, Mathf.Max(120f, colH - 134f));
-                    float gapTopY = colTopY - Mathf.Max(80f, bodyPrefH) - 14f;
+                    float reducedH = Mathf.Max(120f, colH - 134f);
+                    m_newsBody.rectTransform.sizeDelta = new Vector2(NewsRightWidth, reducedH);
+                    ApplyFormattedWrappedText(m_newsBody, paper.body, NewsRightWidth, reducedH, 20f, NewsBodyFontMax);
+                    float gapTopY = colTopY - Mathf.Max(80f, m_newsBody.GetPreferredValues(m_newsBody.text, NewsRightWidth, reducedH).y) - 14f;
                     stampCenterY = Mathf.Clamp(Mathf.Lerp(gapTopY, NewsBottomY, 0.44f), NewsBottomY + 96f, gapTopY - 68f);
                 }
                 else
@@ -2796,23 +3059,161 @@ namespace Yurube.Story
         }
 
         // 文字送りを始める前の状態にする（フェードイン中に空の帯を見せないため）
-        void PrepareLine(StoryChapter chapter, StoryLine line, bool big)
+        void PrepareLine(StoryChapter chapter, StoryLine line, bool big, bool showLastPage = false)
         {
             bool direction = line.direction || string.IsNullOrEmpty(line.speaker);
             bool hidePortrait = line.portrait == "none";
-            ApplySpeaker(chapter, line.speaker, big, hidePortrait);
+            bool showPortrait = ApplySpeakerAndGetPortraitShown(chapter, line.speaker, big, hidePortrait);
             StoryLineStarted?.Invoke(line);
             LineStarted?.Invoke(line.speaker);
 
             var text = big ? m_bigText : m_smallText;
             float size = direction ? Mathf.Max(26f, m_bandBodyFontSize * 0.88f) : m_bandBodyFontSize;
+            text.enableAutoSizing = false;
             text.fontSize = size;
             text.fontSizeMax = size;
             text.fontStyle = FontStyles.Normal;
             text.color = direction ? m_narrationTextColor : m_bandTextColor;
             text.maxVisibleCharacters = 0;
-            StoryButtonPrompt.Apply(text, line.text, () => text.ForceMeshUpdate());
+
+            if (big)
+            {
+                BuildDialoguePages(text, line.text, BigBodyWidth(showPortrait), size, 2, m_bigPages);
+                int pageIdx = showLastPage && m_bigPages.Count > 0 ? m_bigPages.Count - 1 : 0;
+                string firstPage = m_bigPages.Count > 0 ? m_bigPages[pageIdx] : "";
+                StoryButtonPrompt.Apply(text, firstPage, () => text.ForceMeshUpdate());
+            }
+            else
+            {
+                StoryButtonPrompt.Apply(text, line.text, () => text.ForceMeshUpdate());
+            }
             text.ForceMeshUpdate();
+        }
+
+        static void BuildDialoguePages(TextMeshProUGUI target, string raw, float width, float fontSize, int maxLinesPerPage, List<string> outPages)
+        {
+            outPages.Clear();
+            if (target == null || string.IsNullOrEmpty(raw))
+            {
+                outPages.Add(raw ?? "");
+                return;
+            }
+
+            target.enableAutoSizing = false;
+            target.fontSize = fontSize;
+            StoryButtonPrompt.AttachSpriteAsset(target);
+            float measureWidth = Mathf.Max(20f, width - 8f);
+
+            string normalized = raw.Replace("\\n", "\n").Replace("\r\n", "\n").TrimEnd('\n', '\r');
+            string[] paragraphs = normalized.Split('\n');
+            var wrappedLines = new List<string>(paragraphs.Length + 2);
+
+            for (int p = 0; p < paragraphs.Length; p++)
+            {
+                string para = paragraphs[p].Trim();
+                if (string.IsNullOrEmpty(para))
+                {
+                    wrappedLines.Add("");
+                    continue;
+                }
+
+                var phrases = SplitJapanesePhrases(para);
+                string curLine = "";
+
+                for (int k = 0; k < phrases.Count; k++)
+                {
+                    string ph = phrases[k];
+                    if (string.IsNullOrEmpty(ph)) continue;
+
+                    if (string.IsNullOrEmpty(curLine))
+                    {
+                        string trimmed = ph.TrimStart();
+                        AppendMeasuredChunk(target, trimmed, measureWidth, ref curLine, wrappedLines);
+                    }
+                    else
+                    {
+                        string combined = curLine + ph;
+                        if (target.GetPreferredValues(StoryButtonPrompt.Format(combined), 10000f, 1000f).x <= measureWidth)
+                        {
+                            curLine = combined;
+                        }
+                        else
+                        {
+                            wrappedLines.Add(curLine.TrimEnd());
+                            curLine = "";
+                            string trimmed = ph.TrimStart();
+                            AppendMeasuredChunk(target, trimmed, measureWidth, ref curLine, wrappedLines);
+                        }
+                    }
+                }
+
+                if (!string.IsNullOrEmpty(curLine))
+                    wrappedLines.Add(curLine.TrimEnd());
+            }
+
+            while (wrappedLines.Count > 1 && string.IsNullOrEmpty(wrappedLines[wrappedLines.Count - 1]))
+                wrappedLines.RemoveAt(wrappedLines.Count - 1);
+
+            if (wrappedLines.Count == 0)
+            {
+                outPages.Add("");
+                return;
+            }
+
+            int linesPerPage = Mathf.Max(1, maxLinesPerPage);
+            for (int i = 0; i < wrappedLines.Count; i += linesPerPage)
+            {
+                int take = Mathf.Min(linesPerPage, wrappedLines.Count - i);
+                if (take == 1)
+                {
+                    outPages.Add(wrappedLines[i]);
+                }
+                else
+                {
+                    var pageSb = new System.Text.StringBuilder();
+                    for (int j = 0; j < take; j++)
+                    {
+                        if (j > 0) pageSb.Append('\n');
+                        pageSb.Append(wrappedLines[i + j]);
+                    }
+                    outPages.Add(pageSb.ToString());
+                }
+            }
+        }
+
+        // 1文節が横幅を超える極端に長い連続語句のみ、禁則を考慮して複数行に収める
+        static void AppendMeasuredChunk(TextMeshProUGUI target, string chunk, float measureWidth, ref string curLine, List<string> wrappedLines)
+        {
+            if (string.IsNullOrEmpty(chunk)) return;
+            if (target.GetPreferredValues(StoryButtonPrompt.Format(chunk), 10000f, 1000f).x <= measureWidth)
+            {
+                curLine = chunk;
+                return;
+            }
+
+            // トークンが含まれない場合は文字単位で安全に折り返す
+            if (chunk.IndexOf('{') >= 0 || chunk.IndexOf('<') >= 0)
+            {
+                curLine = chunk;
+                return;
+            }
+
+            string acc = "";
+            for (int i = 0; i < chunk.Length; i++)
+            {
+                char c = chunk[i];
+                string next = acc + c;
+                if (!string.IsNullOrEmpty(acc) && target.GetPreferredValues(next, 10000f, 1000f).x > measureWidth)
+                {
+                    wrappedLines.Add(acc);
+                    acc = c.ToString();
+                }
+                else
+                {
+                    acc = next;
+                }
+            }
+            curLine = acc;
         }
 
         IEnumerator ShowLine(StoryChapter chapter, StoryLine line, bool big, int index = -1,
@@ -2827,32 +3228,50 @@ namespace Yurube.Story
             // 演出イベント（行を出した瞬間）
             if (!string.IsNullOrEmpty(line.eventId)) StoryData.PlayEvent(line.eventId);
 
-            float shown = 0f;
-            while (shown < text.textInfo.characterCount)
+            int pageCount = big && m_bigPages.Count > 0 ? m_bigPages.Count : 1;
+            for (int page = 0; page < pageCount; page++)
             {
-                if (SkipPressed()) { m_skipped = true; text.maxVisibleCharacters = int.MaxValue; DialogueSkipped?.Invoke(); yield break; }
-                if (AdvancePressed()) break;   // 全文表示（この押下では次へ進まない）
-                shown += m_charsPerSecond * Time.unscaledDeltaTime;
-                int totalNow = text.textInfo.characterCount;
-                text.maxVisibleCharacters = Mathf.Clamp(Mathf.FloorToInt(shown), 0, totalNow);
-                yield return null;
-            }
-            text.maxVisibleCharacters = int.MaxValue;
-            StoryLineTextCompleted?.Invoke(line);
-
-            // 表示し終わったら次へ（入力待ち。全文表示に使った押下とは別の押下を待つ）
-            if (big)
-            {
-                while (true)
+                if (big && page > 0)
                 {
-                    if (SkipPressed()) { m_skipped = true; DialogueSkipped?.Invoke(); yield break; }
-                    if (AdvancePressed()) break;
+                    text.maxVisibleCharacters = 0;
+                    StoryButtonPrompt.Apply(text, m_bigPages[page], () => text.ForceMeshUpdate());
+                    text.ForceMeshUpdate();
+                }
+
+                float shown = 0f;
+                while (shown < text.textInfo.characterCount)
+                {
+                    if (SkipPressed()) { m_skipped = true; text.maxVisibleCharacters = int.MaxValue; DialogueSkipped?.Invoke(); yield break; }
+                    if (AdvancePressed()) break;   // 全文表示（この押下では次へ進まない）
+                    shown += m_charsPerSecond * Time.unscaledDeltaTime;
+                    int totalNow = text.textInfo.characterCount;
+                    text.maxVisibleCharacters = Mathf.Clamp(Mathf.FloorToInt(shown), 0, totalNow);
                     yield return null;
+                }
+                text.maxVisibleCharacters = int.MaxValue;
+
+                if (page == pageCount - 1)
+                    StoryLineTextCompleted?.Invoke(line);
+
+                // 表示し終わったら次へ（入力待ち。全文表示に使った押下とは別の押下を待つ）
+                if (big)
+                {
+                    while (true)
+                    {
+                        if (SkipPressed()) { m_skipped = true; DialogueSkipped?.Invoke(); yield break; }
+                        if (AdvancePressed()) break;
+                        yield return null;
+                    }
                 }
             }
         }
 
         void ApplySpeaker(StoryChapter chapter, string speakerId, bool big, bool hidePortrait = false)
+        {
+            ApplySpeakerAndGetPortraitShown(chapter, speakerId, big, hidePortrait);
+        }
+
+        bool ApplySpeakerAndGetPortraitShown(StoryChapter chapter, string speakerId, bool big, bool hidePortrait = false)
         {
             bool direction = string.IsNullOrEmpty(speakerId);
             string name = direction ? "" : StoryData.SpeakerName(chapter, speakerId);
@@ -2881,10 +3300,12 @@ namespace Yurube.Story
                     m_portrait.color = new Color(0.12f, 0.12f, 0.16f, 0.85f);
                 }
                 ApplyBandContentRect(showPortrait);
+                return showPortrait;
             }
             else
             {
                 ApplyBandHeader(m_smallPlate, m_smallName, m_smallSpeakerLineRect, m_smallSpeakerLine, name, lineColor, direction);
+                return false;
             }
         }
 
