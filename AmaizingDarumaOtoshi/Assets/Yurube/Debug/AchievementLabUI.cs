@@ -725,6 +725,12 @@ namespace Yurube.Lab
             // （メニュー「Yurube > 実績ヒントの確認（デバッグ）」）
             GUILayout.Label("【本編のデータ】", m_label);
             GUILayout.Label("本編の全解除・リセット・初期化は、メニューの「Yurube > 実績ヒントの確認（デバッグ）」で行います。", m_small);
+            // 本編のデータも全解除して、報酬キャラ「だるまおとし」をキャラクターセレクトで選べるようにする(Fujihara)
+            if (GUILayout.Button("本編のデータも全解除（だるまおとしを選べるようにする）", m_button))
+            {
+                AchievementManager.DebugUnlockAllStorage(AchievementManager.NormalStorageKey);
+                Flash("本編のデータを全解除しました。ラボを出ると、セレクトで「" + AchievementRewards.RewardCharacterName + "」が選べます");
+            }
 
             GUILayout.Label("※ 保存したあと再生を止めて開始し直すと、解除状態が残っているか確認できます。", m_small);
         }

@@ -338,7 +338,8 @@ namespace Nakagawa
             {
                 var face = ToyKit.UIImage("Portrait", p.Root, Color.white);
                 var img = face.GetComponent<Image>();
-                img.sprite = data.portrait;
+                // プレイヤーの色（1P 赤・2P 青…）の顔写真にする。その色が無ければいつもの顔(Fujihara)
+                img.sprite = data.PortraitFor(GameModelSettings.CharacterColorOf(player.Entry));
                 img.type = Image.Type.Simple;
                 img.preserveAspect = true;
                 ToyKit.Anchor(face, new Vector2(0.0f, 0.0f), new Vector2(52.0f, 30.0f), new Vector2(48.0f, 48.0f));

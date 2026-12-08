@@ -111,7 +111,7 @@ public class MatchAudio : MonoBehaviour
         var s = m_sounds;
         foreach (var clip in new[] { s.Bgm, s.Swing, s.HitBlock, s.Knock,
                                      s.BlockHitBlock, s.Pickup, s.Jump, s.KO, s.Fall, s.Ghost, s.Respawn, s.PlayerOut, s.ScoreUp,
-                                     s.ScoreDown, s.StartWhistle, s.Tick, s.TickLast, s.FinishWhistle, s.TimeUpWhistle, s.Victory, s.Draw })
+                                     s.ScoreDown, s.StartWhistle, s.Tick, s.TickLast, s.FinishWhistle, s.TimeUpWhistle, s.Victory, s.Draw, s.matchStart, s.matchFinish, s.matchWin })
         {
             if (clip != null && clip.loadState == AudioDataLoadState.Unloaded) clip.LoadAudioData();
         }
@@ -121,7 +121,7 @@ public class MatchAudio : MonoBehaviour
     void OnStarted()
     {
         foreach (var p in m_match.Players) AddWatch(p);
-        Play(m_sounds.StartWhistle, 0.7f);
+        Play(m_sounds.matchStart != null ? m_sounds.matchStart : m_sounds.StartWhistle, 0.8f);
         m_bgm.clip = m_sounds.Bgm;
         m_bgmFade = 1f;
         ApplyBgmVolume();
@@ -153,7 +153,7 @@ public class MatchAudio : MonoBehaviour
     IEnumerator FinishRoutine(DarumaMatch.MatchResult result)
     {
         bool timeUp = result.Reason == DarumaMatch.FinishReason.TimeUp;
-        Play(timeUp ? m_sounds.TimeUpWhistle : m_sounds.FinishWhistle, 0.8f);
+        Play(m_sounds.matchFinish != null ? m_sounds.matchFinish : (timeUp ? m_sounds.TimeUpWhistle : m_sounds.FinishWhistle), 0.8f);
         // 試合が終わると Time.timeScale = 0 になるので、実時間で進める
         for (float t = 0f; t < 0.5f; t += Time.unscaledDeltaTime)
         {
@@ -163,7 +163,7 @@ public class MatchAudio : MonoBehaviour
         }
         m_bgm.Stop();
         yield return new WaitForSecondsRealtime(timeUp ? 0.5f : 0.4f);
-        PlayAcrossScenes(result.Winner != null ? m_sounds.Victory : m_sounds.Draw, 0.8f);
+        PlayAcrossScenes(result.Winner != null ? (m_sounds.matchWin != null ? m_sounds.matchWin : m_sounds.Victory) : m_sounds.Draw, 0.8f);
     }
 
     // リザルト画面へ移っても途中で切れないように、シーンをまたいで鳴らす（鳴り終わったら消える）
