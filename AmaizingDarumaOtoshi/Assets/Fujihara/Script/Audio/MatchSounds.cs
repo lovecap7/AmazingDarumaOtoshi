@@ -26,6 +26,14 @@ public class MatchSounds : ScriptableObject
     [Tooltip("最後の段から、どこまで高くするか（半音。12 で1オクターブ上）")]
     [Range(0f, 24f)] public float returnPitchMax = 12f;
 
+    [Header("試合の始まり・終わり（空欄なら仮の笛・ファンファーレ）")]
+    [Tooltip("試合開始のとき")]
+    public AudioClip matchStart;
+    [Tooltip("試合終了のとき（決着・時間切れ）")]
+    public AudioClip matchFinish;
+    [Tooltip("勝者が決まって結果へ移るとき")]
+    public AudioClip matchWin;
+
     [Tooltip("聞き比べ用の候補の音。Inspector の「候補の音」で ▶ 試聴し、1〜4 のボタンでその場面に入れる（試合では鳴らない）")]
     public System.Collections.Generic.List<AudioClip> candidates = new System.Collections.Generic.List<AudioClip>();
 

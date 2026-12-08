@@ -24,4 +24,7 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 2ddd9c547e9dbb34b93b99409251826d, type: 3}
   returnPitchStep: 1
   returnPitchMax: 12
+  matchStart: {fileID: 8300000, guid: ec01d2defdeca9940a3b6d66e260646c, type: 3}
+  matchFinish: {fileID: 8300000, guid: cafd685ade3d22c4289cb395cee10f8c, type: 3}
+  matchWin: {fileID: 8300000, guid: af9a1770c4db54241bbe1626598f9593, type: 3}
   candidates: []

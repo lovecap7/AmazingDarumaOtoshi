@@ -1775,7 +1775,10 @@ public class MatchSelect : MonoBehaviour
         var characters = Yurube.Achievements.AchievementRewards.AvailableCharacters(roster.OrderedCharacters());
         int count = characters.Count + (showRandomCharacter ? 1 : 0);   // 最後にランダム
         // 一番上の行は、左上の「キャラクターセレクト」の見出しと重ならない高さから（上端が画面の中心から 310）
-        var grid = GridLayout(count, characterColumns, new Vector2(1760f, 430f), new Vector2(205f, 205f), 16f, 310f,
+        // 行の数を決めているときは、マスが入りきらなければ（だるまおとしが増えたときなど）行ではなく列を増やす。
+        // 行を増やすと、高さに合わせてマス全体が小さくなって見づらいので
+        int charCols = characterRows > 0 ? Mathf.Max(characterColumns, Mathf.CeilToInt(count / (float)characterRows)) : characterColumns;
+        var grid = GridLayout(count, charCols, new Vector2(1760f, 430f), new Vector2(205f, 205f), 16f, 310f,
                               characterRows > 0 ? characterRows : 0, centerLastCharacterRow, characterRows > 0 || !centerLastCharacterRow);
         for (int i = 0; i < count; i++)
         {
