@@ -52,6 +52,22 @@ namespace Yurube.Story
         // プレイヤーの弾が相手に当たってから、連鎖が起きるまでを受け付ける時間
         float m_chainOpponentHitUntil = -1f;
 
+        // ストーリー用のCPUパラメータ複製（元アセットを汚さず、Destroy時に解放）
+        readonly List<CpuParams> m_runtimeCpuParams = new List<CpuParams>();
+        // 特定の相手脱落時クライマックス演出（スロー＋カメラ寄り＋1行字幕）
+        readonly object m_climaxTimeToken = new object();
+        readonly Dictionary<MatchPlayer, Vector3> m_lastKnownPos = new Dictionary<MatchPlayer, Vector3>();
+        readonly Dictionary<MatchPlayer, Vector3> m_lastEliminationPos = new Dictionary<MatchPlayer, Vector3>();
+        readonly Dictionary<DarumaCharacter, MatchPlayer> m_knownBodyOwners = new Dictionary<DarumaCharacter, MatchPlayer>();
+        bool m_climaxPlaying;
+        MatchCamera m_climaxCam;
+        Vector3 m_climaxCamPos;
+        float m_climaxCamFov;
+        float m_climaxCamWeight;
+        float m_climaxBaseFixedDeltaTime = 0.02f;
+        bool m_climaxChangedFixedDt;
+        EliminationCinematic m_disabledCinematicDuringClimax;
+
         // 序章の必殺技ゲージチュートリアル（手順0〜4）
         bool m_gaugeHooked;
         bool m_gaugeStackHintDone;
@@ -143,6 +159,10 @@ namespace Yurube.Story
             m_nightRoomMode = m_chapter.cutscene != null && m_chapter.cutscene.type == "night_room";
             m_chainOpponentHitUntil = -1f;
 
+            // ストーリー対戦中は過度な白飛び・強い色ずれを抑え、キャラと積み木が見分けやすい強度に調整する
+            RallyVfx.StoryScreenEffectScale = 0.28f;
+            KillExplosionVfx.StoryScreenEffectScale = 0.25f;
+
             PauseMenu.StoryMode = true;
             AchievementManager.StoryMode = true;
             MatchSetup.StoryNames = true;
@@ -171,6 +191,7 @@ namespace Yurube.Story
             m_match.PlayerKO += OnPlayerKO;
             m_match.PlayerRespawned += OnPlayerRespawned;
             m_match.PlayerOut += OnPlayerOut;
+            DarumaCharacter.AnyEliminated += OnAnyCharacterEliminated;
             HookYellowExtra();
             HookReflectEvents();
             HookChainEvents();
@@ -188,15 +209,34 @@ namespace Yurube.Story
             }
             KidaruPassive.ExtraAdded -= OnYellowExtra;
             DarumaCharacter.AnyPickedUp -= OnStoryBlockPickedUp;
+            DarumaCharacter.AnyEliminated -= OnAnyCharacterEliminated;
             UnhookPlayerFirstAttack();
             UnhookOpponentZeroStack();
             m_hookedTauntBodies.Clear();
             DarumaHammer.Hit -= OnHammerHit;
             DarumaHammer.ShotFired -= OnCpuShot;
+            TumikiZigzag.AnyStarted -= OnZigzagShotStarted;
             IwaBlock.WallBroken -= OnIwaWallBroken;
             TumikiBlock.Hit -= OnBlockHitForChain;
             AchievementEvents.Chain -= OnChainForStory;
             UnhookPrologueGauge();
+            TimeStop.End(m_climaxTimeToken);
+            if (m_climaxChangedFixedDt)
+            {
+                Time.fixedDeltaTime = m_climaxBaseFixedDeltaTime;
+                m_climaxChangedFixedDt = false;
+            }
+            if (m_climaxCam != null) m_climaxCam.ClearOverride();
+            if (m_disabledCinematicDuringClimax != null) m_disabledCinematicDuringClimax.enabled = true;
+            m_disabledCinematicDuringClimax = null;
+            m_climaxPlaying = false;
+            for (int i = 0; i < m_runtimeCpuParams.Count; i++)
+            {
+                if (m_runtimeCpuParams[i] != null) Destroy(m_runtimeCpuParams[i]);
+            }
+            m_runtimeCpuParams.Clear();
+            RallyVfx.StoryScreenEffectScale = 1f;
+            KillExplosionVfx.StoryScreenEffectScale = 1f;
             SpecialGauge.StoryGainScale = -1.0f;
             if (m_dialogue != null)
             {
@@ -234,6 +274,7 @@ namespace Yurube.Story
 
         void Update()
         {
+            TrackPlayerPositions();
             if (m_player == null || m_player.Character == null || m_finishedHandled) return;
             if (m_match != null && m_match.IsFinished) return;
             // 会話中（止めている間）は出さない。閉じたあとに改めて判定する
@@ -377,7 +418,7 @@ namespace Yurube.Story
                 foreach (var line in ev.lines)
                 {
                     if (line == null) continue;
-                    yield return m_dialogue.PlaySmall(line.speaker, line.text, m_chapter, 3.0f);
+                    yield return m_dialogue.PlaySmall(line.speaker, line.text, m_chapter, ev.lineSeconds > 0f ? ev.lineSeconds : -1f);
                 }
                 if (ev.pause) SetStoryPaused(false);
             }
@@ -600,6 +641,7 @@ namespace Yurube.Story
             HookPlayerFirstAttack();
             HookOpponentZeroStack();
             ApplyCpuBlockLimit(CpuBlockLimit);
+            ApplyChapterCpuTuning();
 
             // 会話（前）：フェーダーが明けて、止められるようになってから
             if (!StorySession.IntroPlayed)
@@ -815,14 +857,51 @@ namespace Yurube.Story
             m_awakeningRunning = false;
         }
 
-        // 章のチュートリアル用に CPU の積み木の上限を下げる（0 なら何もしない）
-        public void ApplyCpuBlockLimit(int limit)
+        void TrackPlayerPositions()
         {
-            if (limit <= 0 || m_match == null) return;
+            if (m_match == null) return;
             foreach (var p in m_match.Players)
             {
-                if (p == null || !p.IsCpu || p.Character == null) continue;
-                p.Character.Stack.SetMaxCount(limit);
+                if (p == null || p.Character == null) continue;
+                m_knownBodyOwners[p.Character] = p;
+                m_lastKnownPos[p] = p.Character.transform.position;
+            }
+        }
+
+        // 脱落して MatchPlayer.Character が null になる前に、対象本人の実座標を保存する
+        void OnAnyCharacterEliminated(DarumaCharacter c)
+        {
+            if (c == null) return;
+            MatchPlayer owner = null;
+            if (!m_knownBodyOwners.TryGetValue(c, out owner) && m_match != null)
+                owner = m_match.PlayerOf(c);
+            if (owner == null) return;
+            Vector3 pos = c.EliminationPosition != Vector3.zero ? c.EliminationPosition : c.transform.position;
+            m_lastEliminationPos[owner] = pos;
+            m_lastKnownPos[owner] = pos;
+        }
+
+        StoryCpu FindCpuConfig(MatchPlayer p)
+        {
+            if (p == null || !p.IsCpu || p.Entry == null || m_chapter == null || m_chapter.cpu == null) return null;
+            int cfgIndex = p.Entry.playerIndex - 1;
+            if (cfgIndex < 0 || cfgIndex >= m_chapter.cpu.Count) return null;
+            var cfg = m_chapter.cpu[cfgIndex];
+            if (cfg == null) return null;
+            if (p.CharacterData != null && !string.IsNullOrEmpty(cfg.character) && p.CharacterData.id != cfg.character) return null;
+            return cfg;
+        }
+
+        // 章・キャラ単位の積み木の上限を適用する（個別 maxBlocks を優先し、無指定なら章の limit。0 なら無制限）
+        public void ApplyCpuBlockLimit(int limit)
+        {
+            if (m_match == null) return;
+            foreach (var p in m_match.Players)
+            {
+                if (p == null || !p.IsCpu || p.Character == null || p.Character.Stack == null) continue;
+                var cfg = FindCpuConfig(p);
+                int effective = (cfg != null && cfg.maxBlocks > 0) ? cfg.maxBlocks : limit;
+                if (effective > 0) p.Character.Stack.SetMaxCount(effective);
             }
         }
 
@@ -924,7 +1003,81 @@ namespace Yurube.Story
                 HookCpuTaunt(p);
             }
             // 第2章のへびだるのように「攻撃したとき」で出したい章は、ショットでも拾う
-            if (m_chapter.cpuTauntOnShot) DarumaHammer.ShotFired += OnCpuShot;
+            if (m_chapter.cpuTauntOnZigzagShot) TumikiZigzag.AnyStarted += OnZigzagShotStarted;
+            else if (m_chapter.cpuTauntOnShot) DarumaHammer.ShotFired += OnCpuShot;
+        }
+
+        // 章データ（cpu[].aggressionScale / dodgeScale / collectUntil 等）をランタイム複製 CpuParams に反映（CPU AIロジック本体は変更しない）
+        void ApplyChapterCpuTuning()
+        {
+            if (m_match == null || m_chapter == null || m_chapter.cpu == null) return;
+            foreach (var p in m_match.Players)
+            {
+                var cfg = FindCpuConfig(p);
+                if (cfg == null) continue;
+
+                var cpu = p.CommandSource as DarumaCpu;
+                if (cpu == null || cpu.Params == null) continue;
+
+                float agg = cfg.aggressionScale > 0f ? cfg.aggressionScale : 1f;
+                float dodge = cfg.dodgeScale > 0f ? cfg.dodgeScale : 1f;
+                float think = cfg.thinkIntervalScale > 0f ? cfg.thinkIntervalScale : 1f;
+                float shot = cfg.shotIntervalScale > 0f ? cfg.shotIntervalScale : 1f;
+                float collectScale = cfg.collectScoreScale > 0f ? cfg.collectScoreScale : 1f;
+                float fleeScale = cfg.fleeScale > 0f ? cfg.fleeScale : 1f;
+                bool hasCollectUntil = cfg.collectUntil > 0;
+                if (Mathf.Approximately(agg, 1f) && Mathf.Approximately(dodge, 1f)
+                    && Mathf.Approximately(think, 1f) && Mathf.Approximately(shot, 1f)
+                    && Mathf.Approximately(collectScale, 1f) && Mathf.Approximately(fleeScale, 1f)
+                    && !hasCollectUntil)
+                    continue;
+
+                var clone = Instantiate(cpu.Params);
+                clone.name = cpu.Params.name + "_Story_" + cfg.character;
+                m_runtimeCpuParams.Add(clone);
+
+                if (!Mathf.Approximately(agg, 1f))
+                {
+                    clone.MeleeScore = Mathf.Clamp01(clone.MeleeScore * agg);
+                    clone.ShotScore = Mathf.Clamp01(clone.ShotScore * agg);
+                    clone.NearFightScore = Mathf.Clamp01(clone.NearFightScore * agg);
+                    clone.RivalFightScore = Mathf.Clamp01(clone.RivalFightScore * agg);
+                    clone.WaitScore = Mathf.Clamp(clone.WaitScore / Mathf.Max(0.25f, agg), 0.05f, 1f);
+                }
+                if (!Mathf.Approximately(dodge, 1f))
+                {
+                    clone.DodgeChance = Mathf.Clamp01(clone.DodgeChance * dodge);
+                    clone.DodgeMoveChance = Mathf.Clamp01(clone.DodgeMoveChance * dodge);
+                    clone.ReadJumpRate = Mathf.Max(0f, clone.ReadJumpRate * dodge);
+                    clone.ReadJumpOnEnterChance = Mathf.Clamp01(clone.ReadJumpOnEnterChance * dodge);
+                }
+                if (!Mathf.Approximately(think, 1f))
+                {
+                    clone.ThinkInterval = Mathf.Max(0.05f, clone.ThinkInterval * think);
+                }
+                if (!Mathf.Approximately(shot, 1f))
+                {
+                    clone.ShotIntervalMin = Mathf.Max(0.15f, clone.ShotIntervalMin * shot);
+                    clone.ShotIntervalMax = Mathf.Max(clone.ShotIntervalMin, clone.ShotIntervalMax * shot);
+                }
+                if (hasCollectUntil)
+                {
+                    clone.CollectUntil = Mathf.Clamp(cfg.collectUntil, 1, 10);
+                    clone.PlayfulStack = Mathf.Clamp(Mathf.Min(clone.PlayfulStack, clone.CollectUntil), 1, 10);
+                }
+                if (!Mathf.Approximately(collectScale, 1f))
+                {
+                    clone.CollectScore = Mathf.Clamp01(clone.CollectScore * collectScale);
+                    clone.PlayfulCollectScore = Mathf.Clamp01(clone.PlayfulCollectScore * collectScale);
+                }
+                if (!Mathf.Approximately(fleeScale, 1f))
+                {
+                    clone.StackThreatUrgency = Mathf.Clamp01(clone.StackThreatUrgency * fleeScale);
+                    clone.FleeEnterDistance = Mathf.Max(1.0f, clone.FleeEnterDistance * fleeScale);
+                    clone.FleeExitDistance = Mathf.Max(clone.FleeEnterDistance + 1.0f, clone.FleeExitDistance * fleeScale);
+                }
+                cpu.Params = clone;
+            }
         }
 
         void HookCpuTaunt(MatchPlayer p)
@@ -958,6 +1111,15 @@ namespace Yurube.Story
             if (m_finishedHandled || m_match == null) return;
             if (!(info.Owner is DarumaCharacter character)) return;
             var player = m_match.PlayerOf(character);
+            if (player == null || !player.IsCpu || player.CharacterData == null) return;
+            PlayCpuTaunt(player.CharacterData.id);
+        }
+
+        // CPU が曲がる弾（TumikiZigzag）を撃った（実際に曲がる弾を発射した直後に1回だけ）
+        void OnZigzagShotStarted(TumikiZigzag zig, DarumaCharacter shooter, TumikiBlock block)
+        {
+            if (m_finishedHandled || m_match == null || shooter == null) return;
+            var player = m_match.PlayerOf(shooter);
             if (player == null || !player.IsCpu || player.CharacterData == null) return;
             PlayCpuTaunt(player.CharacterData.id);
         }
@@ -1079,6 +1241,12 @@ namespace Yurube.Story
             if (m_finishedHandled || m_chapter == null || m_player == null || m_player.Character == null) return;
             if (Time.unscaledTime > m_chainOpponentHitUntil) return;
             m_chainOpponentHitUntil = -1f;
+
+            if (m_dialogue != null)
+            {
+                string toast = length >= 2 ? $"連鎖！ ×{length}" : "連鎖！";
+                m_dialogue.ShowChainToast(toast, 1.0f);
+            }
 
             string key = m_chapter.id + ".chainFirst";
             if (StorySession.HasEvent(key)) return;
@@ -1423,20 +1591,23 @@ namespace Yurube.Story
             StartCoroutine(Defeat());
         }
 
-        // CPU が脱落した（最終章）。そのキャラの台詞と、残り2人になったときの掛け合い
+        // CPU が脱落した（最終章・第2章など）。そのキャラの台詞・脱落クライマックスと、残り2人になったときの掛け合い
         void OnCpuOut(MatchPlayer player)
         {
             if (m_chapter == null || m_dialogue == null || player == null || player.CharacterData == null) return;
             string id = player.CharacterData.id;
             var lines = new List<StoryLine>();
+            StoryOutLine matchedEntry = null;
 
             string key = m_chapter.id + ".out." + id;
-            if (!StorySession.HasEvent(key) && m_chapter.outLines != null)
+            if (m_chapter.outLines != null)
             {
                 foreach (var entry in m_chapter.outLines)
                 {
                     if (entry == null || entry.character != id) continue;
+                    if (!entry.triggerAlways && StorySession.HasEvent(key)) break;
                     StorySession.MarkEvent(key);
+                    matchedEntry = entry;
                     if (entry.lines != null) lines.AddRange(entry.lines);
                     break;
                 }
@@ -1452,10 +1623,125 @@ namespace Yurube.Story
                 lines.AddRange(m_chapter.lastTwoLines);
             }
 
+            if (matchedEntry != null && matchedEntry.climaxZoom)
+            {
+                // MatchPlayer.SetOut で player.Character はすでに null 化されるため、AnyEliminated／毎フレーム追跡した実座標を使う
+                Vector3 rawPos;
+                if (m_lastEliminationPos.TryGetValue(player, out rawPos))
+                {
+                    // 消滅直前の確定座標を使用
+                }
+                else if (m_lastKnownPos.TryGetValue(player, out rawPos))
+                {
+                    // 直前フレームの生存座標を使用
+                }
+                else if (player.Character != null)
+                {
+                    rawPos = player.Character.EliminationPosition != Vector3.zero
+                        ? player.Character.EliminationPosition
+                        : player.Character.transform.position;
+                }
+                else
+                {
+                    rawPos = Vector3.zero;
+                }
+                Vector3 focus = rawPos + Vector3.up * 0.8f;
+                StartCoroutine(PlayCpuOutClimax(matchedEntry, focus, lines));
+                return;
+            }
+
             if (lines.Count > 0)
             {
                 Debug.Log("[Story] 脱落の掛け合い: " + id + "（" + lines.Count + "行）");
                 StartCoroutine(PlayLines(lines));
+            }
+        }
+
+        IEnumerator PlayCpuOutClimax(StoryOutLine entry, Vector3 focus, List<StoryLine> lines)
+        {
+            m_climaxPlaying = true;
+            float slowScale = Mathf.Clamp(entry.climaxSlowScale > 0f ? entry.climaxSlowScale : 0.3f, 0.05f, 1f);
+            float slowSeconds = Mathf.Clamp(entry.climaxSlowSeconds > 0f ? entry.climaxSlowSeconds : 1.25f, 0.4f, 3.0f);
+            float zoomDist = entry.climaxZoomDistance > 0.5f ? entry.climaxZoomDistance : 7.5f;
+            float zoomFov = entry.climaxZoomFov > 5f ? entry.climaxZoomFov : 25f;
+
+            var camObj = Camera.main;
+            m_climaxCam = camObj != null ? camObj.GetComponent<MatchCamera>() : null;
+            if (m_climaxCam != null)
+            {
+                var cin = m_climaxCam.GetComponent<EliminationCinematic>();
+                if (cin != null && cin.enabled)
+                {
+                    // 先に EliminationCinematic を止めてから TimeStop を開始する（Stop() による timeScale 巻き戻しを防ぐ）
+                    cin.enabled = false;
+                    m_disabledCinematicDuringClimax = cin;
+                }
+                m_climaxCamPos = focus - m_climaxCam.BaseRotation * Vector3.forward * zoomDist;
+                m_climaxCamFov = zoomFov;
+                m_climaxCamWeight = 0.25f;
+                m_climaxCam.SetOverride(m_climaxCamPos, m_climaxCamFov, m_climaxCamWeight);
+            }
+
+            if (!m_climaxChangedFixedDt)
+            {
+                m_climaxBaseFixedDeltaTime = Time.fixedDeltaTime > 0f ? Time.fixedDeltaTime : 0.02f;
+                m_climaxChangedFixedDt = true;
+            }
+            TimeStop.Begin(m_climaxTimeToken, slowScale);
+            Time.fixedDeltaTime = m_climaxBaseFixedDeltaTime * slowScale;
+            if (lines != null && lines.Count > 0)
+                StartCoroutine(PlayLines(lines));
+
+            float inTime = 0.14f;
+            float outTime = 0.30f;
+            float holdTime = Mathf.Max(0.4f, slowSeconds);
+            float elapsed = 0f;
+            bool timeRestored = false;
+            while (elapsed < holdTime + outTime)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                if (elapsed < inTime)
+                    m_climaxCamWeight = Mathf.Lerp(0.25f, 1f, Mathf.SmoothStep(0f, 1f, elapsed / inTime));
+                else if (elapsed < holdTime)
+                    m_climaxCamWeight = 1f;
+                else
+                    m_climaxCamWeight = Mathf.SmoothStep(1f, 0f, (elapsed - holdTime) / outTime);
+
+                if (elapsed >= holdTime && !timeRestored)
+                {
+                    timeRestored = true;
+                    if (m_climaxChangedFixedDt)
+                    {
+                        Time.fixedDeltaTime = m_climaxBaseFixedDeltaTime;
+                        m_climaxChangedFixedDt = false;
+                    }
+                    TimeStop.End(m_climaxTimeToken);
+                }
+
+                yield return null;
+            }
+
+            if (m_climaxChangedFixedDt)
+            {
+                Time.fixedDeltaTime = m_climaxBaseFixedDeltaTime;
+                m_climaxChangedFixedDt = false;
+            }
+            TimeStop.End(m_climaxTimeToken);
+            m_climaxCamWeight = 0f;
+            if (m_climaxCam != null) m_climaxCam.ClearOverride();
+            if (m_disabledCinematicDuringClimax != null)
+            {
+                m_disabledCinematicDuringClimax.enabled = true;
+                m_disabledCinematicDuringClimax = null;
+            }
+            m_climaxPlaying = false;
+        }
+
+        void LateUpdate()
+        {
+            if (m_climaxPlaying && m_climaxCam != null && m_climaxCamWeight > 0.001f)
+            {
+                m_climaxCam.SetOverride(m_climaxCamPos, m_climaxCamFov, m_climaxCamWeight);
             }
         }
 
@@ -1492,8 +1778,8 @@ namespace Yurube.Story
             if (m_finishedHandled) return;
             m_finishedHandled = true;
             m_lastResult = result;
-            // 出しかけの小窓の台詞は止める（リザルトに重ねない）
-            StopEventLines();
+            // 出しかけの小窓の台詞は止める（ただし脱落クライマックス進行中はクライマックス側で見せる）
+            if (!m_climaxPlaying) StopEventLines();
             UnhookPrologueGauge();
             bool won = result != null && result.Winner != null && !result.Winner.IsCpu;
 
@@ -1504,8 +1790,8 @@ namespace Yurube.Story
                 SpecialInput.Suspended = false;
                 m_match.Resume();
             }
-            // ストーリー勝利時は最後の一撃をスローで見せるため一時的にスロー倍率にする
-            Time.timeScale = won ? 0.22f : 1f;
+            // ストーリー勝利時は最後の一撃をスローで見せるため一時的にスロー倍率にする（脱落クライマックス中ならそちらを優先）
+            if (!m_climaxPlaying) Time.timeScale = won ? 0.22f : 1f;
             // 試合が終わったらゲージとひらがなデバッグ終了表示は出さない
             SpecialGaugeHUD.Suppressed = true;
             SpecialInput.StoryLocked = true;
@@ -1522,16 +1808,25 @@ namespace Yurube.Story
 
         IEnumerator Victory()
         {
-            // 1. 最後の一撃をスローで見せる（約0.8秒）
-            float slowDur = 0.8f;
-            float elapsed = 0f;
-            while (elapsed < slowDur)
+            if (m_climaxPlaying)
             {
-                elapsed += Time.unscaledDeltaTime;
-                Time.timeScale = Mathf.Lerp(0.24f, 0.12f, Mathf.Clamp01(elapsed / slowDur));
-                yield return null;
+                while (m_climaxPlaying) yield return null;
+                Time.timeScale = 1f;
             }
-            Time.timeScale = 1f;
+            else
+            {
+                // 1. 最後の一撃をスローで見せる（約0.8秒）
+                float slowDur = 0.8f;
+                float elapsed = 0f;
+                while (elapsed < slowDur)
+                {
+                    elapsed += Time.unscaledDeltaTime;
+                    Time.timeScale = Mathf.Lerp(0.24f, 0.12f, Mathf.Clamp01(elapsed / slowDur));
+                    yield return null;
+                }
+                Time.timeScale = 1f;
+            }
+            StopEventLines();
 
             // 2. 勝者名を大きく出す短い演出（約1.4秒）
             var winner = m_lastResult != null ? m_lastResult.Winner : m_player;
@@ -1555,7 +1850,7 @@ namespace Yurube.Story
             if (m_finalMode) m_movie.ShowFinalConversation(true, true);
             else if (m_ch4FinalMode) m_movie.ShowCh4FinalConversation(true);
             else if (m_stageMode) m_movie.ShowStageConversation(true);
-            else if (m_venueMode) m_movie.ShowVenueConversation(true);
+            else if (m_venueMode) m_movie.ShowVenueConversation(true, sunset: true);
             else if (m_nightRoomMode) m_movie.ShowVenueConversation(true, sunset: true, hideHebidaru: true);
             else m_movie.ShowConversation(true);
             m_movie.ApplyAfterConversationMood(m_chapter.afterMood);

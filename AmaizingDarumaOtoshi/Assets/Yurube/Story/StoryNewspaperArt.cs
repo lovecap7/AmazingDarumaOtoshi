@@ -65,14 +65,15 @@ namespace Yurube.Story
             if (twoEyes && s_prologueSprite != null) return s_prologueSprite;
             if (!twoEyes && s_sprite != null) return s_sprite;
 
-            const int w = 1180, h = 320;
+            // 新聞の写真枠（16:10）に合わせて中央にだるま顔とトロフィーを収める
+            const int w = 960, h = 600;
             var px = new Color[w * h];
             var paper = new Color(0.93f, 0.90f, 0.82f);
             for (int i = 0; i < px.Length; i++) px[i] = paper;
 
             var rng = new System.Random(20261112);
             // 紙の斑点
-            for (int i = 0; i < 2800; i++)
+            for (int i = 0; i < 4200; i++)
             {
                 int x = rng.Next(w), y = rng.Next(h);
                 int at = y * w + x;
@@ -91,52 +92,54 @@ namespace Yurube.Story
                 new Color(0.86f, 0.25f, 0.22f), new Color(0.25f, 0.55f, 0.85f),
                 new Color(0.95f, 0.78f, 0.20f), new Color(0.30f, 0.68f, 0.35f),
             };
-            for (int i = 0; i < 90; i++)
+            for (int i = 0; i < 120; i++)
             {
-                int x = rng.Next(40, w - 40), y = rng.Next(40, h - 50);
-                int cw = rng.Next(4, 9), ch = rng.Next(8, 18);
+                int x = rng.Next(48, w - 48), y = rng.Next(48, h - 56);
+                int cw = rng.Next(5, 11), ch = rng.Next(10, 22);
                 Global(px, w, h, x, y, cw, ch, confetti[i % confetti.Length], 0.45f);
             }
 
-            // だるま（左）
-            Disc(px, w, h, 330, 160, 116, ink);
-            Disc(px, w, h, 330, 160, 107, red);
-            Ellipse(px, w, h, 330, 166, 76, 86, cream);
+            // だるま（左寄り中央：16:10 キャンバス内に余裕をもって収める）
+            int dx = 310, dy = 290;
+            Disc(px, w, h, dx, dy, 146, ink);
+            Disc(px, w, h, dx, dy, 135, red);
+            Ellipse(px, w, h, dx, dy + 8, 96, 108, cream);
             // 頭の上のちょんまげ
-            Disc(px, w, h, 330, 276, 27, ink);
-            Disc(px, w, h, 330, 276, 21, gold);
+            Disc(px, w, h, dx, dy + 146, 34, ink);
+            Disc(px, w, h, dx, dy + 146, 26, gold);
             // 目（序章では両目を描く。第1章以降は従来のデザインを維持）
-            Disc(px, w, h, 304, 186, 11, ink);
-            if (twoEyes) Disc(px, w, h, 356, 186, 11, ink);
-            else Ring(px, w, h, 356, 186, 14, 5, ink);
+            Disc(px, w, h, dx - 33, dy + 33, 14, ink);
+            if (twoEyes) Disc(px, w, h, dx + 33, dy + 33, 14, ink);
+            else Ring(px, w, h, dx + 33, dy + 33, 18, 6, ink);
             // 眉
-            Ellipse(px, w, h, 304, 211, 20, 4, ink);
-            Ellipse(px, w, h, 356, 211, 20, 4, ink);
+            Ellipse(px, w, h, dx - 33, dy + 64, 25, 5, ink);
+            Ellipse(px, w, h, dx + 33, dy + 64, 25, 5, ink);
             // ひげ・口
-            Ellipse(px, w, h, 330, 144, 36, 8, ink);
-            Global(px, w, h, 312, 143, 36, 2, cream, 1f);
-            Ellipse(px, w, h, 330, 126, 12, 5, red);
+            Ellipse(px, w, h, dx, dy - 20, 45, 10, ink);
+            Global(px, w, h, dx - 22, dy - 21, 45, 3, cream, 1f);
+            Ellipse(px, w, h, dx, dy - 42, 15, 6, red);
             // ほお
-            Ellipse(px, w, h, 270, 150, 18, 9, new Color(0.94f, 0.55f, 0.45f));
-            Ellipse(px, w, h, 390, 150, 18, 9, new Color(0.94f, 0.55f, 0.45f));
+            Ellipse(px, w, h, dx - 76, dy - 12, 22, 11, new Color(0.94f, 0.55f, 0.45f));
+            Ellipse(px, w, h, dx + 76, dy - 12, 22, 11, new Color(0.94f, 0.55f, 0.45f));
             // 体の陰
-            Ellipse(px, w, h, 330, 70, 70, 18, new Color(0.55f, 0.08f, 0.06f));
+            Ellipse(px, w, h, dx, dy - 114, 88, 22, new Color(0.55f, 0.08f, 0.06f));
 
-            // トロフィー（右）
-            Rect(px, w, h, 786, 146, 108, 98, darkGold);
-            Rect(px, w, h, 790, 150, 100, 90, gold);
-            Ellipse(px, w, h, 840, 240, 56, 16, gold);
-            Ellipse(px, w, h, 840, 240, 50, 12, new Color(0.99f, 0.88f, 0.42f));
-            Ring(px, w, h, 770, 210, 38, 13, darkGold);
-            Ring(px, w, h, 770, 210, 34, 8, gold);
-            Ring(px, w, h, 910, 210, 38, 13, darkGold);
-            Ring(px, w, h, 910, 210, 34, 8, gold);
-            Rect(px, w, h, 830, 92, 20, 50, darkGold);
-            Rect(px, w, h, 832, 94, 16, 46, gold);
-            Rect(px, w, h, 794, 74, 92, 20, darkGold);
-            Rect(px, w, h, 798, 78, 84, 14, gold);
+            // トロフィー（右寄り中央）
+            int tx = 670, ty = 290;
+            Rect(px, w, h, tx - 68, ty - 18, 136, 124, darkGold);
+            Rect(px, w, h, tx - 63, ty - 13, 126, 114, gold);
+            Ellipse(px, w, h, tx, ty + 101, 70, 20, gold);
+            Ellipse(px, w, h, tx, ty + 101, 63, 15, new Color(0.99f, 0.88f, 0.42f));
+            Ring(px, w, h, tx - 88, ty + 63, 48, 16, darkGold);
+            Ring(px, w, h, tx - 88, ty + 63, 43, 10, gold);
+            Ring(px, w, h, tx + 88, ty + 63, 48, 16, darkGold);
+            Ring(px, w, h, tx + 88, ty + 63, 43, 10, gold);
+            Rect(px, w, h, tx - 13, ty - 86, 26, 64, darkGold);
+            Rect(px, w, h, tx - 10, ty - 84, 20, 58, gold);
+            Rect(px, w, h, tx - 58, ty - 108, 116, 25, darkGold);
+            Rect(px, w, h, tx - 53, ty - 103, 106, 18, gold);
             // トロフィーの星
-            Star(px, w, h, 840, 200, 18, 9, cream);
+            Star(px, w, h, tx, ty + 50, 23, 11, cream);
 
             // 新聞の写真らしい枠
             Frame(px, w, h, 6, 2, ink);

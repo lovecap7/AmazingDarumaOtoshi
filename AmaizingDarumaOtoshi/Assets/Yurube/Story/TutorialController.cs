@@ -122,6 +122,30 @@ namespace Yurube.Story
             if (Time.unscaledTime <= m_chainOpponentHitUntil) m_chained = true;
         }
 
+        static List<string> SplitSentencesForTag(string text)
+        {
+            var result = new List<string>();
+            if (string.IsNullOrWhiteSpace(text)) return result;
+            string s = text.Trim();
+            int start = 0;
+            for (int i = 0; i < s.Length; i++)
+            {
+                if (s[i] == '。' && i + 1 < s.Length)
+                {
+                    string part = s.Substring(start, i - start + 1).Trim();
+                    if (!string.IsNullOrEmpty(part)) result.Add(part);
+                    start = i + 1;
+                }
+            }
+            if (start < s.Length)
+            {
+                string tail = s.Substring(start).Trim();
+                if (!string.IsNullOrEmpty(tail)) result.Add(tail);
+            }
+            if (result.Count == 0) result.Add(s);
+            return result;
+        }
+
         void Hook()
         {
             var character = m_player != null ? m_player.Character : null;
@@ -203,6 +227,17 @@ namespace Yurube.Story
 
                     if (condition == "DialogueDone")
                     {
+                        if (step.useSmallTag)
+                        {
+                            var sentences = SplitSentencesForTag(step.text);
+                            for (int sIdx = 0; sIdx < sentences.Count; sIdx++)
+                            {
+                                yield return m_dialogue.PlaySmall(step.speaker, sentences[sIdx], m_chapter);
+                            }
+                            StorySession.TutorialStep = i + 1;
+                            yield return new WaitForSecondsRealtime(0.15f);
+                            continue;
+                        }
                         m_director.SetStoryPaused(true);
                         var line = new StoryLine { speaker = step.speaker, text = step.text };
                         yield return m_dialogue.PlayBig(m_chapter, new List<StoryLine> { line });
@@ -228,7 +263,10 @@ namespace Yurube.Story
                     }
                     else
                     {
-                        m_dialogue.ShowObjective(m_chapter, "", step.text);
+                        string objText = string.IsNullOrEmpty(step.subText)
+                            ? step.text
+                            : (step.text + "\n" + step.subText);
+                        m_dialogue.ShowObjective(m_chapter, "", objText);
                         if (!string.IsNullOrEmpty(step.banner))
                         {
                             m_dialogue.StartCoroutine(m_dialogue.PlaySmall(step.speaker, step.banner, m_chapter, 3.2f));

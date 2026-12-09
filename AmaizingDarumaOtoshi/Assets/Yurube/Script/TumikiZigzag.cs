@@ -9,6 +9,8 @@ namespace Yurube
     [RequireComponent(typeof(TumikiBlock))]
     public class TumikiZigzag : MonoBehaviour
     {
+        public static event System.Action<TumikiZigzag, DarumaCharacter, TumikiBlock> AnyStarted;
+
         [Tooltip("左右に切り返す間隔(秒)")]
         [SerializeField] float m_interval = 0.18f;
         [Tooltip("1秒あたりに曲がる角度(度/秒)")]
@@ -37,6 +39,8 @@ namespace Yurube
             m_sharp = false;
             m_active = true;
             enabled = true;
+            AttachTrailGuide();
+            AnyStarted?.Invoke(this, shooter, m_block);
         }
 
         // 2026-11-24 レベル用(DarumaLevel): カクカクのジグザグ(稲妻のような折れ線)。
@@ -58,6 +62,8 @@ namespace Yurube
             m_amplitude = 0.5f * m_block.Speed * Mathf.Max(0.01f, interval) * Mathf.Sin(m_angle * Mathf.Deg2Rad);
             m_active = true;
             enabled = true;
+            AttachTrailGuide();
+            AnyStarted?.Invoke(this, shooter, m_block);
 
             // 向きだけ切り替える(弾の速さはそのまま。前へ進む速さを保つために弾を速くするのはやめた (Fujihara))
             ApplySharp();
@@ -97,6 +103,49 @@ namespace Yurube
             if (m_changedDetection && m_rb != null) m_rb.collisionDetectionMode = m_oldDetection;
             m_changedDetection = false;
             m_sharp = false;
+            StopTrailGuide();
+        }
+
+        // ストーリー・試合向けの視認性補助：曲がる弾の軌道が追いやすいよう、淡い青緑の軌跡リボンを付ける
+        TrailRenderer m_guideTrail;
+        static Material s_guideTrailMat;
+
+        void AttachTrailGuide()
+        {
+            if (m_guideTrail == null)
+            {
+                var go = new GameObject("ZigzagTrailGuide");
+                go.transform.SetParent(transform, false);
+                m_guideTrail = go.AddComponent<TrailRenderer>();
+                m_guideTrail.time = 0.28f;
+                m_guideTrail.minVertexDistance = 0.08f;
+                m_guideTrail.startWidth = 0.22f;
+                m_guideTrail.endWidth = 0.02f;
+                m_guideTrail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                m_guideTrail.receiveShadows = false;
+                if (s_guideTrailMat == null)
+                {
+                    Shader sh = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color") ?? Shader.Find("Sprites/Default");
+                    if (sh != null)
+                    {
+                        s_guideTrailMat = new Material(sh);
+                        s_guideTrailMat.color = new Color(0.22f, 0.85f, 0.80f, 0.55f);
+                    }
+                }
+                if (s_guideTrailMat != null) m_guideTrail.sharedMaterial = s_guideTrailMat;
+                var grad = new Gradient();
+                grad.SetKeys(
+                    new[] { new GradientColorKey(new Color(0.32f, 0.96f, 0.88f), 0f), new GradientColorKey(new Color(0.12f, 0.58f, 0.68f), 1f) },
+                    new[] { new GradientAlphaKey(0.65f, 0f), new GradientAlphaKey(0f, 1f) });
+                m_guideTrail.colorGradient = grad;
+            }
+            m_guideTrail.Clear();
+            m_guideTrail.emitting = true;
+        }
+
+        void StopTrailGuide()
+        {
+            if (m_guideTrail != null) m_guideTrail.emitting = false;
         }
 
         void SharpStep()

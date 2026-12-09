@@ -180,11 +180,14 @@ namespace Yurube.Story
     {
         public string speaker;      // 話者ID（下部の帯に出す掛け合い用）
         public string text;         // 上部の指示文（または DialogueDone 時の掛け合い）
+        public string subText;      // 上部ヒントの2行目補足（空なら1行のみ表示）
         public string banner;       // 下部の帯に出す掛け合い台詞（空なら出さず、二重表示を防ぐ）
         public string hint;         // 長時間無操作時に下部の帯へ再表示するヒント（空なら text）
         // MoveAndJump / Stack / Attack / Reflect / Chain / Special / DialogueDone
         public string condition;
         public int count = 1;       // 条件の回数（1でよい）
+        // DialogueDone を下部の大きい帯ではなく、上部の1行タグ（長文は句点分割）で出すか
+        public bool useSmallTag;
         // このステップの間だけ動かすCPU（キャラID。空なら全員見学、"all" なら全員）
         public string cpu;
     }
@@ -198,6 +201,19 @@ namespace Yurube.Story
         public int stocks = 1;      // その人だけストックを変えたいとき（0なら章の設定）
         // 画面の名札だけ別名にする（例：巌高校 選手A）。空ならキャラの名前
         public string displayName;
+        // ストーリー用のCPUパラメータ調整倍率（1で既定値のまま。0以下も1扱い）
+        public float aggressionScale = 1f;
+        public float dodgeScale = 1f;
+        public float thinkIntervalScale = 1f;
+        public float shotIntervalScale = 1f;
+        // 個別の積み木上限（0なら章設定／ゲーム既定のまま。4〜5段などでタワー化を防ぐ）
+        public int maxBlocks;
+        // CPUが目標にする収集段数上限（0なら CpuParams 既定のまま）
+        public int collectUntil;
+        // 積み木を拾いに行く積極性の倍率（1で既定値のまま）
+        public float collectScoreScale = 1f;
+        // 逃げ行動の強さ倍率（1で既定値のまま。下げると長引きにくい）
+        public float fleeScale = 1f;
     }
 
     // 章の対戦ルール
@@ -245,7 +261,8 @@ namespace Yurube.Story
         public float promptSeconds = 10f;
         // リトライ後に、もう一度ストック1になったときの補助（ゲージ満タン＋READY＋プロンプト）を出すか
         public bool replayAssist = true;
-        // 掛け合い（初回だけ。対戦中の小窓で約3秒ずつ）
+        // 掛け合い（初回だけ。対戦中の上部タグで再生）
+        public float lineSeconds;
         public List<StoryLine> lines = new List<StoryLine>();
     }
 
@@ -325,7 +342,24 @@ namespace Yurube.Story
     public class StoryOutLine
     {
         public string character;    // 脱落したキャラID（例：iwadaru）
+        public bool triggerAlways;  // リトライ後も毎回出すか（第2章へびだる決着演出など）
+        public bool climaxZoom;     // 脱落時にカメラ寄り＋スロー演出を行うか
+        public float climaxSlowScale = 0.3f;
+        public float climaxSlowSeconds = 1.25f;
+        public float climaxZoomDistance = 7.5f;
+        public float climaxZoomFov = 25f;
         public List<StoryLine> lines = new List<StoryLine>();
+    }
+
+    // 会場会話（第2章など）のショット・立ち位置上書き定義
+    [Serializable]
+    public class StoryVenueShotConfig
+    {
+        public string id;
+        public Vector3 camPos;
+        public Vector3 camLook;
+        public float fov = 40f;
+        public bool useTwoShotPose;
     }
 
     // 第1章などのステージ会話用：章データ側から立ち位置・話者カメラを上書き指定する
@@ -394,6 +428,8 @@ namespace Yurube.Story
         public List<StoryLine> cpuTaunts = new List<StoryLine>();
         // CPU の掛け合いを「最初のショット」で出すか（false なら最初にダメージを与えたとき）
         public bool cpuTauntOnShot;
+        // CPU の掛け合いを「最初の曲がる弾（蛇行）発射」で出すか（第2章へびだる用）
+        public bool cpuTauntOnZigzagShot;
         // 初回だけ出す掛け合い（黄色い積み木を積んで増えたとき）
         public List<StoryLine> yellowExtra = new List<StoryLine>();
         // 初回だけ出す掛け合い（プレイヤーが初めて攻撃したとき）
@@ -409,6 +445,8 @@ namespace Yurube.Story
         public List<StoryLine> opponentZeroStackLines = new List<StoryLine>();
         // ステージ会話（第1章など）の話者位置・カメラ上書き指定
         public List<StoryStageCastOverride> stageCast = new List<StoryStageCastOverride>();
+        // 会場会話（第2章など）のカメラショット設定
+        public List<StoryVenueShotConfig> venueShots = new List<StoryVenueShotConfig>();
         // 2択の branchId でジャンプする分岐先台詞ブロック一覧（最終章のエンディング分岐など）
         public List<StoryBranch> branches = new List<StoryBranch>();
         // 勝利後、会話（後）の最後のト書きに合わせて掲げる横断幕（空なら出さない）

@@ -10,6 +10,7 @@ namespace Yurube.Story
     //  ・序章 "kidaru_onigiri"：だるげんきとおにぎりを大きく収めるクローズアップ
     //  ・プロローグ "prelude_hammer_spotlight"：暗い舞台床に部室の年季入り古い槌1本＋スポットライト（背景黒・人物なし）
     //  ・第1章 "akadaru_victory_closeup"：暗い背景にあつだるの顔アップ＋画面端にハンマーの一部（試合後の精悍な眼差し）
+    //  ・第2章 "ch2_akadaru_hebidaru"：全国大会準々決勝、暗い背景に手前のあつだる＋ハンマーと右奥のへびだる（元チームメイト対決）
     public static class StoryNewspaperPhoto
     {
         const int PhotoLayer = 30;
@@ -17,7 +18,7 @@ namespace Yurube.Story
         static readonly Bounds s_unitBounds = new Bounds(Vector3.zero, Vector3.one);
 
         public const int PhotoWidth = 960;
-        public const int PhotoHeight = 580;
+        public const int PhotoHeight = 600;
 
         public static bool CanCapture(StoryNewspaperPhotoShot shot)
         {
@@ -82,6 +83,12 @@ namespace Yurube.Story
                 cam.backgroundColor = new Color(0.05f, 0.045f, 0.045f, 1f);
                 defaultFov = 32f;
                 BuildAkadaruVictoryCloseupScene(studio.transform, ownedObjects, out camPos, out lookPos, out focusWorldLocal);
+            }
+            else if (preset == "ch2_akadaru_hebidaru")
+            {
+                cam.backgroundColor = new Color(0.055f, 0.05f, 0.05f, 1f);
+                defaultFov = 35f;
+                BuildCh2QuarterfinalDuelScene(studio.transform, ownedObjects, out camPos, out lookPos, out focusWorldLocal);
             }
             else
             {
@@ -285,6 +292,68 @@ namespace Yurube.Story
             camPos = new Vector3(0.30f, 2.05f, 1.72f);
             lookPos = new Vector3(0.02f, 1.92f, -0.20f);
             focusPos = new Vector3(0.16f, 1.95f, -0.22f);
+        }
+
+        // 第2章：「全国大会 準々決勝」手前にあつだる＆ハンマー、右奥に元チームメイト・へびだるを配したモノクロ2ショット写真
+        static void BuildCh2QuarterfinalDuelScene(Transform root, List<Object> owned, out Vector3 camPos, out Vector3 lookPos, out Vector3 focusPos)
+        {
+            var bgMat = ToyKit.Lit(new Color(0.055f, 0.05f, 0.05f), 0.02f);
+            owned.Add(bgMat);
+
+            var backWall = ToyKit.Primitive(PrimitiveType.Cube, "StudioWall", root);
+            backWall.localPosition = new Vector3(0f, 2.0f, -4.8f);
+            backWall.localScale = new Vector3(14f, 8f, 0.2f);
+            backWall.GetComponent<Renderer>().sharedMaterial = bgMat;
+
+            var floor = ToyKit.Primitive(PrimitiveType.Cube, "StudioFloor", root);
+            floor.localPosition = new Vector3(0f, -0.05f, -1.0f);
+            floor.localScale = new Vector3(14f, 0.1f, 10f);
+            floor.GetComponent<Renderer>().sharedMaterial = bgMat;
+
+            // 手前・画面左寄り（+X側）：勝利したあつだる（3/4正面で精悍に前を見据える）
+            SpawnVisualCharacter("akadaru", root, new Vector3(0.46f, 0f, -0.05f), -20f, 3,
+                Nakahira.TumikiColor.Red, new Color(0.85f, 0.22f, 0.18f), owned, out var akaHead);
+            if (akaHead != null)
+            {
+                akaHead.localRotation = Quaternion.Euler(2f, 8f, 0f);
+            }
+
+            // 右奥・画面右寄り（-X側）：元チームメイトのへびだる（少し奥から対峙する構図）
+            SpawnVisualCharacter("hebidaru", root, new Vector3(-0.66f, 0f, -0.68f), 24f, 3,
+                Nakahira.TumikiColor.Blue, new Color(0.25f, 0.58f, 0.55f), owned, out var hebiHead);
+            if (hebiHead != null)
+            {
+                hebiHead.localRotation = Quaternion.Euler(2f, -6f, 0f);
+            }
+
+            // あつだるの脇〜手前にハンマーを斜めに構えて「まっすぐな一撃」を表現
+            var akaData = FindCharacterData("akadaru");
+            GameObject hammerSrc = akaData != null ? (akaData.HammerFor(DarumaColor.Wood) ?? GameModelSettings.HammerModel) : GameModelSettings.HammerModel;
+            Transform hammer = hammerSrc != null ? ToyKit.CreateHammerModel("HammerModelHead", hammerSrc) : null;
+            if (hammer != null)
+            {
+                hammer.SetParent(root, false);
+                hammer.localPosition = new Vector3(-0.04f, 0.78f, 0.22f);
+                hammer.localRotation = Quaternion.Euler(-48f, -24f, 16f);
+                float scale = 1.10f / ToyKit.HammerLength;
+                hammer.localScale = Vector3.one * scale;
+            }
+            else
+            {
+                var fallbackHammer = BuildOldHammerProp(root, new Vector3(-0.04f, 1.35f, 0.22f), owned);
+                fallbackHammer.localRotation = Quaternion.Euler(-34f, -30f, 40f);
+                fallbackHammer.localScale = Vector3.one * 0.90f;
+            }
+
+            // あつだるを主光で明るく浮かび上がらせ、右奥のへびだるも輪郭がくっきり見える照明
+            AddStudioPointLight(root, "AkaKeyLight", new Vector3(1.15f, 2.75f, 1.85f), new Color(1f, 0.96f, 0.88f), 15.5f, 5.8f);
+            AddStudioPointLight(root, "AkaRimLight", new Vector3(0.95f, 2.85f, -1.25f), new Color(1f, 0.95f, 0.88f), 10.5f, 4.4f);
+            AddStudioPointLight(root, "HebiKeyLight", new Vector3(-1.20f, 2.65f, 1.30f), new Color(0.92f, 0.94f, 0.98f), 11.5f, 5.6f);
+            AddStudioPointLight(root, "HebiRimLight", new Vector3(-1.10f, 2.80f, -1.75f), new Color(0.96f, 0.94f, 0.90f), 10.0f, 4.4f);
+
+            camPos = new Vector3(0.0f, 2.00f, 2.55f);
+            lookPos = new Vector3(0.0f, 1.74f, -0.25f);
+            focusPos = new Vector3(0.46f, 1.95f, -0.05f);
         }
 
         static void BuildGenericScene(Transform root, StoryNewspaperPhotoShot shot, List<Object> owned, out Vector3 camPos, out Vector3 lookPos, out Vector3 focusPos)
