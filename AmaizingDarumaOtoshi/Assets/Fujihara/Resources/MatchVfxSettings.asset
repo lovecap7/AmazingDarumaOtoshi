@@ -58,6 +58,7 @@ MonoBehaviour:
   coreColor: {r: 1, g: 0.85, b: 0.8, a: 1}
   outerColor: {r: 1, g: 0.08, b: 0.05, a: 1}
   additiveShader: {fileID: 4800000, guid: 1c08af441a30e814f811fa5795564741, type: 3}
+  alphaShader: {fileID: 4800000, guid: 9a3a1c211c95be843b8fe498e75a04f5, type: 3}
   excalibur: 1
   excaliburGold: {r: 1, g: 0.78, b: 0.25, a: 1}
   excaliburCore: {r: 1, g: 0.97, b: 0.82, a: 1}
@@ -88,11 +89,50 @@ MonoBehaviour:
   akadaruChargeTurns: 6
   akadaruSweepTurns: 5
   akadaruHammerSpin: 3
+  akadaruShortRepeat: 1
   aodaruHeroCutIn: 1
   aodaruSlashCount: 7
+  midaruHeroCutIn: 1
+  kidaruHeroCutIn: 1
+  iwadaruHeroCutIn: 1
+  hebidaruHeroCutIn: 1
+  hebidaruFlipScreen: 1
   cutInFont: {fileID: 12800000, guid: 45737137357463648abe8a3f0f100e51, type: 3}
   cutInLetterInterval: 0.17
   cutInLetterSe: {fileID: 0}
   cutInNameSe: {fileID: 8300000, guid: 1ca48c016dceb95488ce9ef76d415467, type: 3}
   cutInChargeSe: {fileID: 0}
   cutInSlashSe: {fileID: 0}
+  kidaruQuakeAura: 1
+  kidaruQuakeBlast: 1
+  kidaruHideOriginal: 1
+  kidaruCracks: 10
+  kidaruDebris: 1
+  iwadaruWarningVfx: 1
+  iwadaruMeteorVfx: 1
+  iwadaruImpactVfx: 1
+  midaruTriangleVfx: 1
+  midaruHideOriginal: 1
+  midaruStartGhost: 1
+  midaruGhostAlpha: 0.7
+  koBurst: 1
+  koBurstOnFall: 0
+  koBurstStyle: 4
+  koBurstBoltColor: {r: 0.6226415, g: 0, b: 0.09027358, a: 1}
+  koBurstBoltHaloColor: {r: 1, g: 0.14, b: 0.04, a: 1}
+  koBurstOutlineColor: {r: 0.04, g: 0.02, b: 0.05, a: 0.95}
+  koBurstBoltCount: 7
+  koBurstBoltFlickerInterval: 0.03
+  koShockRayColor: {r: 0.75, g: 0.03, b: 0.02, a: 0.95}
+  koShockRayCount: 32
+  koBurstSmokeColor: {r: 0.07, g: 0.06, b: 0.06, a: 0.9}
+  koBurstSize: 5.5
+  koBurstTime: 0.8
+  koBurstCoreColor: {r: 0.5943396, g: 0, b: 0.0735002, a: 1}
+  koBurstFireColor: {r: 1, g: 0.45, b: 0.1, a: 1}
+  koBurstShake: 0.6
+  koCameraHold: 1
+  koCameraHoldTime: 1.2
+  koHitStop: 1
+  koHitStopTime: 0.08
+  koHitStopScale: 0.03

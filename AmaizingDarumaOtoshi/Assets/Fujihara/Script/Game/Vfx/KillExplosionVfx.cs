@@ -55,11 +55,18 @@ public class KillExplosionVfx : MonoBehaviour
         m_pending[victim] = new Pending { frame = Time.frameCount, power = info.Block.AttackPower };
     }
 
+    // 最後に大爆発させたキャラクター（KoBurstVfx が、同じ撃墜で小さい爆発を重ねて出さないように見る）
+    public static DarumaCharacter LastBigKill { get; private set; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { LastBigKill = null; }
+
     void OnEliminated(DarumaCharacter c)
     {
         if (c == null || !m_pending.TryGetValue(c, out var p)) return;
         m_pending.Remove(c);
         if (c.EliminationCause != EliminationCause.Projectile || Time.frameCount - p.frame > 2) return;
+        LastBigKill = c;
         Vector3 at = c.EliminationPosition + Vector3.up * 0.7f;
         Debug.Log($"[演出] 即死の大爆発：{c.name}（攻撃力 {p.power} の積み木）");
         StartCoroutine(Explode(at, p.power));

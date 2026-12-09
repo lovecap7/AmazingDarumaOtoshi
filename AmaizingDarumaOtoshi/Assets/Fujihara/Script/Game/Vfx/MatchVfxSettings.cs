@@ -96,7 +96,8 @@ public class MatchVfxSettings : ScriptableObject
     public Color coreColor = new Color(1f, 0.85f, 0.8f), outerColor = new Color(1f, 0.08f, 0.05f);
     [Tooltip("光るシェーダー（Shaders/VfxAdditive）")]
     public Shader additiveShader;
-
+    [Tooltip("半透明のシェーダー（Shaders/VfxAlpha）。黒いふちなど暗い色を、物に隠れずに出すのに使う（ビルドに入るよう、ここから参照する）")]
+    public Shader alphaShader;
     [Header("5. だるきんぐの必殺技「エクスカリバー」（イメージ：Fate のセイバーの約束された勝利の剣）")]
     public bool excalibur = true;
     [Tooltip("光の色：金（まわり）と、白に近い金（芯）")]
@@ -208,6 +209,51 @@ public class MatchVfxSettings : ScriptableObject
     public bool midaruStartGhost = true;
     [Tooltip("分身の明るさ（0〜1）")]
     [Range(0f, 1f)] public float midaruGhostAlpha = 0.7f;
+
+    [Header("11. 撃墜の爆発（ふつうの撃墜。即死の大爆発よりひかえめ）")]
+    [Tooltip("撃墜した場所で爆発させる（カメラが寄らない撃墜でも、どこでやられたか分かるように）。即死の大爆発が出るときは出さない")]
+    public bool koBurst = true;
+    [Tooltip("場外に落ちた撃墜でも爆発させる（落ちた先は床の下なので、ふつうはオフ）")]
+    public bool koBurstOnFall = false;
+    public enum KoBurstStyle { 爆発, 稲妻, 衝撃波, 稲妻と衝撃波, 黒煙 }
+    [Tooltip("撃墜のエフェクトの見た目。\n爆発：はじめに作った橙の火の玉の爆発\n稲妻：黒いふち付きの大きな稲妻が四方へ走る\n衝撃波：黒いふち付きの衝撃波が2重に広がる（床にも輪）\n稲妻と衝撃波：両方いっしょに\n黒煙：黒い煙のかたまりの中に炎がのぞく")]
+    public KoBurstStyle koBurstStyle = KoBurstStyle.稲妻;
+    [Tooltip("稲妻のいちばん明るい芯の色（白っぽい黄色。衝撃波の明るい所にも使う）")]
+    public Color koBurstBoltColor = new Color(1f, 0.96f, 0.8f);
+    [Tooltip("稲妻のまわりの光（にじみ）の色（赤）")]
+    public Color koBurstBoltHaloColor = new Color(1f, 0.14f, 0.04f);
+    [Tooltip("稲妻・衝撃波の黒いふちの色（a = 濃さ）")]
+    public Color koBurstOutlineColor = new Color(0.04f, 0.02f, 0.05f, 0.95f);
+    [Tooltip("稲妻の本数（太い稲妻。それぞれ枝分かれする）")]
+    [Range(2, 12)] public int koBurstBoltCount = 6;
+    [Tooltip("稲妻がビリビリと形を変える間隔（秒）。小さいほど激しい")]
+    [Range(0.01f, 0.1f)] public float koBurstBoltFlickerInterval = 0.03f;
+    [Tooltip("衝撃波の放射状のトゲの色（暗い赤。真ん中は黒）")]
+    public Color koShockRayColor = new Color(0.75f, 0.03f, 0.02f, 0.95f);
+    [Tooltip("衝撃波の放射状の光の筋の数")]
+    [Range(8, 60)] public int koShockRayCount = 32;
+    [Tooltip("黒煙の色（a = 濃さ）")]
+    public Color koBurstSmokeColor = new Color(0.07f, 0.06f, 0.06f, 0.9f);
+    [Tooltip("爆発の大きさ（m）。即死の大爆発は 9")]
+    [Min(0.5f)] public float koBurstSize = 5.5f;
+    [Tooltip("爆発の時間（秒）")]
+    [Min(0.1f)] public float koBurstTime = 0.8f;
+    [Tooltip("真ん中の色（白っぽい黄色）")]
+    public Color koBurstCoreColor = new Color(1f, 0.95f, 0.7f);
+    [Tooltip("炎の色（橙）")]
+    public Color koBurstFireColor = new Color(1f, 0.45f, 0.1f);
+    [Tooltip("カメラの揺れの強さ（0 で揺らさない）")]
+    [Min(0f)] public float koBurstShake = 0.6f;
+    [Tooltip("撃墜されたあと、カメラがすぐに残りの人へ寄り直さないようにする（やられた場所をしばらく画面に収めておく）")]
+    public bool koCameraHold = true;
+    [Tooltip("やられた場所を画面に収めておく時間（秒）。過ぎるとカメラがなめらかに残りの人へ寄り直す")]
+    [Min(0f)] public float koCameraHoldTime = 1.2f;
+    [Tooltip("撃墜の瞬間に、画面全体を一瞬止める（ヒットストップ）。試合が決まる撃墜はスロー演出があるので止めない")]
+    public bool koHitStop = true;
+    [Tooltip("止める時間（実時間・秒）")]
+    [Min(0f)] public float koHitStopTime = 0.08f;
+    [Tooltip("止めている間の時間の速さ（0 で完全に止める）")]
+    [Range(0f, 1f)] public float koHitStopScale = 0.03f;
 
     static MatchVfxSettings s_current;
     public static MatchVfxSettings Current

@@ -21,6 +21,14 @@ namespace Nakagawa
         [Tooltip("それ以外(原因不明)で脱落したとき")]
         [SerializeField] bool m_onOther = true;
 
+        // 差し替え用(Fujihara): 戦っている最中に急にカメラが寄ると邪魔なので、寄るのは試合が決まる撃墜だけにできるようにした
+        [Header("最後の1人だけ(Fujihara)")]
+        [Tooltip("オン: カメラが寄るのは、試合が決まる撃墜(残りが1人・1チームになった)のときだけ。" +
+                 "それ以外の撃墜ではカメラはそのまま(エフェクトは出す)。試合がないシーンでは今までどおり毎回寄る")]
+        [SerializeField] bool m_zoomOnlyOnFinal = true;
+        [Tooltip("オン: スローも、試合が決まる撃墜のときだけにする(オフなら、カメラは寄らずにスローだけ毎回かかる)")]
+        [SerializeField] bool m_slowOnlyOnFinal = true;
+
         [Header("スロー")]
         [Tooltip("スロー中の時間の速さ")]
         [SerializeField, Range(0.01f, 1.0f)] float m_slowTimeScale = 0.15f;
@@ -59,6 +67,7 @@ namespace Nakagawa
         bool m_playing;
         float m_time;
         Vector3 m_focus;
+        bool m_zoom = true;   // 差し替え用(Fujihara): 今回の演出でカメラを寄せるか
 
         // 時間の速さを管理しているか(他が変えたら手を引く)
         bool m_ownsTime;
@@ -89,15 +98,38 @@ namespace Nakagawa
             if (!m_enabled) return;
             if (character.EliminationCause == EliminationCause.Fall) SpawnFallEffect(character);
             if (!ShouldPlay(character.EliminationCause)) return;
+            // 差し替え用(Fujihara): 試合が決まる撃墜以外は、カメラを寄せない(設定によってはスローもしない)
+            bool final = IsDecidingKO();
+            bool zoom = !m_zoomOnlyOnFinal || final;
+            bool slow = zoom || !m_slowOnlyOnFinal;
             if (character.EliminationCause == EliminationCause.Fall)
             {
                 // 落下のエフェクトは SpawnFallEffect で出したので、カメラの演出だけ
-                Play(character.EliminationPosition + Vector3.up * m_focusHeight);
+                if (slow) Play(character.EliminationPosition + Vector3.up * m_focusHeight, zoom);
                 return;
             }
             Vector3 position = character.transform.position;
             if (m_effectPrefab != null) Destroy(Instantiate(m_effectPrefab, position, Quaternion.identity), m_effectLifetime);
-            Play(position + Vector3.up * m_focusHeight);
+            if (slow) Play(position + Vector3.up * m_focusHeight, zoom);
+        }
+
+        // 差し替え用(Fujihara): この撃墜で試合が決まるか(残りが1人・1チーム以下になったか)
+        // DarumaMatch は AnyEliminated より先に(DarumaCharacter.Eliminated で)脱落を数え終えている
+        private static bool IsDecidingKO()
+        {
+            var match = DarumaMatch.Current;
+            if (match == null || match.Players == null) return true;          // 試合がないシーン: 今までどおり
+            if (match.IsFinished) return true;
+            if (match.Mode == MatchSetup.MatchMode.Time) return false;          // タイム制は撃墜では決まらない
+            var units = new System.Collections.Generic.HashSet<int>();
+            foreach (var p in match.Players)
+            {
+                if (p == null) continue;
+                bool inGame = match.Mode == MatchSetup.MatchMode.Ghost ? p.IsAlive : p.State != MatchPlayer.PlayerState.Out;
+                if (!inGame) continue;
+                units.Add(match.Rules.teams && p.Entry.team >= 0 ? 1000 + p.Entry.team : p.Index);
+            }
+            return units.Count <= 1;
         }
 
         // 落下で脱落した: 場外判定に触れた位置(DarumaCharacter.EliminationPosition)にエフェクトを出す
@@ -128,8 +160,13 @@ namespace Nakagawa
         }
 
         // 指定した点で演出を始める(演出中なら新しい点でやり直す)。他の演出から呼んでもよい
-        public void Play(Vector3 focus)
+        public void Play(Vector3 focus) => Play(focus, true);
+
+        // 差し替え用(Fujihara): zoom = false ならスローだけ(カメラは寄せない)
+        public void Play(Vector3 focus, bool zoom)
         {
+            // 寄せている途中に寄せない演出が来たら、寄せたまま続ける(急に戻らないように)
+            m_zoom = zoom || (m_playing && m_zoom);
             if (!m_playing)
             {
                 m_baseTimeScale = Time.timeScale;
@@ -175,7 +212,7 @@ namespace Nakagawa
                 ? Smooth(m_time / m_zoomInTime)
                 : 1.0f - Smooth((m_time - m_slowDuration) / m_zoomOutTime);
             Vector3 position = m_focus - m_camera.BaseRotation * Vector3.forward * m_closeDistance;
-            m_camera.SetOverride(position, m_closeFov, weight);
+            if (m_zoom) m_camera.SetOverride(position, m_closeFov, weight);   // 差し替え用(Fujihara): 寄せないときはカメラに触れない
 
             if (m_time >= m_slowDuration + Mathf.Max(m_recoverDuration, m_zoomOutTime)) Stop();
         }

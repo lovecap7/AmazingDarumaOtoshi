@@ -143,6 +143,58 @@ public static class VfxKit
         }
     }
 
+    static Texture2D s_ringWide;
+
+    // 太い輪（Ring と同じ半径で、幅だけ広い）。黒く塗って Ring の下に敷くと、輪に黒いふちが付く
+    public static Texture2D RingWide
+    {
+        get
+        {
+            if (s_ringWide != null) return s_ringWide;
+            const int n = 128;
+            s_ringWide = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "VfxRingWide" };
+            var px = new Color[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = new Vector2(x + 0.5f - n * 0.5f, y + 0.5f - n * 0.5f).magnitude / (n * 0.5f);
+                    // 光る輪（幅 ±0.06 くらい）より太く、はっきりした黒いふちが見えるように、±0.11 まではべったり塗る
+                    float a = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.75f, 1f, Mathf.Abs(d - 0.85f) / 0.15f));
+                    px[y * n + x] = new Color(1f, 1f, 1f, a);
+                }
+            s_ringWide.SetPixels(px);
+            s_ringWide.Apply();
+            return s_ringWide;
+        }
+    }
+
+    static Texture2D s_shockRing;
+
+    // 衝撃波の前線：外側のふち（半径 0.95）がくっきり明るく、内側へ向かってなめらかに消える輪
+    public static Texture2D ShockRing
+    {
+        get
+        {
+            if (s_shockRing != null) return s_shockRing;
+            const int n = 128;
+            s_shockRing = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "VfxShockRing" };
+            var px = new Color[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = new Vector2(x + 0.5f - n * 0.5f, y + 0.5f - n * 0.5f).magnitude / (n * 0.5f);
+                    float a;
+                    if (d < 0.6f) a = 0f;
+                    else if (d < 0.95f) { a = (d - 0.6f) / 0.35f; a *= a; }
+                    else a = Mathf.Clamp01(1f - (d - 0.95f) / 0.04f);
+                    px[y * n + x] = new Color(1f, 1f, 1f, a);
+                }
+            s_shockRing.SetPixels(px);
+            s_shockRing.Apply();
+            return s_shockRing;
+        }
+    }
+
     // 集中線（真ん中が空いていて、外へ向かって細い線が放射状に伸びる）
     public static Texture2D SpeedLines
     {
@@ -235,6 +287,17 @@ public static class VfxKit
         var m = new Material(shader);
         if (tex != null) m.SetTexture("_MainTex", tex);
         m.SetFloat("_Intensity", intensity);
+        return m;
+    }
+
+    // 半透明のマテリアル（シェーダー Fujihara/VfxAlpha）。暗い色（黒いふちなど）用。Mat と違い _ZTest を変えられる（Always なら物に隠れない）
+    public static Material AlphaMat(Texture tex)
+    {
+        var shader = MatchVfxSettings.Current.alphaShader;
+        if (shader == null) shader = Shader.Find("Fujihara/VfxAlpha");
+        if (shader == null) return Mat(tex);
+        var m = new Material(shader);
+        if (tex != null) m.SetTexture("_MainTex", tex);
         return m;
     }
 

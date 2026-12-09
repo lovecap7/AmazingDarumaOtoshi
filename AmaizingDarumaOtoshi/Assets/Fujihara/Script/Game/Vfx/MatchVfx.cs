@@ -23,6 +23,7 @@ public class MatchVfx : MonoBehaviour
         go.AddComponent<SwingTrailVfx>();
         go.AddComponent<RallyVfx>();
         go.AddComponent<KillExplosionVfx>();
+        go.AddComponent<KoBurstVfx>();
         go.AddComponent<ExcaliburVfx>();
         go.AddComponent<AodaruPlasmaVfx>();
         go.AddComponent<KidaruQuakeVfx>();
