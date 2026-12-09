@@ -15,6 +15,12 @@ using UnityEngine.UI;
 //    画面の色は、演出の間だけ試合のカメラのポストエフェクトを入れて、この演出用の Volume で変える（ふだんの見た目は変えない）
 public class KillExplosionVfx : MonoBehaviour
 {
+    // ストーリー用(Yurube): ストーリー対戦中のみ白飛び・強ブルーム・色ずれの強度を抑える（既定 1 でローカル対戦は不変）
+    public static float StoryScreenEffectScale = 1f;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStoryScreenEffectScale() => StoryScreenEffectScale = 1f;
+
     struct Pending { public int frame; public int power; }
     readonly Dictionary<DarumaCharacter, Pending> m_pending = new Dictionary<DarumaCharacter, Pending>();
 
@@ -228,9 +234,10 @@ public class KillExplosionVfx : MonoBehaviour
             light.range = size * 2.5f + size * 3f * grow;
             // 画面：はじけるように明るく → 戻る。ゆがみは外へ押し出してから戻る
             float hit = Mathf.Clamp01(1f - u * 4f);
-            SetScreen(s.chargeDarken * (1f - u), new Color(1f, 0.45f, 0.45f), 2.2f * hit - 0.4f * (1f - u),
-                0.45f * (1f - u), 2f + 10f * fade, 1f * fade, 0.45f * hit);
-            m_flash.color = new Color(1f, Mathf.Lerp(0.6f, 0.95f, hit), Mathf.Lerp(0.55f, 0.9f, hit), 0.85f * hit);
+            float screenScale = Mathf.Clamp01(StoryScreenEffectScale); // ストーリー用(Yurube)
+            SetScreen(s.chargeDarken * (1f - u), new Color(1f, 0.45f, 0.45f), (2.2f * hit - 0.4f * (1f - u)) * screenScale,
+                0.45f * (1f - u), 2f + 10f * fade * screenScale, 1f * fade * screenScale, 0.45f * hit);
+            m_flash.color = new Color(1f, Mathf.Lerp(0.6f, 0.95f, hit), Mathf.Lerp(0.55f, 0.9f, hit), 0.85f * hit * screenScale);
             yield return null;
         }
 

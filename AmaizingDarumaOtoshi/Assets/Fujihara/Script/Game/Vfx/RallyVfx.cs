@@ -15,6 +15,12 @@ using UnityEngine.UI;
 //    反転の円は、カメラの前の板（シェーダー Fujihara/RallyInvertCircle）がカメラの写った画面を読んで描く（演出の間だけ requiresColorTexture を入れる）
 public class RallyVfx : MonoBehaviour
 {
+    // ストーリー用(Yurube): ストーリー対戦中のみ白飛び・色ずれの強度を抑える（既定 1 でローカル対戦は不変）
+    public static float StoryScreenEffectScale = 1f;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStoryScreenEffectScale() => StoryScreenEffectScale = 1f;
+
     Volume m_volume;
     VolumeProfile m_profile;
     ColorAdjustments m_color;
@@ -243,12 +249,13 @@ public class RallyVfx : MonoBehaviour
 
         // 画面の色：止まっている間は強さを保ち、白い光は打った瞬間だけ
         float k = m_strength;
+        float screenScale = Mathf.Clamp01(StoryScreenEffectScale); // ストーリー用(Yurube)
         m_volume.weight = active ? 1f : 0f;
         m_color.saturation.Override(0f);
-        m_color.contrast.Override(s.contrast * k);
-        m_color.postExposure.Override(s.flash * m_flashLevel * 0.6f);
+        m_color.contrast.Override(s.contrast * k * screenScale);
+        m_color.postExposure.Override(s.flash * m_flashLevel * 0.6f * screenScale);
         m_vignette.intensity.Override(0.15f + 0.3f * k);
-        m_chroma.intensity.Override(0.6f * m_flashLevel + 0.25f * k);
+        m_chroma.intensity.Override((0.6f * m_flashLevel + 0.25f * k) * screenScale);
 
         UpdateInvertCircle(s, holding, dt);
         UpdateRings(s, holding);
@@ -267,7 +274,7 @@ public class RallyVfx : MonoBehaviour
             rt.anchoredPosition = Vector2.zero;
             rt.localRotation = Quaternion.Euler(0f, 0f, Mathf.Floor(Time.unscaledTime * 30f) * 7f);   // 線がちらちら動く
         }
-        if (m_flash != null) m_flash.color = new Color(1f, 1f, 1f, 0.35f * m_flashLevel * m_flashLevel);
+        if (m_flash != null) m_flash.color = new Color(1f, 1f, 1f, 0.35f * m_flashLevel * m_flashLevel * screenScale); // ストーリー用(Yurube)
     }
 
     // 反転の円：止まっている間は弾を中心に広がり、止まり終わったらしぼむ
