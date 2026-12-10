@@ -168,6 +168,29 @@ public static class VfxKit
         }
     }
 
+    static Texture2D s_hole;
+
+    // 真ん中に穴があいた暗幕：真ん中（半径 0.12 まで）は透明、外へ向かってなめらかに濃くなる。黒く塗って、ある所以外を暗くするのに使う
+    public static Texture2D Hole
+    {
+        get
+        {
+            if (s_hole != null) return s_hole;
+            const int n = 128;
+            s_hole = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "VfxHole" };
+            var px = new Color[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = new Vector2(x + 0.5f - n * 0.5f, y + 0.5f - n * 0.5f).magnitude / (n * 0.5f);
+                    px[y * n + x] = new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.12f, 0.5f, d)));
+                }
+            s_hole.SetPixels(px);
+            s_hole.Apply();
+            return s_hole;
+        }
+    }
+
     static Texture2D s_shockRing;
 
     // 衝撃波の前線：外側のふち（半径 0.95）がくっきり明るく、内側へ向かってなめらかに消える輪

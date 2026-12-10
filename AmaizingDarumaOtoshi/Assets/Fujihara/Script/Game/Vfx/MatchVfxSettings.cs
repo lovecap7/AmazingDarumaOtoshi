@@ -98,6 +98,10 @@ public class MatchVfxSettings : ScriptableObject
     public Shader additiveShader;
     [Tooltip("半透明のシェーダー（Shaders/VfxAlpha）。黒いふちなど暗い色を、物に隠れずに出すのに使う（ビルドに入るよう、ここから参照する）")]
     public Shader alphaShader;
+    [Tooltip("撃墜（吹っ飛び）の光の柱・光の尾のシェーダー（Shaders/VfxKoBeam）")]
+    public Shader koBeamShader;
+    [Tooltip("撃墜（吹っ飛び）の放射状のトゲのシェーダー（Shaders/VfxKoBurst）")]
+    public Shader koBurstShader;
     [Header("5. だるきんぐの必殺技「エクスカリバー」（イメージ：Fate のセイバーの約束された勝利の剣）")]
     public bool excalibur = true;
     [Tooltip("光の色：金（まわり）と、白に近い金（芯）")]
@@ -215,9 +219,37 @@ public class MatchVfxSettings : ScriptableObject
     public bool koBurst = true;
     [Tooltip("場外に落ちた撃墜でも爆発させる（落ちた先は床の下なので、ふつうはオフ）")]
     public bool koBurstOnFall = false;
-    public enum KoBurstStyle { 爆発, 稲妻, 衝撃波, 稲妻と衝撃波, 黒煙 }
-    [Tooltip("撃墜のエフェクトの見た目。\n爆発：はじめに作った橙の火の玉の爆発\n稲妻：黒いふち付きの大きな稲妻が四方へ走る\n衝撃波：黒いふち付きの衝撃波が2重に広がる（床にも輪）\n稲妻と衝撃波：両方いっしょに\n黒煙：黒い煙のかたまりの中に炎がのぞく")]
-    public KoBurstStyle koBurstStyle = KoBurstStyle.稲妻;
+    public enum KoBurstStyle { 爆発, 稲妻, 衝撃波, 稲妻と衝撃波, 黒煙, 吹っ飛び }
+    [Tooltip("撃墜のエフェクトの見た目。\n爆発：はじめに作った橙の火の玉の爆発\n稲妻：黒いふち付きの大きな稲妻が四方へ走る\n衝撃波：黒いふち付きの衝撃波が2重に広がる（床にも輪）\n稲妻と衝撃波：両方いっしょに\n黒煙：黒い煙のかたまりの中に炎がのぞく\n吹っ飛び：やられたキャラが回りながら場外へ吹っ飛び、画面の端から光の柱が立つ（スマブラのような撃墜）")]
+    public KoBurstStyle koBurstStyle = KoBurstStyle.吹っ飛び;
+
+    [Header("11-2. 吹っ飛び（見た目が「吹っ飛び」のとき）")]
+    [Tooltip("吹っ飛ぶ前に、画面全体をピタッと止める時間（実時間・秒）。ふつうのヒットストップより長くして「決まった！」感を出す。0 でふつうのヒットストップだけ")]
+    [Min(0f)] public float koFlyFreezeTime = 0.2f;
+    [Tooltip("止めている間、やられた所のまわりを暗くする濃さ（0 で暗くしない）")]
+    [Range(0f, 1f)] public float koFlyDim = 0.55f;
+    [Tooltip("吹っ飛ぶ速さ（m/秒）")]
+    [Min(5f)] public float koFlySpeed = 38f;
+    [Tooltip("吹っ飛ぶ向きの上向きの割合（0 で真横、1 で斜め45度上）")]
+    [Range(0f, 1.5f)] public float koFlyUp = 0.35f;
+    [Tooltip("吹っ飛びながら回る速さ（度/秒）")]
+    [Min(0f)] public float koFlySpin = 1100f;
+    [Tooltip("画面の外へ出なくても、この時間（秒）たったら光の柱を出す")]
+    [Min(0.2f)] public float koFlyMaxTime = 1.2f;
+    [Tooltip("吹っ飛んだあとに残る光の尾の長さ（秒）。0 で出さない")]
+    [Min(0f)] public float koFlyTrailTime = 0.25f;
+    [Tooltip("光の柱などの色を、やられたプレイヤーの色にする（オフなら下の色）")]
+    public bool koBlastUsePlayerColor = true;
+    [Tooltip("光の柱の色（プレイヤーの色を使わないとき・試合でないとき）")]
+    public Color koBlastColor = new Color(1f, 0.3f, 0.15f);
+    [Tooltip("光の柱の長さ（画面の高さに対する割合）")]
+    [Range(0.1f, 1.5f)] public float koBlastLength = 0.9f;
+    [Tooltip("光の柱の太さ（画面の高さに対する割合）")]
+    [Range(0.02f, 0.4f)] public float koBlastWidth = 0.17f;
+    [Tooltip("光の柱の時間（秒）")]
+    [Min(0.1f)] public float koBlastTime = 0.75f;
+    [Tooltip("光の柱が立ったときのカメラの揺れ（0 で揺らさない）")]
+    [Min(0f)] public float koBlastShake = 0.8f;
     [Tooltip("稲妻のいちばん明るい芯の色（白っぽい黄色。衝撃波の明るい所にも使う）")]
     public Color koBurstBoltColor = new Color(1f, 0.96f, 0.8f);
     [Tooltip("稲妻のまわりの光（にじみ）の色（赤）")]
@@ -234,6 +266,8 @@ public class MatchVfxSettings : ScriptableObject
     [Range(8, 60)] public int koShockRayCount = 32;
     [Tooltip("黒煙の色（a = 濃さ）")]
     public Color koBurstSmokeColor = new Color(0.07f, 0.06f, 0.06f, 0.9f);
+    [Tooltip("黒煙の大きさの倍率（「爆発の大きさ」に掛ける。1 で同じ、2 で2倍）。煙のかたまり・炎・火花の飛ぶ速さ・衝撃波・焦げ跡がまとめて大きくなる")]
+    [Range(0.2f, 3f)] public float koBurstSmokeScale = 1f;
     [Tooltip("爆発の大きさ（m）。即死の大爆発は 9")]
     [Min(0.5f)] public float koBurstSize = 5.5f;
     [Tooltip("爆発の時間（秒）")]

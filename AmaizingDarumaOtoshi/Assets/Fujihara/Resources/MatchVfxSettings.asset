@@ -59,6 +59,8 @@ MonoBehaviour:
   outerColor: {r: 1, g: 0.08, b: 0.05, a: 1}
   additiveShader: {fileID: 4800000, guid: 1c08af441a30e814f811fa5795564741, type: 3}
   alphaShader: {fileID: 4800000, guid: 9a3a1c211c95be843b8fe498e75a04f5, type: 3}
+  koBeamShader: {fileID: 4800000, guid: 4f02a449512b1a5418f4685229380a7d, type: 3}
+  koBurstShader: {fileID: 4800000, guid: fc70c5abef045b948a4b6bce2847be00, type: 3}
   excalibur: 1
   excaliburGold: {r: 1, g: 0.78, b: 0.25, a: 1}
   excaliburCore: {r: 1, g: 0.97, b: 0.82, a: 1}
@@ -117,7 +119,20 @@ MonoBehaviour:
   midaruGhostAlpha: 0.7
   koBurst: 1
   koBurstOnFall: 0
-  koBurstStyle: 4
+  koBurstStyle: 5
+  koFlyFreezeTime: 0.2
+  koFlyDim: 0.55
+  koFlySpeed: 38
+  koFlyUp: 0.35
+  koFlySpin: 1100
+  koFlyMaxTime: 1.2
+  koFlyTrailTime: 0.25
+  koBlastUsePlayerColor: 1
+  koBlastColor: {r: 1, g: 0.3, b: 0.15, a: 1}
+  koBlastLength: 0.9
+  koBlastWidth: 0.17
+  koBlastTime: 0.75
+  koBlastShake: 0.8
   koBurstBoltColor: {r: 0.6226415, g: 0, b: 0.09027358, a: 1}
   koBurstBoltHaloColor: {r: 1, g: 0.14, b: 0.04, a: 1}
   koBurstOutlineColor: {r: 0.04, g: 0.02, b: 0.05, a: 0.95}
@@ -126,6 +141,7 @@ MonoBehaviour:
   koShockRayColor: {r: 0.75, g: 0.03, b: 0.02, a: 0.95}
   koShockRayCount: 32
   koBurstSmokeColor: {r: 0.07, g: 0.06, b: 0.06, a: 0.9}
+  koBurstSmokeScale: 1
   koBurstSize: 5.5
   koBurstTime: 0.8
   koBurstCoreColor: {r: 0.5943396, g: 0, b: 0.0735002, a: 1}
@@ -134,5 +150,5 @@ MonoBehaviour:
   koCameraHold: 1
   koCameraHoldTime: 1.2
   koHitStop: 1
-  koHitStopTime: 0.08
+  koHitStopTime: 0.3
   koHitStopScale: 0.03

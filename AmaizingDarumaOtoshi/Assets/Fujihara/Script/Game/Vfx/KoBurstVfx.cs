@@ -20,27 +20,44 @@ using UnityEngine.Rendering;
 //    【黒煙】  黒い煙のかたまりが一気にふくらみ、その中から炎がのぞく。床には焦げ跡が少し残る
 //    どれも細かい粒は少なくして、大きなかたまりで見せる（粉っぽく浮いて見えないように）
 //    即死の大爆発が出る撃墜では出さない（重ならないように）。スロー中も同じ速さで動くよう、実時間で動かす
-public class KoBurstVfx : MonoBehaviour
+//    【吹っ飛び】やられたキャラが回りながら場外へ吹っ飛び、画面の端から光の柱が立つ（KoBurstVfx.Fly.cs）
+public partial class KoBurstVfx : MonoBehaviour
 {
     ParticleSystem m_spark, m_fire, m_smoke, m_blackSmoke, m_innerFire;
     Material m_glowMat, m_ringMat, m_darkRingMat, m_scorchMat;
     Nakagawa.EliminationCinematic m_cinematic;
 
     void OnEnable() => DarumaCharacter.AnyEliminated += OnEliminated;
-    void OnDisable() => DarumaCharacter.AnyEliminated -= OnEliminated;
+    void OnDisable()
+    {
+        DarumaCharacter.AnyEliminated -= OnEliminated;
+        // 止めている途中で消えたときも、時間を止めたままにしない
+        foreach (var owner in m_stopOwners) TimeStop.End(owner);
+        m_stopOwners.Clear();
+    }
+
+    // いま時間を止めている自分の演出（TimeStop の目印）
+    readonly System.Collections.Generic.List<object> m_stopOwners = new System.Collections.Generic.List<object>();
 
     void OnEliminated(DarumaCharacter c)
     {
         var s = MatchVfxSettings.Current;
         if (c == null) return;
         bool fall = c.EliminationCause == EliminationCause.Fall;
-        // 撃墜の瞬間に画面全体を一瞬止める
-        if (s.koHitStop && s.koHitStopTime > 0f && CanHitStop()) StartCoroutine(HitStop(s.koHitStopTime, s.koHitStopScale));
+        // 撃墜の瞬間に画面全体を一瞬止める（止めてよいかは、自分で止め始める前に決めておく）
+        bool canStop = CanHitStop();
+        if (s.koHitStop && s.koHitStopTime > 0f && canStop) StartCoroutine(HitStop(s.koHitStopTime, s.koHitStopScale));
         // カメラがすぐに残りの人へ寄り直さないよう、やられた場所をしばらく画面に収めておく
         if (s.koCameraHold && s.koCameraHoldTime > 0f) StartCoroutine(HoldCamera(fall ? c.EliminationPosition : c.transform.position, s.koCameraHoldTime));
         if (!s.koBurst) return;
         if (fall && !s.koBurstOnFall) return;
-        Vector3 at = (fall ? c.EliminationPosition : c.transform.position) + Vector3.up * 0.7f;
+        // 吹っ飛び：キャラはこの直後に消されるので、いま（同じフレームのうちに）見た目を写し取って飛ばす。奈落に落ちたときは飛ばさない
+        if (s.koBurstStyle == MatchVfxSettings.KoBurstStyle.吹っ飛び)
+        {
+            if (!fall) StartFly(c, s, canStop);
+            return;
+        }
+        Vector3 at =(fall ? c.EliminationPosition : c.transform.position) + Vector3.up * 0.7f;
         StartCoroutine(Burst(c, at));
     }
 
@@ -58,9 +75,11 @@ public class KoBurstVfx : MonoBehaviour
     IEnumerator HitStop(float seconds, float scale)
     {
         var owner = new object();
+        m_stopOwners.Add(owner);
         TimeStop.Begin(owner, scale);
         for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime) yield return null;
         TimeStop.End(owner);
+        m_stopOwners.Remove(owner);
     }
 
     // やられた場所に、試合のカメラ（中川さんの MatchCamera）が「プレイヤーと同じように画面に収める目印」を置いておき、時間がたったら消す。
@@ -495,7 +514,7 @@ public class KoBurstVfx : MonoBehaviour
     // ---------------- 黒煙 ----------------
     IEnumerator SmokeBurst(MatchVfxSettings s, Vector3 at)
     {
-        float size = s.koBurstSize;
+        float size = s.koBurstSize * s.koBurstSmokeScale;   // 黒煙だけの大きさの倍率を掛ける
         float time = s.koBurstTime;
         float k = size / 3.6f;
         Color core = s.koBurstCoreColor;
