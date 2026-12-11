@@ -145,6 +145,9 @@ MonoBehaviour:
   BlinkDelay: 0.3
   SpecialNoticeDelay: 0.5
   SpecialRashChance: 0.1
+  SpecialConfirmDelayMin: 0.45
+  SpecialConfirmDelayMax: 0.7
+  SpecialGreedChance: 0.35
   SpecialStateScore: 0.7
   SpecialGiveUpTime: 5
   SpecialFollowScore: 0.9

@@ -303,6 +303,12 @@ namespace Nakahira
         [Min(0.0f)] public float SpecialNoticeDelay = 0.2f;
         [Tooltip("ゲージが満タンになったとき、撃ちどころを待たずにすぐ撃ってしまう確率")]
         [Range(0.0f, 1.0f)] public float SpecialRashChance = 0.0f;
+        [Tooltip("だるきんぐ(エクスカリバー)・みだる(分身三角形):判定に敵が入ったのを見てから押すまでの遅れ(秒)の最小。押す前に見直さない(出ていれば空振り)。集中度の割合が最大なら 1.5 倍")]
+        [Min(0.0f)] public float SpecialConfirmDelayMin = 0.3f;
+        [Tooltip("押すまでの遅れ(秒)の最大。毎回 Min〜Max でランダム")]
+        [Min(0.0f)] public float SpecialConfirmDelayMax = 0.5f;
+        [Tooltip("だるきんぐ(エクスカリバー)・みだる(分身三角形):撃つたびに、ふつうより 1 人多く入れようと欲張る確率(二兎を追う。敵がそれだけいるときだけ)")]
+        [Range(0.0f, 1.0f)] public float SpecialGreedChance = 0.2f;
 
         [Header("必殺技:状態「必殺技」(撃てる所まで近づく。今はみだる)")]
         [Tooltip("状態「必殺技」の点数(殴る・撃つより高く、逃げるより低い)")]

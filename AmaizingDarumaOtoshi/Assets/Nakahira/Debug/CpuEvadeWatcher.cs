@@ -35,10 +35,37 @@ namespace Nakahira.DebugTools
         }
 
         public string Summary => $"見張った時間 {WatchedTime:F0}秒 / 分身三角形 発動 {m_mirrorCloses} 回・即死 {m_mirrorKills} 人・出ていた時間 {m_mirrorTime:F1}秒・敵の CPU が中にいた時間(のべ){m_insideTime:F1}秒"
-            + $" / 追撃 {m_aftershocks} 回・当たった {m_aftershockHits} 人";
+            + $" / 追撃 {m_aftershocks} 回・当たった {m_aftershockHits} 人"
+            + $" / エクスカリバー 撃った {m_kingStrikes} 回・当たった {m_kingHits} 人"
+            + $" / CPU が押した:エクスカリバー {m_kingPresses} 回(押した瞬間に線にいた {m_kingPressInside} 人)・分身三角形 {m_mirrorPresses} 回(押した瞬間に中にいた {m_mirrorPressInside} 人)"
+            + $" / 欲張った:エクスカリバー {m_kingGreedy} 回・分身三角形 {m_mirrorGreedy} 回";
 
-        private void OnEnable() => Application.logMessageReceived += OnLog;
-        private void OnDisable() => Application.logMessageReceived -= OnLog;
+        // 必殺技の確定を人並みにした調査用(2026-12-11。CPU 設計メモ 16。CpuSpecial.LogDecisions = true で数える)
+        int m_kingStrikes, m_kingHits, m_kingPresses, m_kingPressInside, m_mirrorPresses, m_mirrorPressInside, m_kingGreedy, m_mirrorGreedy;
+        int m_kingStrikeFrame = -1, m_elimFrame = -1, m_elimInFrame;
+
+        private void OnEnable()
+        {
+            Application.logMessageReceived += OnLog;
+            DarumaCharacter.AnyEliminated += OnEliminated;
+        }
+        private void OnDisable()
+        {
+            Application.logMessageReceived -= OnLog;
+            DarumaCharacter.AnyEliminated -= OnEliminated;
+        }
+
+        // エクスカリバーが当たった数:撃ったフレームにやられた人数(当たりと撃ったログはどちらが先でも数える)
+        private void OnEliminated(DarumaCharacter c)
+        {
+            if (m_elimFrame != Time.frameCount)
+            {
+                m_elimFrame = Time.frameCount;
+                m_elimInFrame = 0;
+            }
+            m_elimInFrame++;
+            if (m_kingStrikeFrame == Time.frameCount) m_kingHits++;
+        }
         private void OnDestroy()
         {
             if (Instance == this) Instance = null;
@@ -58,6 +85,26 @@ namespace Nakahira.DebugTools
                 m_aftershockHits += ParseNumberAfter(message, "追撃: ");
                 m_log.Add($"{WatchedTime:F1}s {message}");
             }
+            else if (message.Contains("エクスカリバー発射"))
+            {
+                m_kingStrikes++;
+                m_kingStrikeFrame = Time.frameCount;
+                if (m_elimFrame == Time.frameCount) m_kingHits += m_elimInFrame;
+            }
+            else if (message.Contains("エクスカリバー確定(押した瞬間"))
+            {
+                m_kingPresses++;
+                m_kingPressInside += ParseNumberAfter(message, "いた敵 ");
+                m_log.Add($"{WatchedTime:F1}s {message}");
+            }
+            else if (message.Contains("分身三角形:押した"))
+            {
+                m_mirrorPresses++;
+                m_mirrorPressInside += ParseNumberAfter(message, "いた敵 ");
+                m_log.Add($"{WatchedTime:F1}s {message}");
+            }
+            else if (message.Contains("エクスカリバー:欲張って")) m_kingGreedy++;
+            else if (message.Contains("分身三角形:欲張って")) m_mirrorGreedy++;
         }
 
         private static int ParseNumberAfter(string s, string key)
@@ -96,7 +143,7 @@ namespace Nakahira.DebugTools
                 var body = p != null ? p.Character : null;
                 if (body == null) continue;
                 var ability = body.GetComponent<ISpecialAbility>();
-                if (!(ability is MidaruSpecial) && !(ability is IwadaruSpecial)) continue;
+                if (!(ability is MidaruSpecial) && !(ability is IwadaruSpecial) && !(ability is DaruKingSpecial)) continue;
                 var gauge = body.GetComponent<SpecialGauge>();
                 if (gauge == null) continue;
                 if (ForceMirror && gauge.IsFull && ability is MidaruSpecial && !ability.IsActive) ability.TryActivate();

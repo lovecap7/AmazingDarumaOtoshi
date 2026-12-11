@@ -87,9 +87,25 @@ namespace Nakahira
         // 状態「必殺技」で 2 人狙いを探した時間(秒。満タンの間は入り直しても続けて数える)と、1 人狙いで撃ったか
         float m_kingSeekTime;
         bool m_kingSolo;
+        // ため中に確定に要る人数(ため始めに決める。欲張ると 1 人多い)・押すと決めてから押すまでの残り(秒。負なら決めていない)・決めたときの向き
+        int m_kingNeed;
+        float m_kingConfirmTimer = -1.0f;
+        Vector3 m_kingLockedDir;
+        // ため切りの何秒前から向きを止めるか(ため始めに反応の遅れと同じ幅で決める)・止めたか
+        float m_kingTimeoutLock;
+        bool m_kingTimeoutLocked;
+
+        // みだる(分身三角形):今の三角形・発動に要る人数(三角形ごとに決める。欲張ると 2)・押すと決めてから押すまでの残り(秒。負なら決めていない)
+        MidaruMirrorTriangle m_mirrorTri;
+        int m_mirrorNeed;
+        float m_mirrorConfirmTimer = -1.0f;
+        // 押すまでの遅れは、集中度の割合が最大のとき (1 + これ) 倍になる(疲れていると遅い)
+        const float kConfirmDelayLoadScale = 0.5f;
 
         // 撃つと決めた理由を Console に出す(テスト用)
         public static bool LogDecisions;
+        // テスト用:だるきんぐ・みだるの確定を前のやり方(遅れなし・欲張らない)にする(2026-12-11。比べるため)
+        public static bool DebugInstantConfirm;
 
         // 撃った回数(デバッグ・テスト用)
         public int ActivatedCount { get; private set; }
@@ -254,6 +270,9 @@ namespace Nakahira
                 m_armsPending = false;
                 m_wasFull = false;
                 m_kingSeekTime = 0.0f;
+                m_kingConfirmTimer = -1.0f;
+                m_mirrorTri = null;
+                m_mirrorConfirmTimer = -1.0f;
                 ForgetChance();
             }
             if (m_self == null) return;
@@ -291,8 +310,11 @@ namespace Nakahira
         }
 
         // ため中:線の中心部分に一番多く入る向き(2 人入らなければ 1 人)へ向きを変え続ける。
-        // 今の向きの線の中心部分に 2 人(1 対 1 なら 1 人)入ったら確定を頼む(発動直後 0.15 秒は DaruKingSpecial が待つ)。
-        // そうならなければ 2 秒でため切る。狙いのぶれは股抜きショットと同じ
+        // 今の向きの線の中心部分に要る人数(2 人。1 対 1・1 人狙いなら 1 人)が入ったら、押すと決める。
+        // 決めてから反応の遅れ(SpecialConfirmDelay)のあとに確定を頼む。その間は決めたときの向きで止まり、押す前に見直さない
+        // (相手が線から出ていれば空振り。2026-12-11 中平)。
+        // ため始めに SpecialGreedChance で欲張り、要る人数を 1 人増やす(二兎を追う。敵がそれだけいるときだけ)。
+        // 確定しなければ 2 秒でため切る。ため切りの少し前(反応の遅れと同じ幅)からは向きを止める。狙いのぶれは股抜きショットと同じ
         private void AimExcalibur(CpuContext c, DaruKingSpecial king)
         {
             if (!m_kingCharging)
@@ -300,7 +322,44 @@ namespace Nakahira
                 m_kingCharging = true;
                 float error = Mathf.Lerp(c.Params.ShotAimError, c.Params.ShotAimErrorMax, c.LoadRatio);
                 m_kingAimError = Random.Range(-error, error);
+                m_kingConfirmTimer = -1.0f;
+                m_kingTimeoutLock = ConfirmDelay(c);
+                m_kingTimeoutLocked = false;
+                int baseNeed = m_kingSolo ? 1 : Mathf.Max(1, ExcaliburNeed(c));
+                bool greedy = !DebugInstantConfirm && AliveOpponents(c) > baseNeed && Random.value < c.Params.SpecialGreedChance;
+                m_kingNeed = baseNeed + (greedy ? 1 : 0);
+                if (LogDecisions && greedy) Debug.Log($"[CPU 必殺技] {c.Self.name} エクスカリバー:欲張って {m_kingNeed} 人狙う");
             }
+
+            // 押すと決めたあと:向きを止めて、遅れのあとに押す
+            if (m_kingConfirmTimer >= 0.0f)
+            {
+                m_aiming = true;
+                m_aimDir = m_kingLockedDir;
+                m_kingConfirmTimer -= c.DeltaTime;
+                if (m_kingConfirmTimer > 0.0f) return;
+                m_kingConfirmTimer = -1.0f;
+                king.RequestConfirm();
+                if (LogDecisions) Debug.Log($"[CPU 必殺技] {c.Self.name} エクスカリバー確定(押した瞬間に中心部分にいた敵 {CountOnLine(c, m_kingLockedDir, Mathf.Min(c.Params.ExcaliburConfirmHalfWidth, king.AttackWidth * 0.5f))} 人)");
+                return;
+            }
+
+            // ため切りの少し前(反応の遅れの分)からは、向きを止めて待つ(ため切りの瞬間まで狙い続けない。2026-12-11 中平)
+            if (king.ChargeRemaining <= m_kingTimeoutLock)
+            {
+                if (!m_kingTimeoutLocked)
+                {
+                    m_kingTimeoutLocked = true;
+                    Vector3 f = c.Self.transform.forward;
+                    f.y = 0.0f;
+                    m_kingLockedDir = f.sqrMagnitude > 0.0001f ? f.normalized : m_aimDir;
+                    if (LogDecisions) Debug.Log($"[CPU 必殺技] {c.Self.name} エクスカリバー:ため切りまで {king.ChargeRemaining:0.00} 秒 → 向きを止める");
+                }
+                m_aiming = true;
+                m_aimDir = m_kingLockedDir;
+                return;
+            }
+
             float half = king.AttackWidth * 0.5f;
             float center = Mathf.Min(c.Params.ExcaliburConfirmHalfWidth, half);
             BestExcaliburDir(c, half, center, out Vector3 dir, out _);
@@ -311,10 +370,32 @@ namespace Nakahira
             forward.y = 0.0f;
             if (forward.sqrMagnitude < 0.0001f) return;
             forward.Normalize();
-            int need = m_kingSolo ? 1 : Mathf.Max(1, ExcaliburNeed(c));
-            if (CountOnLine(c, forward, center) < need) return;
-            king.RequestConfirm();
-            if (LogDecisions) Debug.Log($"[CPU 必殺技] {c.Self.name} エクスカリバー確定(中心部分に {need} 人以上)");
+            if (CountOnLine(c, forward, center) < m_kingNeed) return;
+            m_kingLockedDir = forward;
+            m_kingConfirmTimer = ConfirmDelay(c);
+            m_aiming = true;
+            m_aimDir = forward;
+            if (LogDecisions) Debug.Log($"[CPU 必殺技] {c.Self.name} エクスカリバー:中心部分に {m_kingNeed} 人 → {m_kingConfirmTimer:0.00} 秒後に押す");
+        }
+
+        // 判定に入ったのを見てから押すまでの反応の遅れ(秒。SpecialConfirmDelayMin〜Max。疲れているほど長い)
+        private static float ConfirmDelay(CpuContext c)
+        {
+            if (DebugInstantConfirm) return 0.0f;
+            float delay = Random.Range(c.Params.SpecialConfirmDelayMin, Mathf.Max(c.Params.SpecialConfirmDelayMin, c.Params.SpecialConfirmDelayMax));
+            return delay * (1.0f + c.LoadRatio * kConfirmDelayLoadScale);
+        }
+
+        // 自分以外の生存者(幽霊・復活待ちを除く)の数
+        private static int AliveOpponents(CpuContext c)
+        {
+            int alive = 0;
+            foreach (var o in c.Perception.Opponents)
+            {
+                if (o.IsGhost || o.Character == null) continue;
+                alive++;
+            }
+            return alive;
         }
 
         // 2 人狙いをあきらめて 1 人狙いにする時間がたったか
@@ -357,16 +438,7 @@ namespace Nakahira
         }
 
         // 線に入れたい人数:自分以外の生存者(幽霊・復活待ちを除く)が 1 人だけなら 1、2 人以上なら 2、いなければ 0
-        private static int ExcaliburNeed(CpuContext c)
-        {
-            int alive = 0;
-            foreach (var o in c.Perception.Opponents)
-            {
-                if (o.IsGhost || o.Character == null) continue;
-                alive++;
-            }
-            return Mathf.Min(alive, 2);
-        }
+        private static int ExcaliburNeed(CpuContext c) => Mathf.Min(AliveOpponents(c), 2);
 
         // 自分から dir の向きの線の、中心から左右 halfWidth 以内にいる敵(無敵でない)の数
         private static int CountOnLine(CpuContext c, Vector3 dir, float halfWidth)
@@ -770,11 +842,42 @@ namespace Nakahira
             return true;
         }
 
-        // みだる(分身三角形。suehara):三角形を出している間、敵が三角形に入る頂点へ走る。敵が入ったら発動する
+        // みだる(分身三角形。suehara):三角形を出している間、敵が三角形に入る頂点へ走る。
+        // 要る人数(ふつう 1 人。三角形を出したときに SpecialGreedChance で欲張ると 2 人)が入ったら、押すと決める。
+        // 欲張っているときは、1 人入ったら、まだ入っていない一番近い敵が入る頂点へ走る(その間に 1 人目が出ることがある = 二兎を追う)。
+        // 決めてから反応の遅れ(SpecialConfirmDelay)のあとに押す。押す前に見直さない(相手が出ていれば空振り。2026-12-11 中平)
         private void SteerMirror(CpuContext c)
         {
-            if (!(m_ability is MidaruSpecial mid) || !mid.IsMirrorActive) return;
+            if (!(m_ability is MidaruSpecial mid) || !mid.IsMirrorActive)
+            {
+                m_mirrorTri = null;
+                m_mirrorConfirmTimer = -1.0f;
+                return;
+            }
             MidaruMirrorTriangle tri = mid.ActiveMirror;
+            if (tri != m_mirrorTri)
+            {
+                // 新しい三角形:欲張るかを一度だけ決める
+                m_mirrorTri = tri;
+                m_mirrorConfirmTimer = -1.0f;
+                bool greedy = !DebugInstantConfirm && AliveOpponents(c) >= 2 && Random.value < c.Params.SpecialGreedChance;
+                m_mirrorNeed = greedy ? 2 : 1;
+                if (LogDecisions && greedy) Debug.Log($"[CPU 必殺技] {c.Self.name} 分身三角形:欲張って 2 人狙う");
+            }
+
+            // 押すと決めたあと:遅れのあとに押す(待つ間も狙う敵の方へは走り続ける)
+            if (m_mirrorConfirmTimer >= 0.0f)
+            {
+                m_mirrorConfirmTimer -= c.DeltaTime;
+                if (m_mirrorConfirmTimer <= 0.0f)
+                {
+                    m_mirrorConfirmTimer = -1.0f;
+                    tri.CpuConfirm = true;
+                    if (LogDecisions) Debug.Log($"[CPU 必殺技] {c.Self.name} 分身三角形:押した(押した瞬間に中にいた敵 {CountInTriangle(c, tri)} 人)");
+                    return;
+                }
+            }
+
             CpuOpponent o = m_boardTarget != null ? c.Perception.Find(m_boardTarget) : null;
             if (o == null || o.IsGhost || o.Character == null)
             {
@@ -782,16 +885,57 @@ namespace Nakahira
                 m_boardTarget = o != null ? o.Player : null;
             }
             if (o == null) return;
+
+            int inside = CountInTriangle(c, tri);
+            if (m_mirrorConfirmTimer < 0.0f && inside >= m_mirrorNeed)
+            {
+                m_mirrorConfirmTimer = ConfirmDelay(c);
+                if (LogDecisions) Debug.Log($"[CPU 必殺技] {c.Self.name} 分身三角形:中に {inside} 人 → {m_mirrorConfirmTimer:0.00} 秒後に押す");
+            }
+
+            // 狙う敵がもう入っていて、欲張っているなら、まだ入っていない一番近い敵を入れに行く
+            CpuOpponent chase = o;
             if (!o.IsInvincible && tri.Contains(o.Position))
             {
-                tri.CpuConfirm = true;
-                return;
+                chase = m_mirrorNeed >= 2 ? NearestOutsideTriangle(c, tri) : null;
+                if (chase == null) return;
             }
-            Vector3 move = tri.SuggestVertexFor(o.Position, tri.OwnerSide()) - c.Position;
+            Vector3 move = tri.SuggestVertexFor(chase.Position, tri.OwnerSide()) - c.Position;
             move.y = 0.0f;
             if (move.sqrMagnitude < 0.09f) return;
             m_boardMove = move.normalized;
             m_boardSteer = true;
+        }
+
+        // 分身三角形の中にいる敵(幽霊・無敵でない)の数
+        private static int CountInTriangle(CpuContext c, MidaruMirrorTriangle tri)
+        {
+            int count = 0;
+            foreach (var o in c.Perception.Opponents)
+            {
+                if (o.IsGhost || o.IsInvincible || o.Character == null) continue;
+                if (tri.Contains(o.Position)) count++;
+            }
+            return count;
+        }
+
+        // 分身三角形の外にいる、一番近い敵(幽霊・無敵でない)
+        private static CpuOpponent NearestOutsideTriangle(CpuContext c, MidaruMirrorTriangle tri)
+        {
+            CpuOpponent best = null;
+            float bestSqr = float.MaxValue;
+            foreach (var o in c.Perception.Opponents)
+            {
+                if (o.IsGhost || o.IsInvincible || o.Character == null) continue;
+                if (tri.Contains(o.Position)) continue;
+                float sqr = (o.Position - c.Position).sqrMagnitude;
+                if (sqr < bestSqr)
+                {
+                    bestSqr = sqr;
+                    best = o;
+                }
+            }
+            return best;
         }
 
         // みだる(マシンガン。suehara):一番近い敵が、撃った弾が届く目安の距離以内で、間に壁がないとき(積み木 0 個でも撃てる)
