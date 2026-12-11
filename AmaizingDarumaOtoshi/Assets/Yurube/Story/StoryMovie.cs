@@ -159,6 +159,7 @@ namespace Yurube.Story
 
         // 第2章以降：全国大会会場（鳥居の前）のセットを撮るカットシーン
         bool m_venueMode;
+        bool m_venueHideHebidaru;
         bool m_venueBuilt;
         Transform m_venueRoot;
         Transform m_venueSky;
@@ -1555,7 +1556,17 @@ namespace Yurube.Story
             if (def == null) return;
             m_currentShotId = def.id;
 
-            if (m_ch4FinalMode)
+            if (m_ch4SetRoot != null && def.target == m_ch4SetRoot)
+            {
+                UseCh4SetCamera();
+            }
+            else if (m_finalEndRoot != null && def.target == m_finalEndRoot)
+            {
+                UseArenaCamera();
+                if (!string.IsNullOrEmpty(def.id) && def.id.StartsWith("S_FINAL_") && m_camera != null)
+                    m_camera.backgroundColor = new Color(0.24f, 0.14f, 0.16f);
+            }
+            else if (m_ch4FinalMode)
             {
                 UseCh4SetCamera();
             }
@@ -2248,7 +2259,7 @@ namespace Yurube.Story
             StopTouchOldHammer(true);
             StopDialogueFade();
             ClearAllLookAt(immediate: false);
-            if (m_stageMode) CleanupStageConversationCast();
+            if (m_stageMode || m_ch4FinalMode || m_finalMode) CleanupStageConversationCast();
             m_dollShakeStart = -1f;
             if (m_doll != null) m_doll.localRotation = Quaternion.identity;
             SetDarkMood(false);
@@ -2627,23 +2638,28 @@ namespace Yurube.Story
             StopTouchOldHammer(true);
             m_darkMood = false;
             SetRoomMembersVisible(true);
+            ResetDialogueGazeState();
+            ClearAllLookAt(immediate: true);
             SetCinema(true);
             SetCaption(false);
             SetTitle(false);
             SetHint(false);
 
             string initialShot = "S_ROOM_WIDE";
+            StoryLine firstLine = null;
             var lines = m_chapter != null ? m_chapter.before : null;
             if (lines != null)
             {
                 foreach (var l in lines)
                 {
                     if (l == null) continue;
+                    firstLine = l;
                     if (!string.IsNullOrEmpty(l.shot) && m_shots.ContainsKey(l.shot)) initialShot = l.shot;
                     break;
                 }
             }
             ApplyConversationShot(initialShot);
+            if (firstLine != null) ApplyDialogueGazeAndMotion(firstLine, snap: true);
         }
 
         //========================================
@@ -2963,6 +2979,10 @@ namespace Yurube.Story
                     SetVenueCastLayout(false, hideHebidaru);
                     FocusVenueSpeaker("kidaru");
                     return true;
+                case "S_VENUE_AKA":
+                    SetVenueCastLayout(false, hideHebidaru);
+                    FocusVenueSpeaker("akadaru");
+                    return true;
                 case "S_VENUE_HEBI":
                     SetVenueCastLayout(true, hideHebidaru);
                     FocusVenueSpeaker("hebidaru");
@@ -2982,6 +3002,7 @@ namespace Yurube.Story
             m_finalMode = false;
             m_nightRoomMode = false;
             m_venueMode = true;
+            m_venueHideHebidaru = hideHebidaru;
             m_opening = false;
             m_advance = false;
             m_baseScale = 1f;
@@ -3128,6 +3149,18 @@ namespace Yurube.Story
             }
             var a = FindPlayer(firstId);
             var b = FindPlayer(secondId);
+            if (m_stageConvRoot != null && m_stageConvRoot.gameObject.activeInHierarchy
+                && !string.IsNullOrEmpty(firstId) && !string.IsNullOrEmpty(secondId)
+                && m_stageMembers.TryGetValue(firstId, out var ma) && ma != null && ma.root != null
+                && m_stageMembers.TryGetValue(secondId, out var mb) && mb != null && mb.root != null)
+            {
+                Vector3 paCast = ma.root.position;
+                Vector3 pbCast = mb.root.position;
+                Vector3 midCast = (paCast + pbCast) * 0.5f;
+                Vector3 camPosCast = midCast + new Vector3(-3.6f, 2.35f, -3.4f);
+                SetShot(lt => camPosCast, lt => midCast + Vector3.up * 1.45f, 40f);
+                return;
+            }
             if (a == null || a.Character == null || b == null || b.Character == null || b == a) { SetStageWide(); return; }
 
             Vector3 pa = a.Character.transform.position;
@@ -3184,7 +3217,7 @@ namespace Yurube.Story
             SetCaption(!string.IsNullOrEmpty(caption));
         }
 
-        // 王座決定戦：あかだるとだるきんぐが1対1で向かい合う画
+        // 王座決定戦：あつだるとだるきんぐが1対1で向かい合う画
         void SetStageFaceoff(StoryChapter chapter)
         {
             UseStageCamera();
@@ -3192,6 +3225,19 @@ namespace Yurube.Story
             string rivalId = chapter != null && chapter.cutscene != null && !string.IsNullOrEmpty(chapter.cutscene.rival)
                 ? chapter.cutscene.rival
                 : (chapter != null && chapter.cpu != null && chapter.cpu.Count > 0 ? chapter.cpu[0].character : "daruking");
+
+            Vector3 pa, pb;
+            if (m_stageConvRoot != null && m_stageConvRoot.gameObject.activeInHierarchy
+                && m_stageMembers.TryGetValue(playerId, out var ma) && ma != null && ma.root != null
+                && m_stageMembers.TryGetValue(rivalId, out var mb) && mb != null && mb.root != null)
+            {
+                pa = ma.root.position;
+                pb = mb.root.position;
+                Vector3 midCast = (pa + pb) * 0.5f;
+                Vector3 camPosCast = midCast + new Vector3(0f, 2.25f, -5.2f);
+                MoveStageCamera("FACEOFF", camPosCast, midCast + Vector3.up * 1.38f, 40f, immediate: string.IsNullOrEmpty(m_currentStageShotKey));
+                return;
+            }
 
             var a = FindPlayer(playerId);
             var b = FindPlayer(rivalId);
@@ -3201,8 +3247,8 @@ namespace Yurube.Story
                 return;
             }
 
-            Vector3 pa = a.Character.transform.position;
-            Vector3 pb = b.Character.transform.position;
+            pa = a.Character.transform.position;
+            pb = b.Character.transform.position;
             Vector3 mid = (pa + pb) * 0.5f;
             Vector3 ab = pb - pa;
             ab.y = 0f;
@@ -3224,10 +3270,18 @@ namespace Yurube.Story
             SetShot(lt => cameraPos, lt => mid + Vector3.up * 1.05f, 44f);
         }
 
-        // 王座決定戦のカットシーン（決勝の舞台全景 → 向かい合うあかだるとだるきんぐ）。A：つぎへ／B：スキップ
+        // 王座決定戦のカットシーン（決勝の舞台全景 → 向かい合うあつだるとだるきんぐ）。A：つぎへ／B：スキップ
         public IEnumerator PlayFinalIntro(StoryChapter chapter)
         {
             BuildCh4FinalsSet();
+            BuildStageConversationCast();
+            if (m_stageConvRoot != null && m_stageMembers.Count > 0)
+            {
+                m_stageConvRoot.gameObject.SetActive(true);
+                HideMatchVisualsForStageConv();
+            }
+            ResetDialogueGazeState();
+            ClearAllLookAt(immediate: true);
             m_time = 0f;
             m_shift = 0f;
             m_skipped = false;
@@ -3307,9 +3361,10 @@ namespace Yurube.Story
             m_baseScale = 1f;
             m_advance = false;
             WasSkipped = m_skipped;
+            yield return FadeTo(1f, 0.35f);
+            // 画面が完全に黒くなってから会話用配置・視線へ切り替える
             RestoreRunner();
             RestoreStageIntroCast();
-            yield return FadeTo(1f, 0.35f);
             ShowFinalConversation(true, false);
             yield return FadeTo(0f, 0.6f);
             m_skipped = false;
@@ -3331,6 +3386,7 @@ namespace Yurube.Story
             m_opening = false;
             m_advance = false;
             m_baseScale = 1f;
+            m_currentStageShotKey = null;
             SetDarkMood(false);
             SetNightRoom(false);
             SetCinema(true);
@@ -3341,12 +3397,29 @@ namespace Yurube.Story
 
             if (stageSide)
             {
+                BuildStageConversationCast();
+                if (m_stageConvRoot != null) m_stageConvRoot.gameObject.SetActive(true);
+                HideMatchVisualsForStageConv();
+                ResetDialogueGazeState();
+                ClearAllLookAt(immediate: true);
                 UseStageCamera();
                 SetCh4FinalsMood(sunset);
                 SetStageFaceoff(m_chapter);
+                StoryLine firstLine = null;
+                var lines = m_chapter != null ? (sunset ? m_chapter.after : m_chapter.before) : null;
+                if (lines != null)
+                {
+                    foreach (var l in lines)
+                    {
+                        if (l != null && !l.HasChoice) { firstLine = l; break; }
+                    }
+                }
+                if (firstLine != null) ApplyDialogueGazeAndMotion(firstLine, snap: true);
             }
             else
             {
+                ResetDialogueGazeState();
+                ClearAllLookAt(immediate: true);
                 UseRoomCamera();
                 SetSunset(sunset);
                 SetRoomMembersVisible(true);
@@ -3565,10 +3638,10 @@ namespace Yurube.Story
                 }
                 else if (m_venueMode)
                 {
-                    if (line.cue == "venue_2shot") SetVenueCastLayout(true);
-                    else if (line.cue == "venue_group") SetVenueCastLayout(false);
+                    if (line.cue == "venue_2shot") SetVenueCastLayout(true, m_venueHideHebidaru);
+                    else if (line.cue == "venue_group") SetVenueCastLayout(false, m_venueHideHebidaru);
 
-                    if (!TryApplyVenueShot(line.shot))
+                    if (!TryApplyVenueShot(line.shot, m_venueHideHebidaru))
                     {
                         if (TryResolveSpeakerFromShot(line.shot, out string shotSpeaker))
                             FocusVenueSpeaker(shotSpeaker);
@@ -3610,7 +3683,8 @@ namespace Yurube.Story
 
         Dictionary<string, Member> ActiveDialogueMemberDict()
         {
-            if (m_stageMode) return m_stageMembers;
+            if (m_stageMode || ((m_ch4FinalMode || m_finalMode) && m_finalScene == "stage" && m_stageMembers.Count > 0))
+                return m_stageMembers;
             return m_venueMode ? m_venueMembers : m_roomMembers;
         }
 
@@ -3807,7 +3881,8 @@ namespace Yurube.Story
         // 台詞の区切りで聞き手が小さく頷く
         void TriggerDialogueLineCompletedMotion(StoryLine line)
         {
-            if (m_arenaMode || m_ch4FinalMode || m_finalMode) return;
+            if (m_arenaMode) return;
+            if ((m_finalMode || m_ch4FinalMode) && m_finalScene == "ending") return;
             if (line == null || line.direction) return;
             string speaker = !string.IsNullOrEmpty(line.speaker) ? line.speaker : m_currentDialogueSpeaker;
             if (string.IsNullOrEmpty(speaker)) return;
@@ -4273,7 +4348,33 @@ namespace Yurube.Story
             if (firstLine != null) ApplyDialogueGazeAndMotion(firstLine, snap: true);
         }
 
-        // 第1章の会話用キャストを実ステージ中央の安全領域へ配置する（物理・AI・操作なし。会話終了時に非表示）
+        static Color StageCastColorFor(string id)
+        {
+            switch (id)
+            {
+                case "kidaru": return new Color(0.95f, 0.78f, 0.18f);
+                case "aodaru": return new Color(0.20f, 0.42f, 0.85f);
+                case "midaru": return new Color(0.28f, 0.62f, 0.32f);
+                case "iwadaru": return new Color(0.50f, 0.47f, 0.42f);
+                case "hebidaru": return new Color(0.25f, 0.58f, 0.55f);
+                case "daruking": return new Color(0.55f, 0.35f, 0.70f);
+                default: return new Color(0.85f, 0.22f, 0.18f);
+            }
+        }
+
+        static Nakahira.TumikiColor StageCastTumikiFor(string id)
+        {
+            switch (id)
+            {
+                case "kidaru": return Nakahira.TumikiColor.Yellow;
+                case "aodaru": return Nakahira.TumikiColor.Blue;
+                case "midaru": return Nakahira.TumikiColor.Green;
+                case "hebidaru": return Nakahira.TumikiColor.Blue;
+                default: return Nakahira.TumikiColor.Red;
+            }
+        }
+
+        // 第1章・第4章・最終章の会話用キャストを実ステージ中央の安全領域へ配置する（物理・AI・操作なし。会話終了時に非表示）
         void BuildStageConversationCast()
         {
             if (m_stageConvBuilt) return;
@@ -4286,14 +4387,30 @@ namespace Yurube.Story
             m_stageConvRoot = new GameObject("StoryStageConversationCast").transform;
             m_stageConvRoot.position = new Vector3(0f, floorY, 0f);
 
-            for (int i = 0; i < s_stageCastSlots.Length; i++)
+            var customCast = m_chapter != null ? m_chapter.stageCast : null;
+            if (customCast != null && customCast.Count > 0)
             {
-                var s = s_stageCastSlots[i];
-                var ov = m_chapter != null ? m_chapter.FindStageCast(s.Id) : null;
-                Vector3 pos = (ov != null && ov.hasPose) ? ov.position : s.Position;
-                float yaw = (ov != null && ov.hasPose) ? ov.yaw : s.Yaw;
-                m_stageMembers[s.Id] = AddGameVisualMember(s.Id, pos, yaw,
-                    s.TumikiColor, s.FallbackColor, m_stageConvRoot, 3, true);
+                for (int i = 0; i < customCast.Count; i++)
+                {
+                    var ov = customCast[i];
+                    if (ov == null || string.IsNullOrEmpty(ov.id)) continue;
+                    TryGetStageCastSlot(ov.id, out var slot);
+                    Vector3 pos = ov.hasPose ? ov.position : slot.Position;
+                    float yaw = ov.hasPose ? ov.yaw : slot.Yaw;
+                    int stackCount = ov.id == "daruking" ? 2 : 3;
+                    bool withHammer = ov.id != "daruking";
+                    m_stageMembers[ov.id] = AddGameVisualMember(ov.id, pos, yaw,
+                        StageCastTumikiFor(ov.id), StageCastColorFor(ov.id), m_stageConvRoot, stackCount, withHammer);
+                }
+            }
+            else
+            {
+                for (int i = 0; i < s_stageCastSlots.Length; i++)
+                {
+                    var s = s_stageCastSlots[i];
+                    m_stageMembers[s.Id] = AddGameVisualMember(s.Id, s.Position, s.Yaw,
+                        s.TumikiColor, s.FallbackColor, m_stageConvRoot, 3, true);
+                }
             }
 
             m_stageConvRoot.gameObject.SetActive(false);
@@ -6602,6 +6719,14 @@ namespace Yurube.Story
         public IEnumerator PlayCh4FinalIntro(StoryChapter chapter)
         {
             BuildCh4FinalsSet();
+            BuildStageConversationCast();
+            if (m_stageConvRoot != null && m_stageMembers.Count > 0)
+            {
+                m_stageConvRoot.gameObject.SetActive(true);
+                HideMatchVisualsForStageConv();
+            }
+            ResetDialogueGazeState();
+            ClearAllLookAt(immediate: true);
             m_time = 0f;
             m_shift = 0f;
             m_skipped = false;
@@ -6702,9 +6827,10 @@ namespace Yurube.Story
             m_baseScale = 1f;
             m_advance = false;
             WasSkipped = m_skipped;
+            yield return FadeTo(1f, 0.35f);
+            // 画面が完全に黒くなってから会話用配置・視線へ切り替える
             RestoreRunner();
             RestoreStageIntroCast();
-            yield return FadeTo(1f, 0.35f);
             ShowCh4FinalConversation(false);
             yield return FadeTo(0f, 0.6f);
             m_skipped = false;
@@ -6713,6 +6839,7 @@ namespace Yurube.Story
         public void ShowCh4FinalConversation(bool sunset)
         {
             BuildCh4FinalsSet();
+            BuildStageConversationCast();
             Show();
             StopDialogueFade();
             m_stageMode = false;
@@ -6725,6 +6852,7 @@ namespace Yurube.Story
             m_opening = false;
             m_advance = false;
             m_baseScale = 1f;
+            m_currentStageShotKey = null;
             SetDarkMood(false);
             SetCh4FinalsMood(sunset);
             SetCh4VipDoorOpen(false);
@@ -6732,8 +6860,35 @@ namespace Yurube.Story
             SetCaption(false);
             SetTitle(false);
             SetHint(false);
+
+            if (m_stageConvRoot != null && m_stageMembers.Count > 0)
+            {
+                m_stageConvRoot.gameObject.SetActive(true);
+                HideMatchVisualsForStageConv();
+            }
+            ResetDialogueGazeState();
+            ClearAllLookAt(immediate: true);
+
             UseStageCamera();
-            SetShot(lt => W(0f, 10.5f, -9.0f), lt => W(0f, 1.2f, 0f), 52f);
+            StoryLine firstLine = null;
+            var lines = m_chapter != null ? (sunset ? m_chapter.after : m_chapter.before) : null;
+            if (lines != null)
+            {
+                foreach (var l in lines)
+                {
+                    if (l != null && !l.HasChoice) { firstLine = l; break; }
+                }
+            }
+            if (firstLine != null && string.IsNullOrEmpty(firstLine.shot) && !firstLine.direction && !string.IsNullOrEmpty(firstLine.speaker)
+                && m_stageMembers.ContainsKey(firstLine.speaker))
+            {
+                FocusStageConversationSpeaker(firstLine.speaker, immediate: true);
+            }
+            else
+            {
+                SetShot(lt => W(0f, 4.2f, -7.2f), lt => W(0f, 1.4f, 0.3f), 46f);
+            }
+            if (firstLine != null) ApplyDialogueGazeAndMotion(firstLine, snap: true);
         }
 
         void HandleCh4DialogueLine(StoryLine line)
@@ -6757,18 +6912,27 @@ namespace Yurube.Story
             {
                 if (line.shot == "S_FINAL_WIDE")
                 {
+                    m_finalScene = "stage";
                     UseStageCamera();
-                    SetShot(lt => W(0f, 10.5f, -9.0f), lt => W(0f, 1.2f, 0f), 52f);
+                    MoveStageCamera("CH4_WIDE", W(0f, 4.2f, -7.2f), W(0f, 1.4f, 0.3f), 46f, immediate: false);
                 }
                 else
                 {
+                    m_finalScene = "set";
+                    m_currentStageShotKey = null;
                     ApplyConversationShot(line.shot);
                 }
+                ApplyDialogueGazeAndMotion(line, snap: false);
                 return;
             }
 
+            m_finalScene = "stage";
             UseStageCamera();
-            FocusStageSpeaker(line.speaker);
+            if (!string.IsNullOrEmpty(line.speaker) && m_stageMembers.ContainsKey(line.speaker))
+                FocusStageConversationSpeaker(line.speaker, immediate: false);
+            else
+                FocusStageSpeaker(line.speaker);
+            ApplyDialogueGazeAndMotion(line, snap: false);
         }
 
         //========================================
@@ -7144,6 +7308,9 @@ namespace Yurube.Story
 
             m_finalScene = "room";
             m_stageMode = false;
+            if (m_stageConvRoot != null) m_stageConvRoot.gameObject.SetActive(false);
+            ResetDialogueGazeState();
+            ClearAllLookAt(immediate: true);
             UseRoomCamera();
             SetDarkMood(false);
             SetNightRoom(false);
@@ -7155,6 +7322,7 @@ namespace Yurube.Story
             if (m_roomGuestIwadaru != null && m_roomGuestIwadaru.root != null) m_roomGuestIwadaru.root.gameObject.SetActive(true);
             if (m_roomGuestHebidaru != null && m_roomGuestHebidaru.root != null) m_roomGuestHebidaru.root.gameObject.SetActive(true);
             ApplyConversationShot("S_ROOM_TRUE_WIDE");
+            ApplyDialogueGazeAndMotion(new StoryLine { speaker = "akadaru", lookTarget = "midaru" }, snap: true);
 
             // 暗転中にテロップを静かに表示する
             SetCaptionText(captionText);
@@ -7181,7 +7349,8 @@ namespace Yurube.Story
                     m_finalScene = "stage";
                     m_stageMode = true;
                     UseStageCamera();
-                    SetShot(lt => W(0f, 10.5f, -9.0f), lt => W(0f, 1.2f, 0f), 52f);
+                    MoveStageCamera("FINAL_WIDE", W(0f, 4.2f, -7.2f), W(0f, 1.4f, 0.3f), 46f, immediate: false);
+                    ApplyDialogueGazeAndMotion(line, snap: false);
                     return;
                 }
                 if (line.shot == "S_FINAL_FACEOFF")
@@ -7189,10 +7358,12 @@ namespace Yurube.Story
                     m_finalScene = "stage";
                     m_stageMode = true;
                     SetStageFaceoff(m_chapter);
+                    ApplyDialogueGazeAndMotion(line, snap: false);
                     return;
                 }
                 if (line.shot.StartsWith("S_AUDIENCE_"))
                 {
+                    m_currentStageShotKey = null;
                     UseCh4SetCamera();
                     ApplyConversationShot(line.shot);
                     return;
@@ -7201,6 +7372,7 @@ namespace Yurube.Story
                 {
                     m_finalScene = "ending";
                     m_stageMode = false;
+                    m_currentStageShotKey = null;
                     UseArenaCamera();
                     if (line.shot.StartsWith("S_FINAL_"))
                         m_camera.backgroundColor = new Color(0.24f, 0.14f, 0.16f);
@@ -7211,8 +7383,10 @@ namespace Yurube.Story
                 {
                     m_finalScene = "room";
                     m_stageMode = false;
+                    m_currentStageShotKey = null;
                     UseRoomCamera();
                     ApplyConversationShot(line.shot);
+                    ApplyDialogueGazeAndMotion(line, snap: false);
                     return;
                 }
             }
@@ -7221,11 +7395,16 @@ namespace Yurube.Story
             {
                 UseRoomCamera();
                 FocusRoomSpeaker(line.speaker);
+                ApplyDialogueGazeAndMotion(line, snap: false);
             }
             else if (m_finalScene == "stage")
             {
                 UseStageCamera();
-                FocusStageSpeaker(line.speaker);
+                if (!string.IsNullOrEmpty(line.speaker) && m_stageMembers.ContainsKey(line.speaker))
+                    FocusStageConversationSpeaker(line.speaker, immediate: false);
+                else
+                    FocusStageSpeaker(line.speaker);
+                ApplyDialogueGazeAndMotion(line, snap: false);
             }
         }
 

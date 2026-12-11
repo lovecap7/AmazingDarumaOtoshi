@@ -37,21 +37,21 @@
     ]
   },
   "before": [
-    { "speaker": "", "direction": true, "shot": "S_OLD_HAMMER", "text": "準決勝前夜の部室。あつだるが、父の古い槌を机に置く。" },
-    { "speaker": "akadaru", "shot": "S_AKA", "text": "……オレがこの大会に出た本当の理由を、話す" },
+    { "speaker": "", "direction": true, "shot": "S_OLD_HAMMER", "lookTarget": "old_hammer", "text": "準決勝前夜の部室。あつだるが、父の古い槌を机に置く。" },
+    { "speaker": "akadaru", "shot": "S_AKA", "lookTarget": "old_hammer", "text": "……オレがこの大会に出た本当の理由を、話す" },
     { "speaker": "", "direction": true, "cue": "blackout", "text": "あつだるが8年前の決勝戦のことを語る。画面は暗転し、静かな声だけが続く。" },
     { "speaker": "akadaru", "cue": "keep_blackout", "text": "父さんは、事故でいなくなったことになってる。違う。あいつが……だるきんぐが、負けそうになって、父さんを舞台から消したんだ" },
-    { "speaker": "kidaru", "shot": "S_KIDARU", "cue": "lights_on", "text": "……え" },
-    { "speaker": "aodaru", "shot": "S_AO", "text": "……やはり" },
-    { "speaker": "midaru", "shot": "S_MI", "text": "やはり、ですか。私もデータの欠損から推測していました。8年前の記録は不自然に薄く、だるきんぐ一族の記録は、ある夜を境にすべて途絶えています" },
-    { "speaker": "akadaru", "shot": "S_AKA", "text": "一族が、途絶えてる……？" },
-    { "speaker": "midaru", "shot": "S_MI", "text": "負けそうになったから、相手を舞台から消す。あの男は、王座を守るためなら何でもする人間です。……あなたが復讐に行けば、同じ目に遭います" },
-    { "speaker": "akadaru", "shot": "S_AKA", "text": "それでも、行く。そのために、お前たちを巻き込んだ。……すまない" },
-    { "speaker": "aodaru", "shot": "S_AO", "text": "……謝るな" },
-    { "speaker": "kidaru", "shot": "S_KIDARU", "text": "あつせんぱいは、ぼくに、だるま落としを教えてくれました。道具なんかじゃないです！" },
-    { "speaker": "aodaru", "shot": "S_AO", "text": "……明日、全力で行く。お前を、止める" },
-    { "speaker": "midaru", "shot": "S_MI", "text": "同感です。準決勝の組み合わせは、同校対決。確率0.4%。偶然ではありません。……ならば、私たちが全力で壁になります" },
-    { "speaker": "akadaru", "shot": "S_AKA", "text": "……オレは、負けないぞ" }
+    { "speaker": "kidaru", "shot": "S_KIDARU", "cue": "lights_on", "lookTarget": "akadaru", "text": "……え" },
+    { "speaker": "aodaru", "shot": "S_AO", "lookTarget": "akadaru", "text": "……やはり" },
+    { "speaker": "midaru", "shot": "S_MI", "lookTarget": "akadaru", "text": "やはり、ですか。私もデータの欠損から推測していました。8年前の記録は不自然に薄く、だるきんぐ一族の記録は、ある夜を境にすべて途絶えています" },
+    { "speaker": "akadaru", "shot": "S_AKA", "lookTarget": "midaru", "text": "一族が、途絶えてる……？" },
+    { "speaker": "midaru", "shot": "S_MI", "lookTarget": "akadaru", "text": "負けそうになったから、相手を舞台から消す。あの男は、王座を守るためなら何でもする人間です。……あなたが復讐に行けば、同じ目に遭います" },
+    { "speaker": "akadaru", "shot": "S_AKA", "lookTarget": "old_hammer", "text": "それでも、行く。そのために、お前たちを巻き込んだ。……すまない" },
+    { "speaker": "aodaru", "shot": "S_AO", "lookTarget": "akadaru", "text": "……謝るな" },
+    { "speaker": "kidaru", "shot": "S_KIDARU", "lookTarget": "akadaru", "text": "あつせんぱいは、ぼくに、だるま落としを教えてくれました。道具なんかじゃないです！" },
+    { "speaker": "aodaru", "shot": "S_AO", "lookTarget": "akadaru", "text": "……明日、全力で行く。お前を、止める" },
+    { "speaker": "midaru", "shot": "S_MI", "lookTarget": "akadaru", "text": "同感です。準決勝の組み合わせは、同校対決。確率0.4%。偶然ではありません。……ならば、私たちが全力で壁になります" },
+    { "speaker": "akadaru", "shot": "S_AKA", "lookTarget": "aodaru", "text": "……オレは、負けないぞ" }
   ],
   "tutorial": [],
   "matchStart": [],
@@ -59,7 +59,38 @@
   "startLines": [
     { "speaker": "aodaru", "text": "……走る" },
     { "speaker": "midaru", "text": "あつだる先輩のクセは、すべて記録しています。避けられると思わないでください" },
-    { "speaker": "kidaru", "text": "あかせんぱーい！ ぼくも全力で行きますよー！" }
+    { "speaker": "kidaru", "text": "あつせんぱーい！ ぼくも全力で行きますよー！" }
+  ],
+  "cpuTaunts": [
+    { "speaker": "aodaru", "text": "……止めてみせる" },
+    { "speaker": "midaru", "text": "その軌道は、データ通りです！" },
+    { "speaker": "kidaru", "text": "ぼくも、負けませんよー！" }
+  ],
+  "outLines": [
+    {
+      "character": "kidaru",
+      "lines": [
+        { "speaker": "kidaru", "text": "うわぁっ！ ……あつせんぱい、やっぱり強いです……！" }
+      ]
+    },
+    {
+      "character": "midaru",
+      "lines": [
+        { "speaker": "midaru", "text": "……っ！ 私の計算を、超えましたね……" }
+      ]
+    },
+    {
+      "character": "aodaru",
+      "triggerAlways": true,
+      "climaxZoom": true,
+      "climaxSlowScale": 0.3,
+      "climaxSlowSeconds": 1.15,
+      "climaxZoomDistance": 7.5,
+      "climaxZoomFov": 26.0,
+      "lines": [
+        { "speaker": "aodaru", "text": "……くっ、止まりきれないか……！" }
+      ]
+    }
   ],
   "specialEvent": {
     "enabled": true,
@@ -80,12 +111,12 @@
     { "speaker": "akadaru", "text": "……まだだ！" }
   ],
   "after": [
-    { "speaker": "", "direction": true, "text": "あつだるが勝利する。3人が息を切らして膝をつく。" },
-    { "speaker": "aodaru", "shot": "S_AO", "text": "……それは、走ってるんじゃない。逃げてる" },
-    { "speaker": "aodaru", "shot": "S_AO", "text": "俺は1年のとき、暴投で部室の窓を割ってから、毎朝走ってる。償いだ。……でも、お前の走り方は、何かを落とすためだけの走りだ" },
-    { "speaker": "midaru", "shot": "S_MI", "text": "復讐を止めるデータは、ありません。ですから、私の言葉で言います。あなたに、優勝してほしい。けれど、取り返しのつかない選択を、してほしくありません" },
-    { "speaker": "kidaru", "shot": "S_KIDARU", "text": "あつせんぱい、おにぎりです。みんなで、食べましょう" },
-    { "speaker": "", "direction": true, "text": "あつだるが一口かじる。かつて父と食べた、おにぎりの味を思い出す。" },
+    { "speaker": "", "direction": true, "shot": "S_VENUE_GROUP", "text": "あつだるが勝利する。3人が息を切らして膝をつく。" },
+    { "speaker": "aodaru", "shot": "S_VENUE_AODARU", "lookTarget": "akadaru", "text": "……それは、走ってるんじゃない。逃げてる" },
+    { "speaker": "aodaru", "shot": "S_VENUE_AODARU", "lookTarget": "akadaru", "text": "俺は1年のとき、暴投で部室の窓を割ってから、毎朝走ってる。償いだ。……でも、お前の走り方は、何かを落とすためだけの走りだ" },
+    { "speaker": "midaru", "shot": "S_VENUE_MIDARU", "lookTarget": "akadaru", "text": "復讐を止めるデータは、ありません。ですから、私の言葉で言います。あなたに、優勝してほしい。けれど、取り返しのつかない選択を、してほしくありません" },
+    { "speaker": "kidaru", "shot": "S_VENUE_KIDARU", "lookTarget": "akadaru", "text": "あつせんぱい、おにぎりです。みんなで、食べましょう" },
+    { "speaker": "", "direction": true, "shot": "S_VENUE_AKA", "lookTarget": "kidaru", "text": "あつだるが一口かじる。かつて父と食べた、おにぎりの味を思い出す。" },
     {
       "choice": {
         "id": "ch3_semifinal_after",
@@ -95,14 +126,14 @@
             "text": "……うまいな。ああ、見ててくれ、みんな",
             "branchId": "watch_me",
             "reaction": [
-              { "speaker": "aodaru", "shot": "S_AO", "text": "……見届ける。お前がどう決着をつけるのかを" }
+              { "speaker": "aodaru", "shot": "S_VENUE_AODARU", "lookTarget": "akadaru", "text": "……見届ける。お前がどう決着をつけるのかを" }
             ]
           },
           {
             "text": "……うまいな。でも、オレは止まれない",
             "branchId": "cannot_stop",
             "reaction": [
-              { "speaker": "midaru", "shot": "S_MI", "text": "……分かりました。ですが、私たちが隣にいることだけは忘れないでください" }
+              { "speaker": "midaru", "shot": "S_VENUE_MIDARU", "lookTarget": "akadaru", "text": "……分かりました。ですが、私たちが隣にいることだけは忘れないでください" }
             ]
           }
         ]
@@ -111,9 +142,15 @@
   ],
   "newspaper": {
     "header": "だるま新聞",
-    "headline": "七転高校、同校対決を制す　勝者は静かに前を見据えた",
+    "isGogai": false,
+    "headline": "七転高校、同校対決を制す",
+    "subhead": "勝者は静かに前を見据えた",
     "body": "全国大会準決勝。七転高校だるま落とし部の同校対決は、主将のあつだるが制し、決勝進出を決めた。試合後、あつだるは多くを語らず、静かに前を見据えていたという。",
     "image": "",
-    "caption": "全国大会 準決勝 同校対決"
+    "art": "",
+    "photoShot": { "preset": "ch3_semifinal_after", "character": "akadaru", "prop": "hammer" },
+    "caption": "準決勝・同校対決を制した七転高校主将あつだる（3年）",
+    "columnTitle": "確率0.4%の同校対決、その裏は",
+    "columnBody": "七転高校同士の準決勝は異例の組み合わせ。データ班のちえだるは『偶然ではない』と記録の欠損を指摘している。"
   }
 }

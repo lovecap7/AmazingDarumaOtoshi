@@ -1,4 +1,6 @@
 #if UNITY_EDITOR
+using System;
+using System.IO;
 using UnityEditor;
 using UnityEngine;
 
@@ -14,6 +16,61 @@ namespace Yurube.Story
             var win = GetWindow<StoryNewspaperDebugWindow>("だるま新聞 プレビュー");
             win.minSize = new Vector2(340f, 360f);
             win.Show();
+        }
+
+        [MenuItem("Yurube/ストーリー/全章のだるま新聞スクショを書き出す")]
+        public static void CaptureAllChaptersMenu()
+        {
+            string outDir = Path.Combine(Path.GetTempPath(), "DarumaNewspaperScreenshots");
+            CaptureAllToDirectory(outDir);
+            EditorUtility.RevealInFinder(outDir);
+        }
+
+        // バッチ実行用（-executeMethod Yurube.Story.StoryNewspaperDebugWindow.CaptureAllForBatch）
+        // 環境変数 DARUMA_NEWS_OUT_DIR で出力先ディレクトリを指定可能
+        public static void CaptureAllForBatch()
+        {
+            string outDir = Environment.GetEnvironmentVariable("DARUMA_NEWS_OUT_DIR");
+            if (string.IsNullOrEmpty(outDir))
+                outDir = Path.Combine(Path.GetTempPath(), "DarumaNewspaperScreenshots");
+            CaptureAllToDirectory(outDir);
+        }
+
+        public static void CaptureAllToDirectory(string outDir)
+        {
+            Directory.CreateDirectory(outDir);
+            var chapters = StoryNewspaperDebugRunner.Chapters;
+            int ok = 0;
+            for (int i = 0; i < chapters.Length; i++)
+            {
+                string id = chapters[i].Id;
+                string diskPath = Path.Combine(Application.dataPath, "Yurube/Story/Resources/Story", id + ".json");
+                StoryChapter ch = null;
+                if (File.Exists(diskPath))
+                {
+                    ch = JsonUtility.FromJson<StoryChapter>(File.ReadAllText(diskPath));
+                    if (ch != null && string.IsNullOrEmpty(ch.id)) ch.id = id;
+                }
+                if (ch == null) ch = StoryData.Load(id);
+                if (ch == null || ch.newspaper == null)
+                {
+                    Debug.LogWarning("[StoryNewspaperCapture] 新聞データなし: " + id);
+                    continue;
+                }
+
+                string pngPath = Path.Combine(outDir, $"{i:D2}_{id}.png");
+                bool saved = DialogueRunner.CaptureNewspaperToPng(ch.newspaper, pngPath, 1920, 1080);
+                if (saved)
+                {
+                    ok++;
+                    Debug.Log("[StoryNewspaperCapture] 書き出し完了: " + pngPath);
+                }
+                else
+                {
+                    Debug.LogError("[StoryNewspaperCapture] 書き出し失敗: " + id);
+                }
+            }
+            Debug.Log($"[StoryNewspaperCapture] 全{chapters.Length}章中 {ok}件の新聞スクショを保存しました: {outDir}");
         }
 
         [MenuItem("Yurube/ストーリー/新聞をすぐ見る/序章（おにぎり）")]

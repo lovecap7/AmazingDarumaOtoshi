@@ -3561,5 +3561,120 @@ namespace Yurube.Story
             }
             group.alpha = to;
         }
+
+#if UNITY_EDITOR
+        // エディタ専用：だるま新聞を本編と同じレイアウト・写真撮影・シェーダーで 1920x1080 PNG にレンダリングする
+        public static bool CaptureNewspaperToPng(StoryNewspaper paper, string outputPngPath, int width = 1920, int height = 1080)
+        {
+            if (paper == null || string.IsNullOrEmpty(paper.headline) || string.IsNullOrEmpty(outputPngPath))
+                return false;
+
+            const int uiCaptureLayer = 31;
+            var hostGo = new GameObject("NewspaperScreenshotHost");
+            var runner = hostGo.AddComponent<DialogueRunner>();
+            var camGo = new GameObject("NewspaperScreenshotCamera");
+            RenderTexture rt = null;
+            Texture2D tex = null;
+
+            try
+            {
+                runner.Build();
+                runner.ApplyNewspaperContent(paper);
+
+                if (runner.m_dim != null)
+                {
+                    runner.m_dim.color = new Color(0.04f, 0.02f, 0.01f, 0.82f);
+                    runner.m_dim.gameObject.SetActive(true);
+                }
+                if (runner.m_hintGroup != null) runner.m_hintGroup.gameObject.SetActive(false);
+                if (runner.m_newsPanel != null)
+                {
+                    runner.m_newsPanel.gameObject.SetActive(true);
+                    runner.m_newsPanel.anchoredPosition = Vector2.zero;
+                    runner.m_newsPanel.localScale = Vector3.one;
+                    runner.m_newsPanel.localRotation = Quaternion.identity;
+                }
+                if (runner.m_newsGroup != null) runner.m_newsGroup.alpha = 1f;
+                runner.SetNewspaperPartsAlpha(1f, 1f, 1f);
+
+                rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32)
+                {
+                    name = "NewsCaptureRT",
+                    antiAliasing = 2,
+                };
+                rt.Create();
+
+                var cam = camGo.AddComponent<Camera>();
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = new Color(0.05f, 0.04f, 0.03f, 1f);
+                cam.orthographic = true;
+                cam.orthographicSize = 5f;
+                cam.nearClipPlane = 0.1f;
+                cam.farClipPlane = 20f;
+                cam.cullingMask = 1 << uiCaptureLayer;
+                cam.targetTexture = rt;
+                cam.transform.position = new Vector3(4800f, 0f, -5f);
+                cam.transform.rotation = Quaternion.identity;
+
+                var canvas = runner.m_root != null ? runner.m_root.GetComponent<Canvas>() : null;
+                if (canvas != null)
+                {
+                    canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                    canvas.worldCamera = cam;
+                    canvas.planeDistance = 2f;
+                    SetLayerRecursiveEditor(canvas.gameObject, uiCaptureLayer);
+                }
+
+                Canvas.ForceUpdateCanvases();
+                if (runner.m_newsHeadline != null) runner.m_newsHeadline.ForceMeshUpdate(true, true);
+                if (runner.m_newsSubhead != null) runner.m_newsSubhead.ForceMeshUpdate(true, true);
+                if (runner.m_newsBody != null) runner.m_newsBody.ForceMeshUpdate(true, true);
+                if (runner.m_newsSubHeader != null) runner.m_newsSubHeader.ForceMeshUpdate(true, true);
+                if (runner.m_newsSubBody != null) runner.m_newsSubBody.ForceMeshUpdate(true, true);
+                if (runner.m_newsCaption != null) runner.m_newsCaption.ForceMeshUpdate(true, true);
+                Canvas.ForceUpdateCanvases();
+
+                cam.Render();
+
+                var prevActive = RenderTexture.active;
+                RenderTexture.active = rt;
+                tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
+                tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                tex.Apply();
+                RenderTexture.active = prevActive;
+
+                string dir = System.IO.Path.GetDirectoryName(outputPngPath);
+                if (!string.IsNullOrEmpty(dir) && !System.IO.Directory.Exists(dir))
+                    System.IO.Directory.CreateDirectory(dir);
+                System.IO.File.WriteAllBytes(outputPngPath, tex.EncodeToPNG());
+                return true;
+            }
+            finally
+            {
+                if (tex != null) DestroyImmediate(tex);
+                if (rt != null) { rt.Release(); DestroyImmediate(rt); }
+                if (camGo != null) DestroyImmediate(camGo);
+                if (runner != null)
+                {
+                    if (runner.m_newsPhotoRt != null)
+                    {
+                        StoryNewspaperPhoto.Release(runner.m_newsPhotoRt);
+                        runner.m_newsPhotoRt = null;
+                    }
+                    if (runner.m_root != null) DestroyImmediate(runner.m_root.gameObject);
+                }
+                if (hostGo != null) DestroyImmediate(hostGo);
+            }
+        }
+
+        static void SetLayerRecursiveEditor(GameObject go, int layer)
+        {
+            if (go == null) return;
+            go.layer = layer;
+            var t = go.transform;
+            for (int i = 0; i < t.childCount; i++)
+                SetLayerRecursiveEditor(t.GetChild(i).gameObject, layer);
+        }
+#endif
     }
 }

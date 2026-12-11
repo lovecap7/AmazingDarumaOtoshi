@@ -18,9 +18,34 @@
     "cpuBlockLimit": 0
   },
   "cpu": [
-    { "character": "iwadaru", "level": 3, "stocks": 2 },
-    { "character": "hebidaru", "level": 3, "stocks": 2 },
-    { "character": "aodaru", "level": 2, "stocks": 2, "displayName": "他校選手" }
+    {
+      "character": "iwadaru",
+      "level": 3,
+      "stocks": 2,
+      "aggressionScale": 1.10,
+      "dodgeScale": 1.10
+    },
+    {
+      "character": "hebidaru",
+      "level": 3,
+      "stocks": 2,
+      "aggressionScale": 1.12,
+      "dodgeScale": 1.25,
+      "shotIntervalScale": 0.90
+    },
+    {
+      "character": "aodaru",
+      "level": 1,
+      "stocks": 1,
+      "displayName": "他校選手",
+      "maxBlocks": 4,
+      "collectUntil": 4,
+      "collectScoreScale": 0.65,
+      "aggressionScale": 0.65,
+      "dodgeScale": 0.4,
+      "fleeScale": 0.65,
+      "thinkIntervalScale": 1.35
+    }
   ],
   "speakers": [
     { "id": "akadaru", "name": "あつだる", "color": "#E8544B" },
@@ -30,6 +55,38 @@
     { "id": "iwadaru", "name": "いわだる", "color": "#80786B" },
     { "id": "hebidaru", "name": "へびだる", "color": "#6BBF45" },
     { "id": "daruking", "name": "だるきんぐ", "color": "#8C59B3" }
+  ],
+  "stageCast": [
+    {
+      "id": "akadaru",
+      "hasPose": true,
+      "position": { "x": -1.75, "y": 0.0, "z": 0.15 },
+      "yaw": 122.0,
+      "hasCamera": true,
+      "camPos": { "x": 0.35, "y": 2.18, "z": -2.15 },
+      "camLookOffset": { "x": 0.0, "y": 1.65, "z": 0.0 },
+      "fov": 35.0
+    },
+    {
+      "id": "iwadaru",
+      "hasPose": true,
+      "position": { "x": 1.45, "y": 0.0, "z": 1.15 },
+      "yaw": -132.0,
+      "hasCamera": true,
+      "camPos": { "x": -0.25, "y": 2.20, "z": -1.65 },
+      "camLookOffset": { "x": 0.0, "y": 1.65, "z": 0.0 },
+      "fov": 35.0
+    },
+    {
+      "id": "hebidaru",
+      "hasPose": true,
+      "position": { "x": 2.05, "y": 0.0, "z": -0.85 },
+      "yaw": -118.0,
+      "hasCamera": true,
+      "camPos": { "x": -0.10, "y": 2.18, "z": -2.85 },
+      "camLookOffset": { "x": 0.0, "y": 1.65, "z": 0.0 },
+      "fov": 35.0
+    }
   ],
   "cutscene": {
     "type": "ch4_final",
@@ -43,46 +100,85 @@
   },
   "before": [
     { "speaker": "", "direction": true, "shot": "S_FINAL_WIDE", "text": "全国大会決勝の舞台。観客席にはだるげんき・だるクール・ちえだる。最上段の貴賓席には主催者だるきんぐが座っている。" },
-    { "speaker": "iwadaru", "text": "ガハハ！ 約束通り、敗者復活から這い上がったぞ、七転の主将！" },
-    { "speaker": "hebidaru", "text": "ボクもいるよ。……この決勝を制した者だけが、貴賓席の『王』と一騎打ちする権利を得る" },
-    { "speaker": "akadaru", "text": "ああ。お前たちを倒して優勝し、必ずあの男の目の前に立つ！" },
+    { "speaker": "iwadaru", "lookTarget": "akadaru", "text": "ガハハ！ 約束通り、敗者復活から這い上がったぞ、七転の主将！" },
+    { "speaker": "hebidaru", "lookTarget": "akadaru", "text": "ボクもいるよ。……この決勝を制した者だけが、貴賓席の『王』と一騎打ちする権利を得る" },
+    { "speaker": "akadaru", "lookTarget": "iwadaru", "text": "ああ。お前たちを倒して優勝し、必ずあの男の目の前に立つ！" },
     { "speaker": "daruking", "shot": "S_DARUKING_VIP", "text": "ほう……勝ち上がって見せよ、若き挑戦者どもよ" },
     { "speaker": "midaru", "shot": "S_AUDIENCE_MIDARU", "text": "いわだるの突進とへびだるの曲がる弾の同時対処です。落ち着いて打ち返しと連鎖を使いましょう！" }
   ],
   "tutorial": [],
   "matchStart": [],
   "matchStartNotice": "全国大会 決勝、開始！",
+  "cpuTaunts": [
+    { "speaker": "iwadaru", "text": "ガハハ！ 決勝の壁は分厚いぞ！" },
+    { "speaker": "hebidaru", "text": "ふふ、両方いっぺんに見切れるかな？" }
+  ],
+  "outLines": [
+    {
+      "character": "iwadaru",
+      "triggerAlways": true,
+      "climaxZoom": true,
+      "climaxSlowScale": 0.3,
+      "climaxSlowSeconds": 1.15,
+      "climaxZoomDistance": 7.5,
+      "climaxZoomFov": 25.0,
+      "lines": [
+        { "speaker": "iwadaru", "text": "ぐぬぅっ……！ 壁を越えたか！" }
+      ]
+    },
+    {
+      "character": "hebidaru",
+      "triggerAlways": true,
+      "climaxZoom": true,
+      "climaxSlowScale": 0.3,
+      "climaxSlowSeconds": 1.15,
+      "climaxZoomDistance": 7.5,
+      "climaxZoomFov": 25.0,
+      "lines": [
+        { "speaker": "hebidaru", "text": "……まっすぐすぎるよ、あつだる" }
+      ]
+    }
+  ],
   "specialEvent": {
     "enabled": true,
     "trigger": "lowStock",
     "stockThreshold": 1,
     "timeFallback": false,
     "timeSeconds": 90,
-    "pause": false,
+    "pause": true,
     "prompt": "{btn:Special}で必殺技！",
     "promptSeconds": 10,
     "replayAssist": true,
-    "lines": []
+    "lines": [
+      { "speaker": "midaru", "text": "あつだる先輩、ストックが残り1です！ ゲージが最大になりました！" },
+      { "speaker": "akadaru", "text": "ここで終わるわけにはいかねえ……！ 一撃入魂だ！" }
+    ]
   },
   "defeat": [
     { "speaker": "iwadaru", "text": "ガハハ！ 決勝の壁は厚いぞ！" },
     { "speaker": "akadaru", "text": "……まだだ、ここで終わるか！" }
   ],
+  "afterMood": "bright",
   "after": [
-    { "speaker": "iwadaru", "text": "ぐぬぅ……また壁を越えたか！ ……オレ様の煽りはここまでだ。あとはお前が決めろ！" },
-    { "speaker": "hebidaru", "text": "……見事だよ、あつだる。ボクは客席で見届けるよ。キミが何を選ぶのかをね" },
+    { "speaker": "iwadaru", "lookTarget": "akadaru", "text": "ぐぬぅ……また壁を越えたか！ ……オレ様の煽りはここまでだ。あとはお前が決めろ！" },
+    { "speaker": "hebidaru", "lookTarget": "akadaru", "text": "……見事だよ、あつだる。ボクは客席で見届けるよ。キミが何を選ぶのかをね" },
     { "speaker": "", "direction": true, "shot": "S_FINAL_WIDE", "se": "cheer", "text": "あつだるが決勝戦を制し、全国優勝が決定！ 会場に大歓声が響き渡る。" },
     { "speaker": "kidaru", "shot": "S_AUDIENCE_KIDARU", "text": "やったーー！！ あつせんぱい、全国制覇ですーー！！" },
     { "speaker": "", "direction": true, "shot": "S_DARUKING_DESCEND", "cue": "daruking_descend", "se": "cheer_fade", "text": "歓声の中、貴賓席の扉が開き、主催者だるきんぐが静かに階段を降りて舞台へ立つ。会場の空気が一変する。" },
     { "speaker": "daruking", "shot": "S_DARUKING_STAGE", "text": "見事だ、七転高校主将あつだる。全国優勝の栄誉と、余への挑戦権を認めよう" },
-    { "speaker": "akadaru", "text": "……やっと、ここまで来たぞ、だるきんぐ……！" }
+    { "speaker": "akadaru", "lookTarget": "camera", "text": "……やっと、ここまで来たぞ、だるきんぐ……！" }
   ],
   "newspaper": {
     "header": "だるま新聞",
-    "headline": "七転高校あつだる、悲願の全国優勝！ いよいよ主催者だるきんぐとの王座決定戦へ！",
+    "isGogai": false,
+    "headline": "七転高校あつだる、\n悲願の全国優勝！",
+    "subhead": "いよいよ主催者だるきんぐとの王座決定戦へ",
     "body": "全国大会決勝。七転高校だるま落とし部の主将あつだるが、敗者復活から勝ち上がった巌高校と蛇ノ目学園を下し、全国制覇を成し遂げた。優勝者には、主催者だるきんぐとの王座決定戦への挑戦権が与えられる。",
     "image": "",
-    "art": "prologue",
-    "caption": "全国大会 決勝 七転高校だるま落とし部"
+    "art": "",
+    "photoShot": { "preset": "ch4_national_champions", "character": "akadaru", "prop": "hammer" },
+    "caption": "全国大会 決勝 七転高校だるま落とし部",
+    "columnTitle": "絶対王者・だるきんぐが舞台へ",
+    "columnBody": "決勝直後、貴賓席から主催者だるきんぐが降臨。新王者あつだるとの一騎打ち『王座決定戦』を宣言した。"
   }
 }

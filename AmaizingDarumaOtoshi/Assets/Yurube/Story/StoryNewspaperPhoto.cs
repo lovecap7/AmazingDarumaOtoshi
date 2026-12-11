@@ -11,6 +11,9 @@ namespace Yurube.Story
     //  ・プロローグ "prelude_hammer_spotlight"：暗い舞台床に部室の年季入り古い槌1本＋スポットライト（背景黒・人物なし）
     //  ・第1章 "akadaru_victory_closeup"：暗い背景にあつだるの顔アップ＋画面端にハンマーの一部（試合後の精悍な眼差し）
     //  ・第2章 "ch2_akadaru_hebidaru"：全国大会準々決勝、暗い背景に手前のあつだる＋ハンマーと右奥のへびだる（元チームメイト対決）
+    //  ・第3章 "ch3_semifinal_after"：全国大会準決勝・同校対決後、静かに前を見据える真顔のあつだると背後に並ぶ七転高校の仲間3人
+    //  ・第4章 "ch4_national_champions"：全国大会優勝を果たした七転高校だるま落とし部4人の記念ショット
+    //  ・最終章 "final_new_tournament"：新生王冠大会開幕、あつだるを中心に七転高校の仲間といわだる・へびだる全6人＋父の古い槌
     public static class StoryNewspaperPhoto
     {
         const int PhotoLayer = 30;
@@ -90,6 +93,24 @@ namespace Yurube.Story
                 defaultFov = 35f;
                 BuildCh2QuarterfinalDuelScene(studio.transform, ownedObjects, out camPos, out lookPos, out focusWorldLocal);
             }
+            else if (preset == "ch3_semifinal_after")
+            {
+                cam.backgroundColor = new Color(0.05f, 0.048f, 0.055f, 1f);
+                defaultFov = 36f;
+                BuildCh3SemifinalAfterScene(studio.transform, ownedObjects, out camPos, out lookPos, out focusWorldLocal);
+            }
+            else if (preset == "ch4_national_champions")
+            {
+                cam.backgroundColor = new Color(0.075f, 0.07f, 0.065f, 1f);
+                defaultFov = 37f;
+                BuildCh4NationalChampionsScene(studio.transform, ownedObjects, out camPos, out lookPos, out focusWorldLocal);
+            }
+            else if (preset == "final_new_tournament")
+            {
+                cam.backgroundColor = new Color(0.07f, 0.065f, 0.06f, 1f);
+                defaultFov = 38f;
+                BuildFinalNewTournamentScene(studio.transform, ownedObjects, out camPos, out lookPos, out focusWorldLocal);
+            }
             else
             {
                 cam.backgroundColor = new Color(0.24f, 0.21f, 0.18f, 1f);
@@ -113,10 +134,10 @@ namespace Yurube.Story
             cam.targetTexture = null;
             RenderTexture.active = null;
 
-            Object.Destroy(studio);
+            DestroySafe(studio);
             foreach (var obj in ownedObjects)
             {
-                if (obj != null) Object.Destroy(obj);
+                DestroySafe(obj);
             }
 
             return rt;
@@ -126,7 +147,14 @@ namespace Yurube.Story
         {
             if (rt == null) return;
             rt.Release();
-            Object.Destroy(rt);
+            DestroySafe(rt);
+        }
+
+        static void DestroySafe(Object obj)
+        {
+            if (obj == null) return;
+            if (Application.isPlaying) Object.Destroy(obj);
+            else Object.DestroyImmediate(obj);
         }
 
         static void SetLayerRecursive(GameObject go, int layer)
@@ -326,34 +354,234 @@ namespace Yurube.Story
                 hebiHead.localRotation = Quaternion.Euler(2f, -6f, 0f);
             }
 
-            // あつだるの脇〜手前にハンマーを斜めに構えて「まっすぐな一撃」を表現
+            // あつだるの脇〜手前にハンマーを構えて「まっすぐな一撃」を表現（へびだるの顔・首元に被らない位置）
             var akaData = FindCharacterData("akadaru");
             GameObject hammerSrc = akaData != null ? (akaData.HammerFor(DarumaColor.Wood) ?? GameModelSettings.HammerModel) : GameModelSettings.HammerModel;
             Transform hammer = hammerSrc != null ? ToyKit.CreateHammerModel("HammerModelHead", hammerSrc) : null;
             if (hammer != null)
             {
                 hammer.SetParent(root, false);
-                hammer.localPosition = new Vector3(-0.04f, 0.78f, 0.22f);
-                hammer.localRotation = Quaternion.Euler(-48f, -24f, 16f);
-                float scale = 1.10f / ToyKit.HammerLength;
+                hammer.localPosition = new Vector3(0.08f, 0.42f, 0.36f);
+                hammer.localRotation = Quaternion.Euler(-42f, -28f, 18f);
+                float scale = 1.05f / ToyKit.HammerLength;
                 hammer.localScale = Vector3.one * scale;
             }
             else
             {
-                var fallbackHammer = BuildOldHammerProp(root, new Vector3(-0.04f, 1.35f, 0.22f), owned);
+                var fallbackHammer = BuildOldHammerProp(root, new Vector3(0.08f, 1.15f, 0.36f), owned);
                 fallbackHammer.localRotation = Quaternion.Euler(-34f, -30f, 40f);
-                fallbackHammer.localScale = Vector3.one * 0.90f;
+                fallbackHammer.localScale = Vector3.one * 0.88f;
             }
 
-            // あつだるを主光で明るく浮かび上がらせ、右奥のへびだるも輪郭がくっきり見える照明
-            AddStudioPointLight(root, "AkaKeyLight", new Vector3(1.15f, 2.75f, 1.85f), new Color(1f, 0.96f, 0.88f), 15.5f, 5.8f);
-            AddStudioPointLight(root, "AkaRimLight", new Vector3(0.95f, 2.85f, -1.25f), new Color(1f, 0.95f, 0.88f), 10.5f, 4.4f);
-            AddStudioPointLight(root, "HebiKeyLight", new Vector3(-1.20f, 2.65f, 1.30f), new Color(0.92f, 0.94f, 0.98f), 11.5f, 5.6f);
-            AddStudioPointLight(root, "HebiRimLight", new Vector3(-1.10f, 2.80f, -1.75f), new Color(0.96f, 0.94f, 0.90f), 10.0f, 4.4f);
+            // あつだるを主光で浮かび上がらせつつ白飛びを抑え、右奥のへびだるも輪郭がくっきり見える照明
+            AddStudioPointLight(root, "AkaKeyLight", new Vector3(1.25f, 2.85f, 2.05f), new Color(1f, 0.96f, 0.88f), 11.5f, 6.0f);
+            AddStudioPointLight(root, "AkaRimLight", new Vector3(0.95f, 2.85f, -1.25f), new Color(1f, 0.95f, 0.88f), 8.5f, 4.4f);
+            AddStudioPointLight(root, "HebiKeyLight", new Vector3(-1.25f, 2.65f, 1.45f), new Color(0.92f, 0.94f, 0.98f), 9.5f, 5.8f);
+            AddStudioPointLight(root, "HebiRimLight", new Vector3(-1.10f, 2.80f, -1.75f), new Color(0.96f, 0.94f, 0.90f), 8.5f, 4.4f);
 
             camPos = new Vector3(0.0f, 2.00f, 2.55f);
             lookPos = new Vector3(0.0f, 1.74f, -0.25f);
             focusPos = new Vector3(0.46f, 1.95f, -0.05f);
+        }
+
+        // 第3章：「全国大会 準決勝・同校対決」静かに前を見据える真顔のあつだると、背後で見守る仲間3人
+        static void BuildCh3SemifinalAfterScene(Transform root, List<Object> owned, out Vector3 camPos, out Vector3 lookPos, out Vector3 focusPos)
+        {
+            var bgMat = ToyKit.Lit(new Color(0.05f, 0.048f, 0.055f), 0.02f);
+            owned.Add(bgMat);
+
+            var backWall = ToyKit.Primitive(PrimitiveType.Cube, "StudioWall", root);
+            backWall.localPosition = new Vector3(0f, 2.2f, -5.2f);
+            backWall.localScale = new Vector3(14f, 8f, 0.2f);
+            backWall.GetComponent<Renderer>().sharedMaterial = bgMat;
+
+            var floor = ToyKit.Primitive(PrimitiveType.Cube, "StudioFloor", root);
+            floor.localPosition = new Vector3(0f, -0.05f, -1.2f);
+            floor.localScale = new Vector3(14f, 0.1f, 11f);
+            floor.GetComponent<Renderer>().sharedMaterial = bgMat;
+
+            // 手前中央やや左寄り（+X側）：静かに前を見据えるあつだる（真顔テクスチャ適用）
+            SpawnVisualCharacter("akadaru", root, new Vector3(0.32f, 0f, 0.14f), -10f, 3,
+                Nakahira.TumikiColor.Red, new Color(0.85f, 0.22f, 0.18f), owned, out var akaHead);
+            ApplySeriousAkadaruTexture(akaHead, owned);
+            if (akaHead != null) akaHead.localRotation = Quaternion.Euler(2f, 4f, 0f);
+
+            // 背後（奥側）：同校対決を戦い抜いた仲間3人（あつだると顔が重ならない左右バランス）
+            SpawnVisualCharacter("aodaru", root, new Vector3(-0.48f, 0f, -0.98f), 10f, 3,
+                Nakahira.TumikiColor.Blue, new Color(0.20f, 0.42f, 0.85f), owned, out var aoHead);
+            if (aoHead != null) aoHead.localRotation = Quaternion.Euler(2f, -4f, 0f);
+
+            SpawnVisualCharacter("midaru", root, new Vector3(-1.32f, 0f, -0.68f), 18f, 2,
+                Nakahira.TumikiColor.Green, new Color(0.28f, 0.62f, 0.32f), owned, out var miHead);
+            if (miHead != null) miHead.localRotation = Quaternion.Euler(2f, -8f, 0f);
+
+            SpawnVisualCharacter("kidaru", root, new Vector3(1.42f, 0f, -0.78f), -18f, 2,
+                Nakahira.TumikiColor.Yellow, new Color(0.95f, 0.78f, 0.18f), owned, out var kiHead);
+            if (kiHead != null) kiHead.localRotation = Quaternion.Euler(2f, 8f, 0f);
+
+            // 手前下部に控えめなハンマー（ちえだるの顔に被らない低い位置）
+            var akaData = FindCharacterData("akadaru");
+            GameObject hammerSrc = akaData != null ? (akaData.HammerFor(DarumaColor.Wood) ?? GameModelSettings.HammerModel) : GameModelSettings.HammerModel;
+            Transform hammer = hammerSrc != null ? ToyKit.CreateHammerModel("HammerModelHead", hammerSrc) : null;
+            if (hammer != null)
+            {
+                hammer.SetParent(root, false);
+                hammer.localPosition = new Vector3(-0.22f, 0.32f, 0.56f);
+                hammer.localRotation = Quaternion.Euler(-46f, -22f, 16f);
+                hammer.localScale = Vector3.one * (0.98f / ToyKit.HammerLength);
+            }
+
+            AddStudioPointLight(root, "AkaKeyLight", new Vector3(1.20f, 2.95f, 2.25f), new Color(1f, 0.96f, 0.88f), 12.5f, 6.6f);
+            AddStudioPointLight(root, "AkaRimLight", new Vector3(0.95f, 2.95f, -1.10f), new Color(1f, 0.95f, 0.88f), 8.5f, 4.6f);
+            AddStudioPointLight(root, "TeamFillLight", new Vector3(-1.55f, 2.75f, 1.55f), new Color(0.92f, 0.94f, 1.0f), 10.5f, 6.5f);
+            AddStudioPointLight(root, "TeamRimLight", new Vector3(-0.45f, 3.00f, -2.35f), new Color(0.96f, 0.95f, 0.92f), 11.0f, 5.6f);
+
+            camPos = new Vector3(0.05f, 2.04f, 3.25f);
+            lookPos = new Vector3(0.05f, 1.64f, -0.30f);
+            focusPos = new Vector3(0.32f, 1.95f, 0.14f);
+        }
+
+        // 第4章：「全国大会 決勝・悲願の全国優勝」七転高校だるま落とし部4人の記念ショット
+        static void BuildCh4NationalChampionsScene(Transform root, List<Object> owned, out Vector3 camPos, out Vector3 lookPos, out Vector3 focusPos)
+        {
+            var bgMat = ToyKit.Lit(new Color(0.08f, 0.075f, 0.07f), 0.03f);
+            owned.Add(bgMat);
+
+            var backWall = ToyKit.Primitive(PrimitiveType.Cube, "StudioWall", root);
+            backWall.localPosition = new Vector3(0f, 2.2f, -5.2f);
+            backWall.localScale = new Vector3(16f, 9f, 0.2f);
+            backWall.GetComponent<Renderer>().sharedMaterial = bgMat;
+
+            var floor = ToyKit.Primitive(PrimitiveType.Cube, "StudioFloor", root);
+            floor.localPosition = new Vector3(0f, -0.05f, -1.0f);
+            floor.localScale = new Vector3(16f, 0.1f, 12f);
+            floor.GetComponent<Renderer>().sharedMaterial = bgMat;
+
+            // 中央手前：全国優勝の主将あつだる（通常の晴れやかな顔）
+            SpawnVisualCharacter("akadaru", root, new Vector3(-0.08f, 0f, 0.22f), -3f, 3,
+                Nakahira.TumikiColor.Red, new Color(0.85f, 0.22f, 0.18f), owned, out var akaHead);
+            if (akaHead != null) akaHead.localRotation = Quaternion.Euler(1f, 2f, 0f);
+
+            // 左側（+X側）：だるクール（後列左）とだるげんき（手前左・2段で段差）
+            SpawnVisualCharacter("aodaru", root, new Vector3(0.68f, 0f, -0.62f), -10f, 4,
+                Nakahira.TumikiColor.Blue, new Color(0.20f, 0.42f, 0.85f), owned, out var aoHead);
+            if (aoHead != null) aoHead.localRotation = Quaternion.Euler(2f, 4f, 0f);
+
+            SpawnVisualCharacter("kidaru", root, new Vector3(1.38f, 0f, -0.08f), -16f, 2,
+                Nakahira.TumikiColor.Yellow, new Color(0.95f, 0.78f, 0.18f), owned, out var kiHead);
+            if (kiHead != null) kiHead.localRotation = Quaternion.Euler(-2f, 6f, -3f);
+
+            // 右側（-X側）：ちえだる（後列右）
+            SpawnVisualCharacter("midaru", root, new Vector3(-1.12f, 0f, -0.28f), 14f, 3,
+                Nakahira.TumikiColor.Green, new Color(0.28f, 0.62f, 0.32f), owned, out var miHead);
+            if (miHead != null) miHead.localRotation = Quaternion.Euler(2f, -6f, 0f);
+
+            // あつだるの右下手前にハンマーを控えめに構える（ちえだるの顔・胸に被らない位置）
+            var akaData = FindCharacterData("akadaru");
+            GameObject hammerSrc = akaData != null ? (akaData.HammerFor(DarumaColor.Wood) ?? GameModelSettings.HammerModel) : GameModelSettings.HammerModel;
+            Transform hammer = hammerSrc != null ? ToyKit.CreateHammerModel("HammerModelHead", hammerSrc) : null;
+            if (hammer != null)
+            {
+                hammer.SetParent(root, false);
+                hammer.localPosition = new Vector3(-0.62f, 0.40f, 0.58f);
+                hammer.localRotation = Quaternion.Euler(-44f, -20f, 18f);
+                hammer.localScale = Vector3.one * (1.04f / ToyKit.HammerLength);
+            }
+
+            // 白飛びを抑えて4人の表情と陰影がくっきり出る報道写真ライティング
+            AddStudioPointLight(root, "MainKey", new Vector3(0.95f, 3.35f, 2.75f), new Color(1f, 0.96f, 0.88f), 12.5f, 8.2f);
+            AddStudioPointLight(root, "SubFill", new Vector3(-1.65f, 2.75f, 2.55f), new Color(0.95f, 0.96f, 1.0f), 9.5f, 7.8f);
+            AddStudioPointLight(root, "BackRimL", new Vector3(1.55f, 3.25f, -1.85f), new Color(1f, 0.95f, 0.86f), 11.5f, 6.2f);
+            AddStudioPointLight(root, "BackRimR", new Vector3(-1.55f, 3.20f, -1.75f), new Color(1f, 0.95f, 0.88f), 11.0f, 6.2f);
+
+            camPos = new Vector3(0.14f, 2.08f, 3.55f);
+            lookPos = new Vector3(0.14f, 1.72f, -0.15f);
+            focusPos = new Vector3(-0.08f, 1.95f, 0.22f);
+        }
+
+        // 最終章：「新生王冠大会 開幕」新王者あつだるを中心に仲間＆ライバル全6人集合＋前面に父の古い槌
+        static void BuildFinalNewTournamentScene(Transform root, List<Object> owned, out Vector3 camPos, out Vector3 lookPos, out Vector3 focusPos)
+        {
+            var bgMat = ToyKit.Lit(new Color(0.07f, 0.065f, 0.06f), 0.03f);
+            var standMat = ToyKit.Lit(new Color(0.32f, 0.22f, 0.14f), 0.18f);
+            owned.Add(bgMat);
+            owned.Add(standMat);
+
+            var backWall = ToyKit.Primitive(PrimitiveType.Cube, "StudioWall", root);
+            backWall.localPosition = new Vector3(0f, 2.5f, -5.8f);
+            backWall.localScale = new Vector3(18f, 10f, 0.2f);
+            backWall.GetComponent<Renderer>().sharedMaterial = bgMat;
+
+            var floor = ToyKit.Primitive(PrimitiveType.Cube, "StudioFloor", root);
+            floor.localPosition = new Vector3(0f, -0.05f, -1.0f);
+            floor.localScale = new Vector3(18f, 0.1f, 14f);
+            floor.GetComponent<Renderer>().sharedMaterial = bgMat;
+
+            // 前列中央：新王者あつだる（3段）
+            SpawnVisualCharacter("akadaru", root, new Vector3(0.0f, 0f, 0.14f), 0f, 3,
+                Nakahira.TumikiColor.Red, new Color(0.85f, 0.22f, 0.18f), owned, out var akaHead);
+            if (akaHead != null) akaHead.localRotation = Quaternion.Euler(1f, 0f, 0f);
+
+            // 前列左（+X側）：だるげんき（2段）
+            SpawnVisualCharacter("kidaru", root, new Vector3(1.16f, 0f, -0.04f), -14f, 2,
+                Nakahira.TumikiColor.Yellow, new Color(0.95f, 0.78f, 0.18f), owned, out var kiHead);
+            if (kiHead != null) kiHead.localRotation = Quaternion.Euler(-2f, 6f, -3f);
+
+            // 前列右（-X側）：ちえだる（2段）
+            SpawnVisualCharacter("midaru", root, new Vector3(-1.16f, 0f, -0.04f), 14f, 2,
+                Nakahira.TumikiColor.Green, new Color(0.28f, 0.62f, 0.32f), owned, out var miHead);
+            if (miHead != null) miHead.localRotation = Quaternion.Euler(2f, -6f, 0f);
+
+            // 後列左奥：いわだる（4段）
+            SpawnVisualCharacter("iwadaru", root, new Vector3(1.86f, 0f, -1.05f), -20f, 4,
+                Nakahira.TumikiColor.Red, new Color(0.54f, 0.56f, 0.59f), owned, out var iwaHead);
+            if (iwaHead != null) iwaHead.localRotation = Quaternion.Euler(2f, 8f, 0f);
+
+            // 後列中央左奥：だるクール（4段）
+            SpawnVisualCharacter("aodaru", root, new Vector3(0.64f, 0f, -1.18f), -8f, 4,
+                Nakahira.TumikiColor.Blue, new Color(0.20f, 0.42f, 0.85f), owned, out var aoHead);
+            if (aoHead != null) aoHead.localRotation = Quaternion.Euler(2f, 4f, 0f);
+
+            // 後列中央右奥：へびだる（4段）
+            SpawnVisualCharacter("hebidaru", root, new Vector3(-0.78f, 0f, -1.18f), 10f, 4,
+                Nakahira.TumikiColor.Blue, new Color(0.25f, 0.58f, 0.55f), owned, out var hebiHead);
+            if (hebiHead != null) hebiHead.localRotation = Quaternion.Euler(2f, -4f, 0f);
+
+            // 前面中央〜やや右寄りの木製展示台の上に、プロローグと対になる「父の古い槌」を全体が見えるように飾る
+            var stand = ToyKit.Primitive(PrimitiveType.Cube, "HammerStand", root);
+            stand.localPosition = new Vector3(-0.04f, 0.96f, 1.06f);
+            stand.localScale = new Vector3(1.65f, 0.10f, 0.52f);
+            stand.GetComponent<Renderer>().sharedMaterial = standMat;
+
+            var oldHammer = BuildOldHammerProp(root, new Vector3(-0.04f, 1.15f, 1.06f), owned);
+            oldHammer.localScale = Vector3.one * 1.08f;
+            oldHammer.localRotation = Quaternion.Euler(6f, 12f, 0f);
+
+            // 前列の白飛びを抑えつつ、6人全員の顔と古い槌がくっきり浮かび上がるバランス照明
+            AddStudioPointLight(root, "FinalKeyL", new Vector3(1.95f, 3.65f, 3.15f), new Color(1f, 0.96f, 0.88f), 13.0f, 9.8f);
+            AddStudioPointLight(root, "FinalKeyR", new Vector3(-1.95f, 3.55f, 3.05f), new Color(0.95f, 0.96f, 1.0f), 12.5f, 9.8f);
+            AddStudioPointLight(root, "FinalHammerKey", new Vector3(0.05f, 1.75f, 2.35f), new Color(1f, 0.95f, 0.84f), 5.2f, 4.2f);
+            AddStudioPointLight(root, "FinalRimL", new Vector3(2.25f, 3.60f, -2.50f), new Color(1f, 0.95f, 0.86f), 14.5f, 7.8f);
+            AddStudioPointLight(root, "FinalRimR", new Vector3(-2.05f, 3.60f, -2.50f), new Color(1f, 0.95f, 0.88f), 14.5f, 7.8f);
+
+            camPos = new Vector3(0.26f, 2.18f, 4.18f);
+            lookPos = new Vector3(0.26f, 1.74f, -0.35f);
+            focusPos = new Vector3(0.0f, 1.95f, 0.14f);
+        }
+
+        static void ApplySeriousAkadaruTexture(Transform head, List<Object> owned)
+        {
+            if (head == null) return;
+            var seriousTex = Resources.Load<Texture2D>("Story/akadaru_serious_BaseColor");
+            var headMr = head.GetComponent<MeshRenderer>();
+            if (seriousTex != null && headMr != null && headMr.sharedMaterial != null)
+            {
+                var seriousMat = new Material(headMr.sharedMaterial);
+                if (seriousMat.HasProperty("_BaseMap")) seriousMat.SetTexture("_BaseMap", seriousTex);
+                if (seriousMat.HasProperty("_MainTex")) seriousMat.SetTexture("_MainTex", seriousTex);
+                headMr.sharedMaterial = seriousMat;
+                owned.Add(seriousMat);
+            }
         }
 
         static void BuildGenericScene(Transform root, StoryNewspaperPhotoShot shot, List<Object> owned, out Vector3 camPos, out Vector3 lookPos, out Vector3 focusPos)
@@ -451,7 +679,7 @@ namespace Yurube.Story
                 {
                     var tmp = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                     mesh = tmp.GetComponent<MeshFilter>().sharedMesh;
-                    Object.Destroy(tmp);
+                    DestroySafe(tmp);
                 }
                 mf.sharedMesh = mesh;
                 mr.sharedMaterial = mat;
@@ -503,7 +731,7 @@ namespace Yurube.Story
             {
                 var tmp = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 headMf.sharedMesh = tmp.GetComponent<MeshFilter>().sharedMesh;
-                Object.Destroy(tmp);
+                DestroySafe(tmp);
                 var fMat = ToyKit.Lit(fallbackColor, 0.45f);
                 owned.Add(fMat);
                 headMr.sharedMaterial = fMat;
