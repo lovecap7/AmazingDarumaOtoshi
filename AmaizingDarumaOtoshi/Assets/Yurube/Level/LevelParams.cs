@@ -53,8 +53,13 @@ namespace Yurube
         [Min(0.02f)] public float perkZigzagInterval = 0.09f;
         [Tooltip("だるきんぐ：リーチを伸ばす割合")]
         [Min(0f)] public float perkReach = 0.1f;
-        [Tooltip("だるまおとし：移動速度をさらに上げる割合(2026-12-04 suehara。仮)")]
-        [Min(0f)] public float perkMoveSpeed = 0.05f;
+        // だるまおとしの2段抜き(2026-12-11 suehara。DarumaotoshiPassive)
+        [Tooltip("だるまおとし：2段抜きに必要なスタックの数（Lv2・Lv3・Lv4・Lv5）。ハンマーの直撃か、飛ばした積み木で敵の段を落とすと1つたまり、この数になった一撃が2段抜きになる")]
+        public int[] perkDoubleKnockStacks = { 4, 3, 3, 2 };
+        [Tooltip("だるまおとし：2段抜きの2段目で、首だけになった相手を脱落させるか（オフなら、首だけになったら2段目は出ない）")]
+        public bool perkDoubleKnockCanEliminate = true;
+        [Tooltip("だるまおとし：この段数以上積んでいる間は、スタックに関係なく、段を落とす一撃がいつも2段抜きになる（0 ならなし）")]
+        [Min(0)] public int perkDoubleKnockAlwaysStacked = 8;
 
         [Header("表示")]
         [Tooltip("頭の上に「Lv2」を出す")]

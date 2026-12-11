@@ -610,6 +610,7 @@ GameObject:
   - component: {fileID: 1611246128041429823}
   - component: {fileID: 2969019588849816715}
   - component: {fileID: 3873524063818670151}
+  - component: {fileID: 2274576417737624552}
   m_Layer: 0
   m_Name: Darumaotoshi
   m_TagString: Untagged
@@ -748,6 +749,24 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Yurube.DarumaotoshiSpecial
   m_specialName: "\u3060\u308B\u307E\u75BE\u8D70"
   m_duration: 6
-  m_speedMultiplier: 1.6
-  m_cutInColor: {r: 0.97, g: 0.82, b: 0.24, a: 1}
+  m_toEdgeSpeed: 25
+  m_dashSpeed: 30
+  m_hitRadius: 1
+  m_edgeMargin: 0.6
+  m_cpuAimDelay: 0.35
+  m_color: {r: 0.97, g: 0.82, b: 0.24, a: 1}
   m_logSpecial: 1
+--- !u!114 &2274576417737624552
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9069936943766670842}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c9859483239b374f8aab7836ed26f86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Yurube.DarumaotoshiPassive
+  m_color: {r: 0.97, g: 0.82, b: 0.24, a: 1}
+  m_log: 1

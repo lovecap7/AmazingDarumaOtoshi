@@ -30,5 +30,7 @@ MonoBehaviour:
   perkZigzagAnglePerLevel: 13
   perkZigzagInterval: 0.18
   perkReach: 0.1
-  perkMoveSpeed: 0.05
+  perkDoubleKnockStacks: 04000000030000000300000002000000i
+  perkDoubleKnockCanEliminate: 1
+  perkDoubleKnockAlwaysStacked: 8
   showLevel: 1

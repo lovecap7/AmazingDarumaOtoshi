@@ -1,38 +1,71 @@
+using System.Collections.Generic;
 using Nakahira;
 using UnityEngine;
 
 namespace Yurube
 {
-    // だるまおとしの必殺技(2026-12-04 suehara。仮)
-    // ・発動すると、効果時間のあいだ移動速度が上がる
-    // ・速くなっている間は足もとに残像の線(TrailRenderer)を引く
-    // 速さを掛けるのはホストだけ(ネット対戦のクライアントはカットインと線だけ)
-    [DefaultExecutionOrder(-100)]   // DarumaCharacter の FixedUpdate より先に速度の倍率を渡す
+    // だるまおとしの必殺技「だるま疾走」(2026-12-11 suehara)
+    //  1. 発動すると、一番近いステージ端へ移動する
+    //  2. 端で止まり、スティックで向きを狙ってハンマー(または必殺技)ボタンで発射。反対側のステージ端まで高速で突っ切る
+    //  3. 突っ切っている間に触れた敵は、ハンマーで殴られたときと同じく最下段を1段落とされる(首だけなら脱落)。1回の突進で同じ敵には1回だけ
+    //  4. 効果時間のあいだは、端から何度でも突進できる。効果時間中は無敵(体を物理から外して動かす)
+    // ステージ端 = 同じ高さの足場が切れる所・壁の手前。CPU は端に着いたら一番近い敵の方へ自動で撃つ
+    // 動きと当たり判定はホストだけ(ネット対戦のクライアントはカットインと線だけ)
     [RequireComponent(typeof(DarumaCharacter))]
     public class DarumaotoshiSpecial : MonoBehaviour, ISpecialAbility, INetSpecial
     {
-        [Header("必殺技(仮)")]
+        [Header("必殺技")]
         [Tooltip("技名(カットインに出す)")]
         [SerializeField] string m_specialName = "だるま疾走";
-        [Tooltip("効果時間(秒)")]
+        [Tooltip("効果時間(秒)。この間、端から何度でも突進できる")]
         [SerializeField] float m_duration = 6.0f;
-        [Tooltip("移動速度の倍率")]
-        [SerializeField] float m_speedMultiplier = 1.6f;
-        [SerializeField] Color m_cutInColor = new Color(0.97f, 0.82f, 0.24f);
-        [Tooltip("発動をConsoleに出す(テスト用)")]
+        [Tooltip("最初に一番近い端へ移動する速さ(m/秒)")]
+        [SerializeField] float m_toEdgeSpeed = 25.0f;
+        [Tooltip("突進の速さ(m/秒)")]
+        [SerializeField] float m_dashSpeed = 30.0f;
+        [Tooltip("突進の当たり判定の半径(m。体の中心から)")]
+        [SerializeField] float m_hitRadius = 1.0f;
+        [Tooltip("足場の端から残す幅(m)")]
+        [SerializeField] float m_edgeMargin = 0.6f;
+        [Tooltip("CPU: 端に着いてから撃つまでの時間(秒)")]
+        [SerializeField] float m_cpuAimDelay = 0.35f;
+        [SerializeField] Color m_color = new Color(0.97f, 0.82f, 0.24f);
+        [Tooltip("発動・命中をConsoleに出す(テスト用)")]
         [SerializeField] bool m_logSpecial = true;
 
+        enum State { Idle, ToEdge, Aim, Dash }
+
         const int kNetActivate = 0;
-        static Material s_trailMaterial;
+        const float kStep = 0.3f;          // 端を探すときの刻み(m)
+        const float kMaxDistance = 80.0f;  // 端を探す最大の距離(m)
+        const float kStepUp = 0.6f;        // これより高い段差は壁とみなす(m)
+        const float kStepDown = 1.2f;      // これより低い所は足場が切れたとみなす(m)
+        const float kMinDash = 1.5f;       // これより短い突進は撃てない(外向きに狙ったとき)
+        const float kVerticalRange = 2.5f; // 上下にこれ以上離れた敵には当たらない(m)
+        const int kSearchDirections = 24;
+        static Material s_lineMaterial;
+        static readonly RaycastHit[] s_hits = new RaycastHit[32];
 
         DarumaCharacter m_character;
         SpecialGauge m_gauge;
         TrailRenderer m_trail;
-        float m_activeUntil;
+        LineRenderer m_aimLine;
 
-        public bool IsActive => Time.time < m_activeUntil;
-        public float RemainingSeconds => Mathf.Max(0.0f, m_activeUntil - Time.time);
-        public float SpeedMultiplier => m_speedMultiplier;
+        State m_state = State.Idle;
+        float m_endTime;
+        float m_aimTime;
+        int m_dashCount;
+        Vector3 m_inward;                 // 端から内側への向き(狙いが無いときの向き)
+        Vector3 m_dashDir;
+        readonly List<Vector3> m_path = new List<Vector3>();
+        readonly List<Vector3> m_aimPath = new List<Vector3>();
+        int m_pathIndex;
+        readonly HashSet<DarumaCharacter> m_hitThisDash = new HashSet<DarumaCharacter>();
+
+        public bool IsActive => m_state != State.Idle;
+        public float RemainingSeconds => IsActive ? Mathf.Max(0.0f, m_endTime - Time.time) : 0.0f;
+        public bool IsAiming => m_state == State.Aim;
+        public bool IsDashing => m_state == State.Dash;
 
         void Awake()
         {
@@ -43,19 +76,38 @@ namespace Yurube
 
         void Update()
         {
-            if (m_trail != null) m_trail.emitting = IsActive;
-            if (m_gauge == null || !IsLocalHuman()) return;
-            if (SpecialInput.WasPressed(m_character)) TryActivate();
+            if (m_state == State.Idle)
+            {
+                if (m_trail != null) m_trail.emitting = false;
+                if (m_gauge != null && IsLocalHuman() && SpecialInput.WasPressed(m_character)) TryActivate();
+                return;
+            }
+            if (m_character == null || m_character.IsEliminated)
+            {
+                Finish();
+                return;
+            }
+            if (SpecialNet.IsClient) return;   // クライアントは動かさない(位置はホストから届く)
+
+            float dt = Time.deltaTime;
+            switch (m_state)
+            {
+                case State.ToEdge:
+                    if (MoveAlongPath(m_toEdgeSpeed * dt, false)) BeginAim();
+                    break;
+                case State.Aim:
+                    UpdateAim(dt);
+                    break;
+                case State.Dash:
+                    if (MoveAlongPath(m_dashSpeed * dt, true))
+                    {
+                        if (Time.time >= m_endTime) Finish();
+                        else BeginAim();
+                    }
+                    break;
+            }
         }
 
-        void FixedUpdate()
-        {
-            if (!IsActive || m_character == null || !m_character.CanBeAffected) return;
-            if (SpecialNet.IsClient) return;
-            m_character.RequestSpeedScale(Mathf.Max(1.0f, m_speedMultiplier));
-        }
-
-        // CPU のだるまおとしが、人間のキー入力で必殺技を出さないようにする
         bool IsLocalHuman()
         {
             if (DarumaMatch.Current == null) return true;   // ラボ
@@ -64,67 +116,463 @@ namespace Yurube
             return false;
         }
 
+        bool IsCpu()
+        {
+            if (DarumaMatch.Current == null) return false;
+            foreach (var p in DarumaMatch.Current.Players)
+                if (p.Character == m_character) return p.IsCpu;
+            return false;
+        }
+
+        //========================================
+        // 発動
+        //========================================
+
         // ラボ・CPU からも呼べる。発動できたら true
         public bool TryActivate()
         {
+            if (m_state != State.Idle) return false;
             if (m_gauge == null || !m_gauge.IsFull) return false;
             if (m_character == null || !m_character.CanBeAffected) return false;
-            if (IsActive) return false;   // 効いている間は重ねがけしない
+            if (m_character.IsSpecialLocked) return false;
+            if (m_character.Hammer != null && m_character.Hammer.IsBusy) return false;
+
+            // 足場の上にいないと撃てない(空中なら真下の足場を探す)
+            if (!FindGround(m_character.transform.position, 8.0f, out Vector3 ground)) return false;
+            if (!FindNearestEdge(ground, m_path)) return false;
 
             m_gauge.Consume();
             SpecialNet.Send(m_character, this, kNetActivate, new[] { m_duration });
             Play(m_duration);
-            if (m_logSpecial) Debug.Log($"[だるまおとし] 必殺技『{m_specialName}』発動: 移動速度 ×{m_speedMultiplier:0.0} {m_duration:F1}秒", this);
+
+            // 体を物理から外して、自分で動かす(当たり判定なし = 無敵。落ちて脱落もしない)
+            m_character.SetSuspended(true);
+            m_character.SetInvincible(m_duration + 1.0f);
+            m_pathIndex = 0;
+            m_dashCount = 0;
+            m_state = State.ToEdge;
+            Vector3 last = m_path[m_path.Count - 1];
+            Vector3 inward = ground - last;
+            inward.y = 0.0f;
+            m_inward = inward.sqrMagnitude > 0.01f ? inward.normalized : -m_character.transform.forward;
+
+            if (m_logSpecial) Debug.Log($"[だるまおとし] 必殺技『{m_specialName}』発動: {m_duration:F1}秒 (端まで {PathLength(m_path):F1}m)", this);
             return true;
         }
 
+        // カットイン・残像の線(ホストとクライアントで同じ)
         void Play(float duration)
         {
-            m_activeUntil = Time.time + duration;
+            m_endTime = Time.time + duration;
             int blocks = m_character.Stack != null ? m_character.Stack.Count : 0;
-            SpecialCutIn.Show(m_specialName, m_cutInColor, null, m_character, null, blocks);
-            EnsureTrail();
+            SpecialCutIn.Show(m_specialName, m_color, null, m_character, null, blocks);
+            EnsureVisuals();
             if (m_trail != null)
             {
                 m_trail.Clear();
                 m_trail.emitting = true;
             }
+            if (SpecialNet.IsClient) m_state = State.Aim;   // クライアントは効果時間の表示だけ
         }
 
         public void NetReceive(int ev, float[] v, TumikiBlock[] blocks)
         {
-            if (ev == kNetActivate && v.Length >= 1 && !IsActive) Play(v[0]);
+            if (ev == kNetActivate && v.Length >= 1 && m_state == State.Idle) Play(v[0]);
         }
 
-        void EnsureTrail()
+        //========================================
+        // 狙う(端で止まっている)
+        //========================================
+
+        void BeginAim()
         {
-            if (m_trail != null) return;
-            if (s_trailMaterial == null)
+            m_state = State.Aim;
+            m_aimTime = 0.0f;
+            m_hitThisDash.Clear();
+            if (m_aimLine != null) m_aimLine.enabled = true;
+        }
+
+        void UpdateAim(float dt)
+        {
+            m_aimTime += dt;
+            if (Time.time >= m_endTime)
+            {
+                Finish();
+                return;
+            }
+            if (SpecialNet.IsClient) return;
+
+            bool cpu = IsCpu();
+            Vector3 dir = m_inward;
+            bool fire = false;
+            if (cpu)
+            {
+                dir = CpuAimDirection();
+                fire = m_aimTime >= m_cpuAimDelay;
+            }
+            else
+            {
+                // 体を止めている間はキャラが操作を読まないので、ここで読む
+                var source = m_character.CommandSource;
+                if (source != null)
+                {
+                    DarumaCommand cmd = source.ReadCommand();
+                    Vector3 move = new Vector3(cmd.Move.x, 0.0f, cmd.Move.y);
+                    if (move.sqrMagnitude > 0.09f) dir = move.normalized;
+                    fire = cmd.Sweep || cmd.Shot;
+                }
+                if (SpecialInput.WasPressed(m_character)) fire = true;
+            }
+
+            Vector3 start = m_character.transform.position;
+            TraceToEdge(start, dir, m_aimPath);
+            float length = PathLength(m_aimPath);
+            DrawAim(m_aimPath, length >= kMinDash);
+            FaceTo(dir);
+
+            if (!fire) return;
+            if (length < kMinDash)
+            {
+                // 外向きに狙ったときは撃てない。CPU は内側へ撃ち直す
+                if (!cpu) return;
+                TraceToEdge(start, m_inward, m_aimPath);
+                if (PathLength(m_aimPath) < kMinDash) return;
+                dir = m_inward;
+            }
+            BeginDash(dir);
+        }
+
+        // CPU: 一番近い敵の方(撃っても短すぎるなら内側)
+        Vector3 CpuAimDirection()
+        {
+            Vector3 self = m_character.transform.position;
+            Vector3 best = m_inward;
+            float bestSqr = float.MaxValue;
+            DarumaMatch match = DarumaMatch.Current;
+            foreach (var other in FindObjectsByType<DarumaCharacter>(FindObjectsInactive.Exclude))
+            {
+                if (other == null || other == m_character || other.IsEliminated) continue;
+                if (match != null && match.IsFriendly(m_character, other)) continue;
+                Vector3 d = other.transform.position - self;
+                d.y = 0.0f;
+                if (d.sqrMagnitude < 0.01f || d.sqrMagnitude >= bestSqr) continue;
+                bestSqr = d.sqrMagnitude;
+                best = d.normalized;
+            }
+            return best;
+        }
+
+        //========================================
+        // 突進
+        //========================================
+
+        void BeginDash(Vector3 dir)
+        {
+            m_path.Clear();
+            m_path.AddRange(m_aimPath);
+            m_pathIndex = 0;
+            m_dashDir = dir;
+            m_dashCount++;
+            m_hitThisDash.Clear();
+            m_state = State.Dash;
+            if (m_aimLine != null) m_aimLine.enabled = false;
+            // 端から端までの時間より効果時間が短くても、走り切るまで無敵を延ばす
+            float travel = PathLength(m_path) / Mathf.Max(1.0f, m_dashSpeed);
+            m_character.SetInvincible(Mathf.Max(m_endTime - Time.time, travel) + 1.0f);
+        }
+
+        // 道筋に沿って distance だけ進む。端に着いたら true。hit: 通った線上の敵に当てるか
+        bool MoveAlongPath(float distance, bool hit)
+        {
+            Vector3 pos = m_character.transform.position;
+            while (distance > 0.0f && m_pathIndex < m_path.Count)
+            {
+                Vector3 target = m_path[m_pathIndex];
+                Vector3 to = target - pos;
+                float len = to.magnitude;
+                if (len <= distance)
+                {
+                    if (hit) HitAlong(pos, target);
+                    pos = target;
+                    distance -= len;
+                    m_pathIndex++;
+                }
+                else
+                {
+                    Vector3 next = pos + to / len * distance;
+                    if (hit) HitAlong(pos, next);
+                    Vector3 flat = to;
+                    flat.y = 0.0f;
+                    if (flat.sqrMagnitude > 0.0001f) FaceTo(flat.normalized);
+                    pos = next;
+                    distance = 0.0f;
+                }
+            }
+            m_character.Teleport(pos, 0.0f);
+            return m_pathIndex >= m_path.Count;
+        }
+
+        // 線分 a→b の近くにいる敵に1回ずつ当てる(ハンマーで殴られたときと同じく最下段を1段)
+        void HitAlong(Vector3 a, Vector3 b)
+        {
+            DarumaMatch match = DarumaMatch.Current;
+            float reach = m_hitRadius + DarumaCharacter.kBodyRadius;
+            float launchSpeed = m_character.Hammer != null && m_character.Hammer.Params != null ? m_character.Hammer.Params.SweepLaunchSpeed : 30.0f;
+            foreach (var other in FindObjectsByType<DarumaCharacter>(FindObjectsInactive.Exclude))
+            {
+                if (other == null || other == m_character || other.IsEliminated) continue;
+                if (m_hitThisDash.Contains(other)) continue;
+                if (match != null && match.IsFriendly(m_character, other)) continue;
+                Vector3 p = other.transform.position;
+                if (Mathf.Abs(p.y - b.y) > kVerticalRange) continue;
+                if (DistanceToSegmentXZ(p, a, b) > reach) continue;
+
+                m_hitThisDash.Add(other);
+                Vector3 dir = m_dashDir;
+                bool damaged = other.KnockBottom(dir, launchSpeed, m_character, out TumikiBlock knocked);
+                // 突進で抜いた段が弾になって誰かに当たっても、パッシブ(2段抜きのスタック)には数えない
+                if (knocked != null) MarkUltBlock(knocked);
+                if (damaged)
+                {
+                    m_character.OnDealtDamage();
+                    other.StartHitStop(0.08f, 0.1f, 0.1f);
+                }
+                Vector3 point = p + Vector3.up * 0.25f;
+                DarumaHammer.RaiseHit(new HammerHitInfo(m_character.Hammer, m_character, other, point, damaged, 0));
+                if (m_logSpecial) Debug.Log($"[だるまおとし] 突進{m_dashCount}回目: {other.name} に命中 (段を落とした={damaged})", this);
+            }
+        }
+
+        // 突進で抜いた段(弾になって飛んでいる間)。パッシブはこの弾の命中を数えない
+        const float kUltBlockSeconds = 3.0f;
+        static readonly Dictionary<TumikiBlock, float> s_ultBlocks = new Dictionary<TumikiBlock, float>();
+        static readonly List<TumikiBlock> s_ultBlockDead = new List<TumikiBlock>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => s_ultBlocks.Clear();
+
+        static void MarkUltBlock(TumikiBlock block)
+        {
+            // 古くなったもの・消えたものを捨ててから足す
+            s_ultBlockDead.Clear();
+            foreach (var pair in s_ultBlocks)
+                if (pair.Key == null || Time.time - pair.Value > kUltBlockSeconds) s_ultBlockDead.Add(pair.Key);
+            foreach (var b in s_ultBlockDead) s_ultBlocks.Remove(b);
+            s_ultBlocks[block] = Time.time;
+        }
+
+        // その積み木は、だるまおとしの必殺技の突進で抜かれて飛んでいるものか
+        public static bool IsUltBlock(TumikiBlock block) =>
+            block != null && s_ultBlocks.TryGetValue(block, out float t) && Time.time - t <= kUltBlockSeconds;
+
+        static float DistanceToSegmentXZ(Vector3 p, Vector3 a, Vector3 b)
+        {
+            Vector2 pp = new Vector2(p.x, p.z), aa = new Vector2(a.x, a.z), bb = new Vector2(b.x, b.z);
+            Vector2 ab = bb - aa;
+            float t = ab.sqrMagnitude > 0.0001f ? Mathf.Clamp01(Vector2.Dot(pp - aa, ab) / ab.sqrMagnitude) : 0.0f;
+            return Vector2.Distance(pp, aa + ab * t);
+        }
+
+        void FaceTo(Vector3 dir)
+        {
+            if (dir.sqrMagnitude < 0.0001f) return;
+            Quaternion rot = Quaternion.LookRotation(dir, Vector3.up);
+            m_character.transform.rotation = rot;
+            if (m_character.Rigidbody != null) m_character.Rigidbody.rotation = rot;
+        }
+
+        //========================================
+        // 終わり
+        //========================================
+
+        void Finish()
+        {
+            bool wasActive = m_state != State.Idle;
+            m_state = State.Idle;
+            if (m_aimLine != null) m_aimLine.enabled = false;
+            if (m_trail != null) m_trail.emitting = false;
+            if (!wasActive || m_character == null || SpecialNet.IsClient) return;
+            m_character.SetSuspended(false);
+            if (m_character.Rigidbody != null && !m_character.Rigidbody.isKinematic) m_character.Rigidbody.linearVelocity = Vector3.zero;
+            m_character.SetInvincible(0.5f);
+            if (m_logSpecial) Debug.Log($"[だるまおとし] 必殺技おわり (突進 {m_dashCount}回)", this);
+        }
+
+        void OnDisable() => Finish();
+
+        //========================================
+        // ステージ端を探す
+        //========================================
+
+        // 一番近い端までの道筋
+        bool FindNearestEdge(Vector3 start, List<Vector3> path)
+        {
+            var tmp = new List<Vector3>();
+            float best = float.MaxValue;
+            path.Clear();
+            for (int i = 0; i < kSearchDirections; i++)
+            {
+                float a = 2.0f * Mathf.PI * i / kSearchDirections;
+                Vector3 dir = new Vector3(Mathf.Cos(a), 0.0f, Mathf.Sin(a));
+                TraceToEdge(start, dir, tmp);
+                float len = PathLength(tmp);
+                if (len >= best) continue;
+                best = len;
+                path.Clear();
+                path.AddRange(tmp);
+            }
+            return path.Count > 0;
+        }
+
+        // start から dir へ、足場が切れる(または壁の)手前まで進んだ道筋。path[0] = start
+        void TraceToEdge(Vector3 start, Vector3 dir, List<Vector3> path)
+        {
+            path.Clear();
+            path.Add(start);
+            dir.y = 0.0f;
+            if (dir.sqrMagnitude < 0.0001f) return;
+            dir.Normalize();
+            Vector3 p = start;
+            int steps = Mathf.CeilToInt(kMaxDistance / kStep);
+            for (int i = 0; i < steps; i++)
+            {
+                Vector3 next = p + dir * kStep;
+                if (!GroundNear(next, p.y, out float y)) break;
+                // 端から少し残す(その先に足場がなければ、ここで止まる)
+                if (!GroundNear(next + dir * m_edgeMargin, y, out _)) break;
+                if (HitsWall(p, dir, kStep + m_edgeMargin)) break;
+                p = new Vector3(next.x, y, next.z);
+                path.Add(p);
+            }
+        }
+
+        static float PathLength(List<Vector3> path)
+        {
+            float len = 0.0f;
+            for (int i = 1; i < path.Count; i++) len += Vector3.Distance(path[i - 1], path[i]);
+            return len;
+        }
+
+        // pos の真下(refY の近く)に足場があるか。y: 足場の高さ
+        bool GroundNear(Vector3 pos, float refY, out float y)
+        {
+            y = refY;
+            Vector3 origin = new Vector3(pos.x, refY + kStepUp + 0.4f, pos.z);
+            int count = Physics.RaycastNonAlloc(origin, Vector3.down, s_hits, kStepUp + 0.4f + kStepDown, ~0, QueryTriggerInteraction.Ignore);
+            float best = float.NegativeInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                if (IsIgnored(s_hits[i].collider)) continue;
+                if (s_hits[i].point.y > best) best = s_hits[i].point.y;
+            }
+            if (float.IsNegativeInfinity(best)) return false;
+            if (best - refY > kStepUp) return false;   // 高い段差 = 壁
+            y = best;
+            return true;
+        }
+
+        // 足もとより上の高さで、前に壁(動かない物)があるか
+        bool HitsWall(Vector3 p, Vector3 dir, float distance)
+        {
+            Vector3 origin = p + Vector3.up * (kStepUp + 0.3f);
+            int count = Physics.RaycastNonAlloc(origin, dir, s_hits, distance, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+                if (!IsIgnored(s_hits[i].collider)) return true;
+            return false;
+        }
+
+        bool FindGround(Vector3 pos, float depth, out Vector3 ground)
+        {
+            ground = pos;
+            int count = Physics.RaycastNonAlloc(pos + Vector3.up * 0.5f, Vector3.down, s_hits, depth, ~0, QueryTriggerInteraction.Ignore);
+            float best = float.NegativeInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                if (IsIgnored(s_hits[i].collider)) continue;
+                if (s_hits[i].point.y > best) best = s_hits[i].point.y;
+            }
+            if (float.IsNegativeInfinity(best)) return false;
+            ground = new Vector3(pos.x, best, pos.z);
+            return true;
+        }
+
+        // 足場・壁に数えない物(キャラクター・積み木・動く物・ハンマーで壊せる物)
+        bool IsIgnored(Collider col)
+        {
+            if (col == null) return true;
+            if (col.GetComponentInParent<DarumaCharacter>() != null) return true;
+            if (col.GetComponentInParent<TumikiBlock>() != null) return true;
+            if (col.GetComponentInParent<IHammerBreakable>() != null) return true;
+            var rb = col.attachedRigidbody;
+            return rb != null && !rb.isKinematic;
+        }
+
+        //========================================
+        // 見た目
+        //========================================
+
+        void EnsureVisuals()
+        {
+            if (s_lineMaterial == null)
             {
                 var shader = Shader.Find("Sprites/Default");
                 if (shader == null) return;
-                s_trailMaterial = new Material(shader);
+                s_lineMaterial = new Material(shader);
             }
-            var go = new GameObject("DarumaotoshiTrail");
-            go.transform.SetParent(transform, false);
-            go.transform.localPosition = Vector3.up * 0.3f;
-            m_trail = go.AddComponent<TrailRenderer>();
-            m_trail.sharedMaterial = s_trailMaterial;
-            m_trail.time = 0.35f;
-            m_trail.minVertexDistance = 0.1f;
-            m_trail.widthCurve = new AnimationCurve(new Keyframe(0.0f, 0.7f), new Keyframe(1.0f, 0.0f));
-            var c = m_cutInColor;
-            m_trail.startColor = new Color(c.r, c.g, c.b, 0.7f);
-            m_trail.endColor = new Color(c.r, c.g, c.b, 0.0f);
-            m_trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            m_trail.receiveShadows = false;
-            m_trail.emitting = false;
+            if (m_trail == null)
+            {
+                var go = new GameObject("DarumaotoshiTrail");
+                go.transform.SetParent(transform, false);
+                go.transform.localPosition = Vector3.up * 0.4f;
+                m_trail = go.AddComponent<TrailRenderer>();
+                m_trail.sharedMaterial = s_lineMaterial;
+                m_trail.time = 0.3f;
+                m_trail.minVertexDistance = 0.1f;
+                m_trail.widthCurve = new AnimationCurve(new Keyframe(0.0f, 1.2f), new Keyframe(1.0f, 0.0f));
+                m_trail.startColor = new Color(m_color.r, m_color.g, m_color.b, 0.8f);
+                m_trail.endColor = new Color(m_color.r, m_color.g, m_color.b, 0.0f);
+                m_trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                m_trail.receiveShadows = false;
+                m_trail.emitting = false;
+            }
+            if (m_aimLine == null)
+            {
+                var go = new GameObject("DarumaotoshiAim");
+                m_aimLine = go.AddComponent<LineRenderer>();
+                m_aimLine.sharedMaterial = s_lineMaterial;
+                m_aimLine.useWorldSpace = true;
+                m_aimLine.widthMultiplier = 0.25f;
+                m_aimLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                m_aimLine.receiveShadows = false;
+                m_aimLine.enabled = false;
+            }
+        }
+
+        // 狙っている道筋を地面に線で出す(撃てない向きは赤)
+        void DrawAim(List<Vector3> path, bool ok)
+        {
+            if (m_aimLine == null) return;
+            m_aimLine.enabled = true;
+            m_aimLine.positionCount = path.Count;
+            for (int i = 0; i < path.Count; i++) m_aimLine.SetPosition(i, path[i] + Vector3.up * 0.08f);
+            float pulse = 0.6f + 0.4f * Mathf.Sin(Time.time * 12.0f);
+            Color c = ok ? m_color : new Color(1.0f, 0.25f, 0.2f);
+            m_aimLine.startColor = new Color(c.r, c.g, c.b, 0.9f * pulse);
+            m_aimLine.endColor = new Color(c.r, c.g, c.b, 0.25f);
+        }
+
+        void OnDestroy()
+        {
+            if (m_aimLine != null) Destroy(m_aimLine.gameObject);
         }
 
         // 試合中だけ、画面左下にゲージを出す(ラボはラボUI側で表示する)
         void OnGUI()
         {
-            SpecialGaugeHUD.Draw(m_gauge, m_character, IsActive ? $"SPEED UP {RemainingSeconds:F1}s" : null);
+            string status = null;
+            if (m_state == State.Aim) status = $"AIM {RemainingSeconds:F1}s";
+            else if (m_state != State.Idle) status = $"DASH {RemainingSeconds:F1}s";
+            SpecialGaugeHUD.Draw(m_gauge, m_character, status);
         }
     }
 }

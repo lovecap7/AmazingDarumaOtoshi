@@ -12,7 +12,7 @@ namespace Yurube
     //  ・Lv2 から、キャラごとの能力（CharacterData.levelPerk）も上がる
     //      あかだる 弾速 / あおだる 攻撃速度 / みだる 当てた相手の移動速度ダウン / きだる スタミナ /
     //      いわだる 落石（2026-12-04 suehara。前は撃った弾の耐久値） / へびだる 撃った弾の蛇行の振れ幅 / だるきんぐ リーチ /
-    //      だるまおとし 移動速度（2026-12-04 suehara。仮）
+    //      だるまおとし 2段抜き（2026-12-11 suehara。中身は Assets/suehara/Darumaotoshi/DarumaotoshiPassive）
     // 前のパッシブ（色の積み木で強くなる・きだるの増殖・みだるのホーミング・いわだるの岩・へびだるの蛇行・だるきんぐの2段）は
     // LegacyPassives が false のあいだ止めてある（各パッシブのスクリプトがこの値を見る）。必殺技はそのまま。
     // 試合が始まると自動で1つ作られる（シーンやプレハブに置かなくてよい）。ネット対戦ではホストだけが計算する。
@@ -138,7 +138,6 @@ namespace Yurube
             if (perk == LevelPerk.AttackSpeed) attackMul *= 1f + lp.perkAttackSpeed * n;
             if (perk == LevelPerk.ShotSpeed) shotMul *= 1f + lp.perkShotSpeed * n;
             if (perk == LevelPerk.Reach) reach *= 1f + lp.perkReach * n;
-            if (perk == LevelPerk.MoveSpeed) moveMul *= 1f + lp.perkMoveSpeed * n;   // だるまおとし(suehara)
             reachMul = Mathf.Max(0.5f, weaponReach) * reach;
             staminaEff = perk == LevelPerk.Stamina ? 1f + lp.perkStamina * n : 1f;
         }
@@ -342,7 +341,7 @@ namespace Yurube
                 foreach (var p in m_match.Players)
                 {
                     if (p == null || p.Character == null || !p.Character.CanBeAffected) continue;
-                    ApplySpeedScale(p.Character, StateOf(p), lp, Perk(p));
+                    ApplySpeedScale(p.Character, StateOf(p), lp);
                 }
                 return;
             }
@@ -351,15 +350,13 @@ namespace Yurube
             CleanupDeadLabStates();
             foreach (var pair in m_labStates)
             {
-                if (pair.Key != null && pair.Key.CanBeAffected) ApplySpeedScale(pair.Key, pair.Value, lp, PerkOf(pair.Value.labData));
+                if (pair.Key != null && pair.Key.CanBeAffected) ApplySpeedScale(pair.Key, pair.Value, lp);
             }
         }
 
-        static void ApplySpeedScale(DarumaCharacter body, State s, LevelParams lp, LevelPerk perk)
+        static void ApplySpeedScale(DarumaCharacter body, State s, LevelParams lp)
         {
             float scale = 1f + lp.moveSpeedPerLevel * PerkSteps(s.level);
-            // だるまおとしのパッシブ(suehara): 移動速度がさらに上がる
-            if (perk == LevelPerk.MoveSpeed) scale *= 1f + lp.perkMoveSpeed * PerkSteps(s.level);
             if (Time.time < s.slowUntil) scale *= s.slowScale;
             if (Mathf.Abs(scale - 1f) > 0.0001f) body.RequestSpeedScale(scale);
         }

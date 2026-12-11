@@ -27,6 +27,7 @@ public class LevelHud : MonoBehaviour
         public RectTransform rect;
         public TextMeshProUGUI text;
         public int shownLevel;
+        public bool shownPopping;   // 今「LEVEL UP!」の2行を出しているか（跳ね終わったら「Lv」だけに戻すため。2026-12-11 suehara）
         public float popTime = -10f;
     }
 
@@ -106,9 +107,11 @@ public class LevelHud : MonoBehaviour
         int level = Yurube.DarumaLevel.LevelOf(p);
         float age = Time.unscaledTime - l.popTime;
         bool popping = age < 1.4f;
-        if (level != l.shownLevel || popping)
+        // 跳ね終わったときも書き直す（前は跳ねている間しか書き直さず、「LEVEL UP!」が残り続けていた。2026-12-11 suehara）
+        if (level != l.shownLevel || popping != l.shownPopping)
         {
             l.shownLevel = level;
+            l.shownPopping = popping;
             string lv = level >= Yurube.LevelParams.MaxLevel ? "Lv MAX" : "Lv" + level;
             l.text.text = popping ? "LEVEL UP!\n<size=80%>" + lv + "</size>" : lv;
         }
