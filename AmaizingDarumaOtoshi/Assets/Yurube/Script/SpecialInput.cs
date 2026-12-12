@@ -171,7 +171,8 @@ namespace Yurube
                 if (me.GetComponent<KeyboardDarumaInput>() != null)
                     return IsKeyboardSpecialOwner(me) && AnyKeyboardAction(Keyboard.current);
 
-                // ネット対戦用(suehara): ネット対戦の人の行動ボタン(SpecialNet)
+                // ネット対戦用(suehara): ネット対戦の人の行動ボタン(SpecialNet)。ダッシュを除くとき(分身三角形)はダッシュ(R)を数えない方を読む
+                if (exceptDash && SpecialNet.NetAnyActionExceptDashPressed != null) return SpecialNet.NetAnyActionExceptDashPressed(me);
                 if (SpecialNet.NetAnyActionPressed != null) return SpecialNet.NetAnyActionPressed(me);
 
                 return false;

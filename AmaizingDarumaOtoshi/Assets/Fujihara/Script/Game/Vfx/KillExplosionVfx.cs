@@ -67,6 +67,15 @@ public class KillExplosionVfx : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() { LastBigKill = null; }
 
+    // ネット対戦用(suehara 2026-12-12): クライアントでは当たり・脱落の知らせが起きないので、
+    // ホストで即死の大爆発が決まったときに、ホストから届いた位置と攻撃力でここから同じ演出を出す(ローカルでは呼ばれない)
+    public void NetExplode(DarumaCharacter victim, Vector3 at, int power)
+    {
+        if (!MatchVfxSettings.Current.killExplosion) return;
+        LastBigKill = victim;
+        StartCoroutine(Explode(at, power));
+    }
+
     void OnEliminated(DarumaCharacter c)
     {
         if (c == null || !m_pending.TryGetValue(c, out var p)) return;

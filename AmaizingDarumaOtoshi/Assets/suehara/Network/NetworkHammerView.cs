@@ -44,17 +44,18 @@ public class NetworkHammerView : NetworkBehaviour
             bool busy = h.IsBusy;
             // 動作が終わってすぐ次を始めたとき(経過時間が巻き戻った)も新しい振りとみなす
             bool started = busy && (!m_prevBusy[i] || h.ActionTime < m_prevTime[i]);
-            if (started) PlayHammerRpc((byte)i, h.IsShooting);
+            // 薙ぎ払いの切り返し(左から右へ。2026-11-25 中平)も同じ向きで振る
+            if (started) PlayHammerRpc((byte)i, h.IsShooting, !h.IsShooting && h.IsReverseSweep);
             m_prevBusy[i] = busy;
             m_prevTime[i] = h.ActionTime;
         }
     }
 
     [Rpc(SendTo.NotServer)]
-    void PlayHammerRpc(byte index, bool shot)
+    void PlayHammerRpc(byte index, bool shot, bool reverse)
     {
         if (m_hammers == null || index >= m_hammers.Length) return;
-        m_hammers[index].PlayVisual(shot);
+        m_hammers[index].PlayVisual(shot, reverse);
     }
 
     [Rpc(SendTo.NotServer)]

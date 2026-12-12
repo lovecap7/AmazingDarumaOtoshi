@@ -29,6 +29,20 @@ public class GameModelSwapper : MonoBehaviour
     readonly HashSet<Object> doneHeads = new HashSet<Object>();
     int scanFrame;
 
+    // ネット対戦用(suehara 2026-12-12): ネット対戦のクライアントでは積み木の状態・積んでいる人が分からないので、
+    // 木の積み木を染める色の持ち主を、ホストから届いた値で答える(suehara/Network の NetSpecialSync が入れる。ローカルでは null)
+    public static System.Func<TumikiBlock, MatchPlayer> NetOwnerOf;
+    // ネット対戦用(suehara 2026-12-12): ネット対戦のクライアントの積み木は TumikiBlock を止めているので TumikiBlock.All に入らない。
+    // その積み木もモデルに差し替えるために、ホストから届いた積み木の一覧を渡す(ローカルでは null)
+    public static System.Func<IEnumerable<TumikiBlock>> NetBlocks;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        NetOwnerOf = null;
+        NetBlocks = null;
+    }
+
     void Awake()
     {
         settings = GameModelSettings.Current;
@@ -56,7 +70,11 @@ public class GameModelSwapper : MonoBehaviour
         if (settings == null || !settings.useModels) return;
 
         if (settings.UseTsumiki)
+        {
             foreach (var b in TumikiBlock.All) if (b != null) SwapBlock(b);
+            // ネット対戦のクライアントの積み木(suehara)
+            if (NetBlocks != null) foreach (var b in NetBlocks()) if (b != null) SwapBlock(b);
+        }
 
         var match = DarumaMatch.Current;
         if (match != null)
@@ -68,7 +86,9 @@ public class GameModelSwapper : MonoBehaviour
             }
 
         // 試合の管理が無い場面（ネット対戦のクライアント・テスト用のシーン）は、プレハブの名前からキャラを探す
-        if (++scanFrame >= 20)
+        // ネット対戦用(suehara 2026-12-12): ネット対戦の試合では、体はかならずプレイヤーにつながる（届いてから少しあとになる）ので、
+        // 上のプレイヤーの色で付ける。ここで先に木の色で付けてしまわないように探さない
+        if (++scanFrame >= 20 && !(match != null && match.IsNetworked))
         {
             scanFrame = 0;
             foreach (var c in FindObjectsByType<DarumaCharacter>(FindObjectsSortMode.None))
@@ -254,7 +274,8 @@ public class GameModelSwapper : MonoBehaviour
             if (w.block == null || w.renderer == null) { woods.RemoveAt(i); continue; }
             if (match == null) continue;
             MatchPlayer owner = null;
-            if (w.block.CurrentState == TumikiBlock.State.Stacked)
+            if (NetOwnerOf != null) owner = NetOwnerOf(w.block);   // ネット対戦のクライアント(suehara)
+            else if (w.block.CurrentState == TumikiBlock.State.Stacked)
             {
                 var c = w.block.GetComponentInParent<DarumaCharacter>();
                 if (c != null) owner = PlayerOf(match, c);

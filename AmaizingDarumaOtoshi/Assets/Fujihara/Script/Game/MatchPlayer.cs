@@ -77,6 +77,9 @@ public class MatchPlayer : MonoBehaviour
         name = entry.DisplayLabel;
     }
 
+    // ネット対戦用(suehara 2026-12-12): 開始待ちの間にチーム・チーム戦を切り替えたとき、色をチームの色に変える(ローカルでは呼ばれない)
+    public void NetSetColor(Color color) => Color = color;
+
     internal void SetCharacter(DarumaCharacter character)
     {
         Character = character;

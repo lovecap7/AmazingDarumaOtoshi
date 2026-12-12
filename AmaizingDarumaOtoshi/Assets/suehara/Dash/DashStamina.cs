@@ -1,5 +1,9 @@
 using UnityEngine;
 
+// 人が操作する操作の供給元の目印(ジャンプでスタミナを使う)。ネット対戦の人の入力(NetworkCommandSource)が付ける。
+// ローカルの人(DarumaInputHandler・KeyboardDarumaInput)と CPU は DarumaCharacter が型で見分けている
+public interface IStaminaCommandSource { }
+
 // ダッシュのスタミナの計算。キャラクターが物理ステップごとに Tick を呼ぶ
 public sealed class DashStamina
 {

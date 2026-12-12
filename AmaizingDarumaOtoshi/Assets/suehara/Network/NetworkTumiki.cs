@@ -21,6 +21,10 @@ public class NetworkTumiki : NetworkBehaviour
 
     readonly NetworkVariable<byte> m_color = new NetworkVariable<byte>();
     readonly NetworkVariable<byte> m_flags = new NetworkVariable<byte>();
+    // 木の積み木を染める色の持ち主(何Pか。kNoOwner ならまだ誰も触っていない)。藤原さんの GameModelSwapper と同じ決まりでホストが決める(2026-12-12)
+    //  積まれている間は積んでいる人、打たれて飛んでいる間は打った人。落ちて止まったら最後の人のまま
+    const byte kNoOwner = 255;
+    readonly NetworkVariable<byte> m_owner = new NetworkVariable<byte>(kNoOwner);
     TumikiBlock m_block;
 
     // クライアントのエフェクト
@@ -32,6 +36,14 @@ public class NetworkTumiki : NetworkBehaviour
 
     // 接続する前にローカルで生成された(ネットワークに乗っていない)積み木
     public bool CreatedOffline { get; private set; }
+
+    // クライアント: ホストから届いている積み木(TumikiBlock を止めているので TumikiBlock.All に入らない。
+    // 藤原さんの GameModelSwapper が木のモデルに差し替えるのに使う。2026-12-12)
+    static readonly System.Collections.Generic.List<TumikiBlock> s_clientBlocks = new System.Collections.Generic.List<TumikiBlock>();
+    public static System.Collections.Generic.IReadOnlyList<TumikiBlock> ClientBlocks => s_clientBlocks;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() => s_clientBlocks.Clear();
 
     // ホスト: NetworkRigidbody は Awake で物理を止める(Spawn するまで Kinematic)。
     // そのままだと、Instantiate のすぐあとに付けた勢い(linearVelocity・Launch。サンドバッグの破裂・麻雀の補充・ビリヤードの噴水など)が消えて、
@@ -78,6 +90,7 @@ public class NetworkTumiki : NetworkBehaviour
 
         // クライアントは見るだけ。ゲームのルール(奈落判定・減速・当たり)はホストが決める
         m_block.enabled = false;
+        if (!s_clientBlocks.Contains(m_block)) s_clientBlocks.Add(m_block);
         ApplyColor(m_color.Value);
         m_color.OnValueChanged += (_, c) => ApplyColor(c);
         if ((m_flags.Value & kPopping) != 0 && GetComponent<Nakagawa.TumikiSpawnPop>() == null) gameObject.AddComponent<Nakagawa.TumikiSpawnPop>();
@@ -94,9 +107,12 @@ public class NetworkTumiki : NetworkBehaviour
     // ホスト: 割れて消えた(TumikiBlock.Break のあと)なら、クライアントに破片を出してもらう
     public override void OnNetworkDespawn()
     {
+        s_clientBlocks.Remove(m_block);
         // 破棄の途中で TumikiBlock が先に消えていることがあるので、Unity の null 判定ではなく参照の有無で見る(値は読める)
         if (!IsServer || ReferenceEquals(m_block, null) || !Read<bool>("m_isBreaking")) return;
-        NetEffects.SendShatter(transform.position, transform.rotation, Read<Vector3>("m_breakVelocity"), m_block.Color,
+        // 破片の色はホストと同じ決め方(木の積み木を持ち主の色に染めているときはその色。TumikiBlock.ShatterColorOverride)
+        Color color = TumikiBlock.ShatterColorOverride != null ? TumikiBlock.ShatterColorOverride(m_block) : TumikiColorUtil.ToUnityColor(m_block.Color);
+        NetEffects.SendShatter(transform.position, transform.rotation, Read<Vector3>("m_breakVelocity"), color,
             Read<float>("m_shatterDuration"), Read<int>("m_shatterPieces"), Read<float>("m_shatterSpread"));
     }
 
@@ -114,6 +130,27 @@ public class NetworkTumiki : NetworkBehaviour
         if (GetComponent<Nakagawa.TumikiSpawnPop>() != null) b |= kPopping;
         if (m_block.CurrentState == TumikiBlock.State.Flying) b |= kFlying;
         return b;
+    }
+
+    // ホスト: いまの持ち主(GameModelSwapper.UpdateWoods と同じ: 積まれていれば積んでいる人、飛んでいれば打った人)。いなければ kNoOwner
+    byte ReadOwner()
+    {
+        MatchPlayer p = null;
+        if (m_block.CurrentState == TumikiBlock.State.Stacked) p = MatchVfx.PlayerOf(m_block.GetComponentInParent<DarumaCharacter>());
+        else if (m_block.CurrentState == TumikiBlock.State.Flying && m_block.Owner != null) p = MatchVfx.PlayerOf(m_block.Owner as Component);
+        return p != null ? (byte)Mathf.Clamp(p.Index, 0, kNoOwner - 1) : kNoOwner;
+    }
+
+    // クライアント: 木の積み木を染める色の持ち主(ホストから届いた何P。まだ誰も触っていなければ null)
+    public MatchPlayer OwnerPlayer
+    {
+        get
+        {
+            var match = DarumaMatch.Current;
+            if (match == null || m_owner.Value == kNoOwner) return null;
+            foreach (var p in match.Players) if (p != null && p.Index == m_owner.Value) return p;
+            return null;
+        }
     }
 
     // クライアント: 飛んでいるか・見た目の速さ(TumikiBlock を止めているので、届いた状態と動きから答える)
@@ -135,6 +172,8 @@ public class NetworkTumiki : NetworkBehaviour
             if (m_color.Value != (byte)m_block.Color) m_color.Value = (byte)m_block.Color;
             byte flags = ReadFlags();
             if (m_flags.Value != flags) m_flags.Value = flags;
+            byte owner = ReadOwner();
+            if (owner != kNoOwner && m_owner.Value != owner) m_owner.Value = owner;
             return;
         }
         UpdateClientEffects();

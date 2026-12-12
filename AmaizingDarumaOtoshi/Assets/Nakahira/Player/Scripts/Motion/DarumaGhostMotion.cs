@@ -57,7 +57,9 @@ namespace Nakahira
         {
             GhostParams p = m_ghost != null ? m_ghost.Params : null;
             // ネット対戦のクライアントでは DarumaGhost が止まっている
-            if (p == null || !m_ghost.enabled || p.FloatAmplitude <= 0.0f)
+            // ネット対戦用(suehara): 揺れは時間だけで決まる(幽霊の動きを読まない)ので、クライアントでも揺らす(ローカルでは今までどおり)
+            bool netClient = Nakagawa.GimmickClock.IsNetClient;
+            if (p == null || (!m_ghost.enabled && !netClient) || p.FloatAmplitude <= 0.0f)
             {
                 m_offset = 0.0f;
                 return;

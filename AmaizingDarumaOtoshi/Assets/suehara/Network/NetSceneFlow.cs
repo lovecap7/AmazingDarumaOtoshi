@@ -83,7 +83,12 @@ public class NetSceneFlow : MonoBehaviour
         if (!listening) m_registered = null;
 
         // 戻り先以外で切れたら、戻り先を読み直す(NetStages の NetLobbyUI が最初の画面を出す)
-        if (m_wasListening && !listening) OnStopped(nm);
+        if (m_wasListening && !listening)
+        {
+            // ローカルのチーム戦の選択を、つなぐ前の値に戻す(ネット対戦の間はネットのルールを入れていた。NetMatch)
+            NetMatch.RestoreLocalRules();
+            OnStopped(nm);
+        }
         m_wasListening = listening;
     }
 

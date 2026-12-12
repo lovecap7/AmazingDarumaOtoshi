@@ -745,10 +745,11 @@ namespace Nakahira
         }
 
         // 復活したキャラクターに、ランダムな色の積み木を積んでおく(suehara)
-        // ネット対戦では積まない(クライアントに配る仕組みがまだないため)
+        // ネット対戦のホストでは、ネット用の積み木を作ってすぐ配ってから積む(Yurube.SpecialNet.InstantiateBlock。2026-12-12)
+        // ネット対戦のクライアントは試合を進めないので、ここには来ない(積み木はホストから届く)
         private void StackRespawnBlocks(DarumaCharacter character)
         {
-            if (character == null || m_respawnStartBlocks <= 0 || IsNetworked) return;
+            if (character == null || m_respawnStartBlocks <= 0 || IsNetClient) return;
             TumikiBlock prefab = m_tumikiPrefab;
             if (prefab == null)
             {
@@ -766,7 +767,18 @@ namespace Nakahira
             int count = Mathf.Min(m_respawnStartBlocks, character.Stack.MaxCount);
             for (int i = 0; i < count; i++)
             {
-                TumikiBlock block = Instantiate(prefab, character.transform.position, character.transform.rotation);
+                TumikiBlock block;
+                if (IsNetworked)
+                {
+                    // ネット対戦用(suehara): ネット用の積み木(Tumiki_Net)をネットワークに乗せてから積む(積んでから配ると落ちてしまう)
+                    var go = Yurube.SpecialNet.InstantiateBlock(prefab.gameObject, character.transform.position, character.transform.rotation);
+                    block = go != null ? go.GetComponent<TumikiBlock>() : null;
+                    if (block == null) continue;
+                }
+                else
+                {
+                    block = Instantiate(prefab, character.transform.position, character.transform.rotation);
+                }
                 block.SetColor((TumikiColor)UnityEngine.Random.Range(0, 4));
                 character.Stack.AddBottom(block);
             }

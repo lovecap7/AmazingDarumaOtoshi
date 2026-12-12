@@ -40,10 +40,12 @@ public class NetMatchPlayer : NetworkBehaviour
         public byte Character;   // キャラの番号(NetCharacterList の並び。NetCharacterList.None なら基本のだるま)
         public byte StageVote;   // 選んだステージの番号(NetCharacterList.stages の並び。NetCharacterList.None ならおまかせ)
         public byte Team;        // チーム戦のチーム(0 赤・1 青・2 緑・3 黄。個人戦でも持っておく)
+        public byte Level;       // レベル(Yurube.DarumaLevel。ホストだけが計算する。2026-12-12)
 
         public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
         {
             s.SerializeValue(ref Ready);
+            s.SerializeValue(ref Level);
             s.SerializeValue(ref Status);
             s.SerializeValue(ref InMatch);
             s.SerializeValue(ref Index);
@@ -69,6 +71,7 @@ public class NetMatchPlayer : NetworkBehaviour
             Ready == o.Ready && Status == o.Status && InMatch == o.InMatch && Index == o.Index && State == o.State && Stocks == o.Stocks && Score == o.Score &&
             Knocks == o.Knocks && Knocked == o.Knocked && KOs == o.KOs && Falls == o.Falls && SelfOuts == o.SelfOuts &&
             Rank == o.Rank && Stack == o.Stack && RespawnLeft == o.RespawnLeft && Character == o.Character && StageVote == o.StageVote && Team == o.Team &&
+            Level == o.Level &&
             HasBody == o.HasBody && (!HasBody || Body.Equals(o.Body));
     }
 
@@ -205,7 +208,11 @@ public class NetMatchPlayer : NetworkBehaviour
         if (list != null && list.Character(m_character) != null) entry.character = list.HostData(m_character);
         match.AddNetPlayer(Player, entry, GetComponent<NetworkCommandSource>());
         m_registered = true;
+        m_appliedTeam = entry.team;
     }
+
+    // ホスト: 体の色(チーム戦ならチームの色・鉢巻)を決めたときのチーム(個人戦は -1)。開始待ちの間に変わったら、色を変えて体を出し直す
+    int m_appliedTeam = -1;
 
     // ホスト: 試合から外す(体を消す。観戦にしたとき)
     void Unregister()
@@ -417,7 +424,19 @@ public class NetMatchPlayer : NetworkBehaviour
         var p = Player;
         m_status = ServerStatus();
         // チーム(DarumaMatch は Entry.team で味方・勝ち負けを決める。個人戦は -1。試合中はルールもチームも変わらない)
-        if (m_registered && p.Entry != null) p.Entry.team = TeamBattle ? m_team : -1;
+        if (m_registered && p.Entry != null)
+        {
+            p.Entry.team = TeamBattle ? m_team : -1;
+            // チーム戦の色(2026-11-18 藤原さん: チーム戦ではプレイヤーの色をチームの色に・鉢巻もチームの色)。
+            // 開始待ちの間にチーム・チーム戦を変えたら、色を変えて体を出し直す(頭のモデル・鉢巻の色は体を出すときに決まるため)
+            if (p.Entry.team != m_appliedTeam)
+            {
+                m_appliedTeam = p.Entry.team;
+                p.NetSetColor(DarumaMatch.ColorFor(p.Entry));
+                var match = DarumaMatch.Current;
+                if (match != null && match.IsNetWaiting) match.NetRespawnPlayer(p);
+            }
+        }
         var s = new Snapshot
         {
             Ready = true,
@@ -439,6 +458,7 @@ public class NetMatchPlayer : NetworkBehaviour
             Stack = (byte)p.StackCount,
             // 復活までの残りは 0.1 秒刻みで十分(毎フレーム送らない)
             RespawnLeft = Mathf.Ceil(Mathf.Max(0.0f, p.RespawnTimeLeft) * 10.0f) / 10.0f,
+            Level = (byte)Mathf.Clamp(Yurube.DarumaLevel.LevelOf(p), 1, 255),
         };
         var body = BodyObject(p);
         if (body != null)
@@ -473,7 +493,8 @@ public class NetMatchPlayer : NetworkBehaviour
         // 試合に参加している人だけ DarumaMatch に並べる(観戦・待機の人は HUD・カメラに出さない)
         if (s.InMatch && !m_registered)
         {
-            var entry = new MatchSetup.Entry { playerIndex = s.Index, deviceName = "Net" };
+            // チーム戦ならチームも先に入れる(色がチームの色になる)
+            var entry = new MatchSetup.Entry { playerIndex = s.Index, deviceName = "Net", team = TeamBattle ? s.Team : -1 };
             Player.Setup(entry, DarumaMatch.ColorFor(entry), null, -1);
             match.NetClientAddPlayer(Player);
             m_registered = true;
@@ -499,9 +520,19 @@ public class NetMatchPlayer : NetworkBehaviour
             Player.Entry.character = list != null ? list.Character(m_character) : null;
         }
 
-        // チーム(リザルトの「〇チーム」・味方の判定に使う。個人戦は -1)
-        if (Player.Entry != null) Player.Entry.team = TeamBattle ? m_team : -1;
+        // チーム(リザルトの「〇チーム」・味方の判定に使う。個人戦は -1)。変わったら色もチームの色に変える(体はホストが出し直す)
+        if (Player.Entry != null)
+        {
+            int team = TeamBattle ? m_team : -1;
+            if (Player.Entry.team != team)
+            {
+                Player.Entry.team = team;
+                Player.NetSetColor(DarumaMatch.ColorFor(Player.Entry));
+            }
+        }
         Player.NetApply(s.Stocks, s.Score, s.Knocks, s.Knocked, s.KOs, s.Falls, s.SelfOuts, s.Rank, s.Stack, s.RespawnLeft);
+        // レベル(頭の上の「Lv」・「LEVEL UP!」の表示が読む。0 は届く前なので入れない)
+        if (s.Level > 0) Yurube.DarumaLevel.NetSetLevel(Player, s.Level);
 
         // 体は別に届くので、まだ届いていなければ次のフレームでもう一度探す
         DarumaCharacter character = null;

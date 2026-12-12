@@ -31,6 +31,8 @@ namespace Yurube
         // ホスト: ネット対戦の人が必殺技ボタン / 何かの行動ボタンを押したか(読んだら消える)
         public static Func<MatchPlayer, bool> NetSpecialPressed;
         public static Func<MatchPlayer, bool> NetAnyActionPressed;
+        // ホスト: ネット対戦の人が、ダッシュ以外の行動ボタンを押したか(みだるの分身三角形。ローカルの SpecialInput.WasAnyActionPressedExceptDash と同じボタン)
+        public static Func<MatchPlayer, bool> NetAnyActionExceptDashPressed;
         // クライアント: 積み木が飛んでいるか・速さ(クライアントの積み木は TumikiBlock を止めているので、届いた状態で答える)
         public static Func<TumikiBlock, bool?> NetBlockFlying;
         public static Func<TumikiBlock, float?> NetBlockSpeed;
@@ -82,6 +84,28 @@ namespace Yurube
                     return;
                 }
             }
+            // キャラクターに付いていない仕組み(落石の岩・衝撃波の輪・弾など)は、名前で登録した受け取り手に渡す
+            if (s_handlers.TryGetValue(key, out var handler)) handler(character, ev, values ?? Array.Empty<float>(), blocks ?? Array.Empty<TumikiBlock>());
+        }
+
+        // ---- キャラクターに付いていない仕組みの出来事(ネット対戦用 suehara 2026-12-12) ----
+        // 落石の岩・衝撃波の輪・マシンガンの弾のように、キャラクターの部品ではないものの出来事を送る。
+        // 受け取る側は Register で名前と受け取り手を登録しておく(名前はキャラクターの部品の型の名前と重ならないもの)
+        static readonly Dictionary<string, Action<DarumaCharacter, int, float[], TumikiBlock[]>> s_handlers =
+            new Dictionary<string, Action<DarumaCharacter, int, float[], TumikiBlock[]>>();
+
+        // クライアントで受け取る係を登録する(同じ名前は上書き)
+        public static void Register(string key, Action<DarumaCharacter, int, float[], TumikiBlock[]> handler)
+        {
+            if (string.IsNullOrEmpty(key) || handler == null) return;
+            s_handlers[key] = handler;
+        }
+
+        // ホスト: 名前を付けて出来事をクライアントへ送る(character はその出来事の持ち主。ネットワークに乗っていること。通信していなければ何もしない)
+        public static void SendKey(DarumaCharacter character, string key, int ev, float[] values = null, TumikiBlock[] blocks = null)
+        {
+            if (Sender == null || character == null || string.IsNullOrEmpty(key) || IsClient) return;
+            Sender(character, key, ev, values ?? Array.Empty<float>(), blocks ?? Array.Empty<TumikiBlock>());
         }
 
         // クライアント: 発射を知らせてきた積み木(状態が届くまでの少しの間は、飛んでいることにする)

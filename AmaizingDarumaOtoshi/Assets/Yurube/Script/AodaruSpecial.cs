@@ -185,6 +185,8 @@ namespace Yurube
             dir.Normalize();
             Vector3 from = m_character.transform.position + dir * (DarumaCharacter.kBodyRadius + 0.3f);
             AodaruGaleSlash.Spawn(m_character, from, dir, m_slashSpeed, m_slashRange, m_slashWidth, m_slashHeight, m_slashDepth);
+            // ネット対戦用(suehara 2026-12-12): クライアントにも同じ斬撃の見た目を飛ばす(当たり判定はホストだけ)
+            SpecialNet.Send(m_character, this, kNetSlash, new[] { from.x, from.y, from.z, dir.x, dir.z });
         }
 
         //========================================
@@ -193,12 +195,21 @@ namespace Yurube
 
         const int kNetActivate = 0;
         const int kNetGale = 1;
+        const int kNetSlash = 2;   // 疾風連撃の斬撃が飛んだ(2026-12-12)
 
         public void NetReceive(int ev, float[] v, TumikiBlock[] blocks)
         {
             if (ev == kNetGale)
             {
                 if (m_galeUntil < 0.0f) PlayGale();
+                return;
+            }
+            if (ev == kNetSlash)
+            {
+                // 見た目だけ(AodaruGaleSlash はクライアントでは当てない)
+                if (v.Length >= 5)
+                    AodaruGaleSlash.Spawn(m_character, new Vector3(v[0], v[1], v[2]), new Vector3(v[3], 0.0f, v[4]),
+                        m_slashSpeed, m_slashRange, m_slashWidth, m_slashHeight, m_slashDepth);
                 return;
             }
             if (ev != kNetActivate || v.Length < 1 || m_arms != null) return;

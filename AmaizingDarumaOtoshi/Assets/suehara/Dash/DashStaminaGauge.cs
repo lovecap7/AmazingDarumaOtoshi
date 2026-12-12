@@ -18,23 +18,32 @@ public class DashStaminaGauge : MonoBehaviour
     static readonly Color kExhaustedColor = new Color(0.95f, 0.25f, 0.2f);
 
     DarumaCharacter m_target;
-    DashStamina m_stamina;
+    // 残りのスタミナ(0〜1)とスタミナ切れか。ふだんはキャラクターの DashStamina、ネット対戦のクライアントではホストから届いた値を読む
+    System.Func<float> m_ratio;
+    System.Func<bool> m_exhausted;
     Canvas m_canvas;
     RectTransform m_fill;
     Image m_fillImage;
 
     public static DashStaminaGauge Create(DarumaCharacter target, DashStamina stamina)
     {
+        return Create(target, () => stamina.Ratio, () => stamina.IsExhausted);
+    }
+
+    // ネット対戦のクライアント用: ホストから届いたスタミナを読んで出す(NetworkDarumaCharacter)
+    public static DashStaminaGauge Create(DarumaCharacter target, System.Func<float> ratio, System.Func<bool> exhausted)
+    {
         var go = new GameObject("DashStaminaGauge", typeof(RectTransform));
         var gauge = go.AddComponent<DashStaminaGauge>();
-        gauge.Build(target, stamina);
+        gauge.Build(target, ratio, exhausted);
         return gauge;
     }
 
-    void Build(DarumaCharacter target, DashStamina stamina)
+    void Build(DarumaCharacter target, System.Func<float> ratio, System.Func<bool> exhausted)
     {
         m_target = target;
-        m_stamina = stamina;
+        m_ratio = ratio;
+        m_exhausted = exhausted;
 
         m_canvas = gameObject.AddComponent<Canvas>();
         m_canvas.renderMode = RenderMode.WorldSpace;
@@ -77,14 +86,14 @@ public class DashStaminaGauge : MonoBehaviour
             return;
         }
 
-        float ratio = m_stamina.Ratio;
+        float ratio = m_ratio();
         Camera cam = Camera.main;
         m_canvas.enabled = ratio < 1.0f && cam != null;
         if (!m_canvas.enabled) return;
 
         m_fill.anchorMax = new Vector2(ratio, 1.0f);
         // 黄色はジャンプできない残量
-        m_fillImage.color = m_stamina.IsExhausted ? kExhaustedColor : ratio < DashParams.Instance.JumpCostRatio ? kLowColor : kNormalColor;
+        m_fillImage.color = m_exhausted() ? kExhaustedColor : ratio < DashParams.Instance.JumpCostRatio ? kLowColor : kNormalColor;
 
         // カメラから見てキャラクターの手前に出す(体や積み木に隠れないように)
         Transform view = cam.transform;

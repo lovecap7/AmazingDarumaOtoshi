@@ -41,6 +41,7 @@ public class NetEffects : NetworkBehaviour
         TumikiBlock.Hit += OnBlockHit;
         DarumaHammer.Hit += OnHammerHit;
         DarumaHammer.ShotFired += OnShotFired;
+        DarumaHammer.Clashed += OnClashed;
         DarumaCharacter.AnyPickedUp += OnPickedUp;
         MatchAudio.Jumped += OnJumped;
     }
@@ -50,6 +51,7 @@ public class NetEffects : NetworkBehaviour
         TumikiBlock.Hit -= OnBlockHit;
         DarumaHammer.Hit -= OnHammerHit;
         DarumaHammer.ShotFired -= OnShotFired;
+        DarumaHammer.Clashed -= OnClashed;
         DarumaCharacter.AnyPickedUp -= OnPickedUp;
         MatchAudio.Jumped -= OnJumped;
     }
@@ -71,15 +73,15 @@ public class NetEffects : NetworkBehaviour
         TumikiSpawnWarning.CreateView((TumikiColor)color, pos, markY, duration);
     }
 
-    // ホスト: 積み木が割れた(NetworkTumiki から)
-    public static void SendShatter(Vector3 pos, Quaternion rot, Vector3 velocity, TumikiColor color, float duration, int pieces, float spread)
+    // ホスト: 積み木が割れた(NetworkTumiki から)。color は破片の見た目の色(木の積み木を持ち主の色に染めているときはその色。TumikiBlock.ShatterColorOverride)
+    public static void SendShatter(Vector3 pos, Quaternion rot, Vector3 velocity, Color color, float duration, int pieces, float spread)
     {
         if (s_instance == null || !s_instance.IsSpawned || !s_instance.IsServer) return;
-        s_instance.ShatterRpc(pos, rot, velocity, (byte)color, duration, (byte)Mathf.Clamp(pieces, 0, 255), spread);
+        s_instance.ShatterRpc(pos, rot, velocity, color, duration, (byte)Mathf.Clamp(pieces, 0, 255), spread);
     }
 
     [Rpc(SendTo.NotServer)]
-    void ShatterRpc(Vector3 pos, Quaternion rot, Vector3 velocity, byte color, float duration, byte pieces, float spread)
+    void ShatterRpc(Vector3 pos, Quaternion rot, Vector3 velocity, Color color, float duration, byte pieces, float spread)
     {
         if (m_shatterMaterial == null && m_tumikiPrefab != null)
         {
@@ -87,7 +89,35 @@ public class NetEffects : NetworkBehaviour
             if (r != null) m_shatterMaterial = r.sharedMaterial;
         }
         if (m_shatterMaterial == null) return;
-        TumikiShatter.Spawn(pos, rot, velocity, m_shatterMaterial, TumikiColorUtil.ToUnityColor((TumikiColor)color), duration, pieces, spread);
+        TumikiShatter.Spawn(pos, rot, velocity, m_shatterMaterial, color, duration, pieces, spread);
+    }
+
+    //========================================
+    // 相殺(ハンマー同士のかち合い。2026-12-01 中平)
+    //========================================
+
+    // ホスト: 相殺したら、クライアントにも同じエフェクトを出す(下がる動きは位置の同期でそのまま届く)
+    void OnClashed(HammerClashInfo info)
+    {
+        if (!IsSpawned || !TryRef(info.A, out var a)) return;
+        bool hasB = TryRef(info.B, out var b);
+        ClashRpc(a, b, hasB, info.Point);
+    }
+
+    // クライアント: DarumaHammer.Clash と同じエフェクト(A のハンマーの ClashEffectPrefab を、A から B への向きで出す)
+    [Rpc(SendTo.NotServer)]
+    void ClashRpc(NetworkObjectReference aRef, NetworkObjectReference bRef, bool hasB, Vector3 point)
+    {
+        var a = Resolve(aRef, true, typeof(DarumaCharacter)) as DarumaCharacter;
+        var b = Resolve(bRef, hasB, typeof(DarumaCharacter)) as DarumaCharacter;
+        var hammer = a != null ? a.Hammer : null;
+        GameObject prefab = hammer != null && hammer.Params != null ? hammer.Params.ClashEffectPrefab : null;
+        if (prefab == null && b != null && b.Hammer != null && b.Hammer.Params != null) prefab = b.Hammer.Params.ClashEffectPrefab;
+        if (prefab == null) return;
+        Vector3 toOther = a != null && b != null ? b.transform.position - a.transform.position : (a != null ? a.transform.forward : Vector3.forward);
+        toOther.y = 0.0f;
+        if (toOther.sqrMagnitude < 0.0001f) toOther = Vector3.forward;
+        Instantiate(prefab, point, Quaternion.LookRotation(toOther.normalized));
     }
 
     //========================================
@@ -205,6 +235,8 @@ public class NetEffects : NetworkBehaviour
         Invoke<CameraShake>("OnHammerHit", info);
         Invoke<MatchAudio>("OnHammerHit", info);
         Invoke<HammerHitEffect>("OnHammerHit", info);
+        // 打ち返しの衝撃波・画面の色(藤原さんの RallyVfx。2026-11-26)
+        Invoke<RallyVfx>("OnHammerHit", info);
     }
 
     [Rpc(SendTo.NotServer)]

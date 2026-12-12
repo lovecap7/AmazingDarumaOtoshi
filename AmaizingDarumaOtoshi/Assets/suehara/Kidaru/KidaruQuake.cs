@@ -6,7 +6,7 @@ namespace Yurube
     // きだるの必殺技(着地の衝撃波。suehara)で出す衝撃波
     // ・出た瞬間に、半径 Radius 以内(水平)にいる敵全員の最下段を1段削る(首だけなら脱落)。空中にいても当たる(ジャンプではよけられない)
     // ・見た目は、地面から広がって消える輪
-    // 当たり判定はホストだけ(ネット対戦のクライアントには輪も出ない)
+    // 当たり判定はホストだけ。ネット対戦のクライアントには、ホストで出た輪を同じ場所に出す(2026-12-12。SpecialNet.SendKey)
     public class KidaruQuake : MonoBehaviour
     {
         const float kExpandTime = 0.3f;
@@ -15,18 +15,32 @@ namespace Yurube
         const float kVerticalRange = 3.0f;
         static readonly Color kColor = new Color(1.0f, 0.85f, 0.25f, 0.95f);
         static Material s_material;
+        // ネット対戦の出来事の名前(SpecialNet.SendKey)
+        const string kNetKey = "KidaruQuake";
 
         LineRenderer m_line;
         float m_radius;
         float m_age;
+
+        // ネット対戦用(suehara): クライアントで、ホストで出た輪を受け取る
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void RegisterNet()
+        {
+            SpecialNet.Register(kNetKey, (owner, ev, v, blocks) =>
+            {
+                if (v.Length >= 4) SpawnRing(new Vector3(v[0], v[1], v[2]), v[3]);
+            });
+        }
 
         // 衝撃波を出す。当てた人数を返す
         public static int Emit(DarumaCharacter owner, float radius)
         {
             if (owner == null) return 0;
             Vector3 center = owner.transform.position;
+            // ネット対戦用(suehara): 輪はホストで出したものをクライアントへ送る(クライアントは自分では着地を見分けられないので、届いた輪だけ出す)
+            if (SpecialNet.IsClient) return 0;
             SpawnRing(center, radius);
-            if (SpecialNet.IsClient) return 0;   // ネット対戦用(suehara): 当たり判定はホストだけ
+            SpecialNet.SendKey(owner, kNetKey, 0, new[] { center.x, center.y, center.z, radius });
 
             int hits = 0;
             DarumaMatch match = DarumaMatch.Current;

@@ -14,9 +14,16 @@ namespace Yurube
     // ・岩のまわりに、必殺技で砕けたときに段を落とす範囲の輪を出す(ふだんはうすく。
     //   いわだるが必殺技を撃って、追撃が届く岩は、追撃が出るまで明るく点滅する)
     // ・ほかの人(敵)のハンマーの薙ぎ払いで壊せる(壊れるだけで、まわりに当たりはしない)。いわだる本人・味方のハンマーでは壊れない
-    // 岩を置く・砕けた岩で段を落とすのはホストだけ(DarumaLevel と同じ。ネット対戦のクライアントには岩は出ない)
+    // 岩を置く・砕けた岩で段を落とすのはホストだけ(DarumaLevel と同じ)。
+    // ネット対戦のクライアントには、ホストで置いた・沈んだ・砕けた岩を番号で知らせて、同じ岩を見た目だけ出す(2026-12-12。SpecialNet.SendKey)
     public class IwaRockfall : MonoBehaviour, IHammerBreakable
     {
+        // ネット対戦の出来事(SpecialNet.SendKey の名前と番号)
+        const string kNetKey = "IwaRockfall";
+        const int kNetSpawn = 0, kNetSink = 1, kNetBurst = 2;
+        // ホストが岩ごとに付ける番号(クライアントの同じ岩を見つけるのに使う。0 はネット対戦でない)
+        static int s_nextId;
+        int m_netId;
         // 範囲の輪
         const int kRingSegments = 48;
         static readonly Color kRingIdleColor = new Color(1.0f, 0.62f, 0.2f, 0.28f);
@@ -57,6 +64,44 @@ namespace Yurube
             s_all.Clear();
             s_material = null;
             s_ringMaterial = null;
+            s_nextId = 0;
+        }
+
+        // ネット対戦用(suehara): クライアントで、ホストの岩の出来事を受け取る
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void RegisterNet()
+        {
+            SpecialNet.Register(kNetKey, (owner, ev, v, blocks) =>
+            {
+                if (v.Length < 1) return;
+                int id = Mathf.RoundToInt(v[0]);
+                IwaRockfall rock = null;
+                foreach (var r in s_all) if (r != null && r.m_netId == id) { rock = r; break; }
+                switch (ev)
+                {
+                    case kNetSpawn:
+                        if (rock != null || owner == null || v.Length < 5) return;
+                        rock = Create(owner, new Vector3(v[1], v[2], v[3]), v[4]);
+                        rock.m_netId = id;
+                        break;
+                    case kNetSink:
+                        if (rock != null) rock.BeginSink();
+                        break;
+                    case kNetBurst:
+                        if (rock != null) rock.Burst();
+                        break;
+                }
+            });
+        }
+
+        // ホスト: この岩の出来事をクライアントへ送る(持ち主がいないときは送れない。クライアントは自分の残り時間で消える)
+        void SendNet(int ev, params float[] extra)
+        {
+            if (SpecialNet.IsClient || m_netId == 0 || m_owner == null) return;
+            var values = new float[1 + extra.Length];
+            values[0] = m_netId;
+            for (int i = 0; i < extra.Length; i++) values[i + 1] = extra[i];
+            SpecialNet.SendKey(m_owner, kNetKey, ev, values);
         }
 
         // ---- ハンマーで壊せる(IHammerBreakable) ----
@@ -212,6 +257,12 @@ namespace Yurube
             rock.BuildRing(LevelParams.Instance.perkRockBlastRadius);
 
             s_all.Add(rock);
+            // ネット対戦用(suehara): ホストは番号を付けて、クライアントにも同じ岩を置く(クライアントの岩は届いた番号を入れる)
+            if (!SpecialNet.IsClient)
+            {
+                rock.m_netId = ++s_nextId;
+                rock.SendNet(kNetSpawn, ground.x, ground.y, ground.z, rock.m_lifetime);
+            }
             return rock;
         }
 
@@ -392,11 +443,13 @@ namespace Yurube
             if (IsSinking) return;
             m_sinkAge = 0.0f;
             if (m_collider != null) m_collider.enabled = false;
+            SendNet(kNetSink);   // ネット対戦用(suehara)
         }
 
         // 砕けて飛び散る(必殺技の追撃が届いた)
         void Burst()
         {
+            SendNet(kNetBurst);   // ネット対戦用(suehara)
             if (m_collider != null) m_collider.enabled = false;
             Vector3 pos = transform.position;
             IwaDustEffect.Spawn(pos, kRadius * 3.0f);

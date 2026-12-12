@@ -13,6 +13,10 @@ using UnityEngine;
 //                  (位置はホストの遅くなった動きが届くが、ハンマーの振り・エフェクトなどクライアントで動かす見た目は
 //                   クライアントの時間で進むので、クライアントの Time.timeScale も同じように落とす)
 // EliminationCinematic の設定はシーンのものをそのまま読む(中川さんのファイルは変えない)
+// 2026-12-12 追加:
+//  ・寄る・スローは試合が決まる撃墜だけ(EliminationCinematic の「最後の1人だけ」。藤原さん 2026-12-09)。ホストで決めて送る
+//  ・撃墜のエフェクト(藤原さんの KoBurstVfx: ヒットストップ・やられた場所を画面に残す・爆発/稲妻/衝撃波/吹っ飛び)と、
+//    即死の大爆発(KillExplosionVfx)を、クライアントでも出す。やられたキャラに、ホストで決まった脱落の原因・向き・位置を入れてから渡す
 public class NetEliminationSync : NetworkBehaviour
 {
     const BindingFlags kPrivate = BindingFlags.NonPublic | BindingFlags.Instance;
@@ -24,6 +28,11 @@ public class NetEliminationSync : NetworkBehaviour
     bool m_playing;
     float m_time;
     Vector3 m_focus;
+    bool m_zoom = true;   // 今回の演出でカメラを寄せるか(寄せないときはスローだけ)
+
+    // ホスト: 即死の大爆発の候補(KillExplosionVfx と同じ決まり。攻撃力の高い積み木が当たった人と、当たったフレーム・攻撃力)
+    readonly System.Collections.Generic.Dictionary<DarumaCharacter, (int frame, int power)> m_bigHits =
+        new System.Collections.Generic.Dictionary<DarumaCharacter, (int frame, int power)>();
 
     // クライアント: 時間の速さを管理しているか(EliminationCinematic と同じ。他が変えたら手を引く)
     bool m_ownsTime;
@@ -33,20 +42,54 @@ public class NetEliminationSync : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
-        if (IsServer) DarumaCharacter.AnyEliminated += OnEliminated;
+        if (!IsServer) return;
+        DarumaCharacter.AnyEliminated += OnEliminated;
+        TumikiBlock.Hit += OnBlockHit;
     }
 
     public override void OnNetworkDespawn()
     {
         DarumaCharacter.AnyEliminated -= OnEliminated;
+        TumikiBlock.Hit -= OnBlockHit;
         StopZoom();
     }
 
     public override void OnDestroy()
     {
         DarumaCharacter.AnyEliminated -= OnEliminated;
+        TumikiBlock.Hit -= OnBlockHit;
         StopZoom();
         base.OnDestroy();
+    }
+
+    // ホスト: KillExplosionVfx.OnBlockHit と同じ(打ち返して攻撃力が上がった積み木が当たった。この直後に即死することがある)
+    void OnBlockHit(TumikiHitInfo info)
+    {
+        var s = MatchVfxSettings.Current;
+        if (s == null || !s.killExplosion || !info.IsHarmful || info.Block == null) return;
+        if (!(info.Target is DarumaCharacter victim)) return;
+        if (info.Block.AttackPower < s.minAttackPower) return;
+        m_bigHits[victim] = (Time.frameCount, info.Block.AttackPower);
+    }
+
+    // ホスト: この脱落が即死の大爆発になるか(KillExplosionVfx.OnEliminated と同じ決まり)。なるなら攻撃力、ならなければ 0
+    int BigKillPower(DarumaCharacter c)
+    {
+        if (!m_bigHits.TryGetValue(c, out var hit)) return 0;
+        m_bigHits.Remove(c);
+        if (c.EliminationCause != EliminationCause.Projectile || Time.frameCount - hit.frame > 2) return 0;
+        return hit.power;
+    }
+
+    // ホスト: EliminationCinematic と同じく、寄る・スローをこの撃墜で出すか(試合が決まる撃墜だけにする設定のとき)
+    void DecideZoom(out bool zoom, out bool slow)
+    {
+        bool zoomOnlyOnFinal = Setting<bool>("m_zoomOnlyOnFinal");
+        bool slowOnlyOnFinal = Setting<bool>("m_slowOnlyOnFinal");
+        var method = typeof(EliminationCinematic).GetMethod("IsDecidingKO", BindingFlags.NonPublic | BindingFlags.Static);
+        bool final = method == null || (bool)method.Invoke(null, null);
+        zoom = !zoomOnlyOnFinal || final;
+        slow = zoom || !slowOnlyOnFinal;
     }
 
     EliminationCinematic Cinematic
@@ -70,27 +113,63 @@ public class NetEliminationSync : NetworkBehaviour
         if (!IsSpawned || character == null) return;
         var cinematic = Cinematic;
         bool cinematicOn = cinematic != null && cinematic.isActiveAndEnabled;
-        EliminatedRpc((byte)character.EliminationCause, character.transform.position, character.EliminationPosition, cinematicOn);
+        bool zoom = true, slow = true;
+        if (cinematicOn) DecideZoom(out zoom, out slow);
+        // やられたキャラ(撃墜のエフェクトが見た目を写し取る)。この知らせはキャラが消える知らせより先に届く
+        var no = character.GetComponent<NetworkObject>();
+        bool hasBody = no != null && no.IsSpawned;
+        EliminatedRpc(hasBody ? new NetworkObjectReference(no) : default, hasBody,
+            (byte)character.EliminationCause, character.transform.position, character.EliminationPosition, character.EliminationDirection,
+            cinematicOn, zoom, slow, BigKillPower(character));
     }
 
-    // クライアント: EliminationCinematic.OnEliminated と同じ流れ
+    // クライアント: EliminationCinematic.OnEliminated と同じ流れ + 撃墜のエフェクト(KoBurstVfx・KillExplosionVfx)
     [Rpc(SendTo.NotServer)]
-    void EliminatedRpc(byte causeValue, Vector3 position, Vector3 eliminationPosition, bool cinematicOn)
+    void EliminatedRpc(NetworkObjectReference bodyRef, bool hasBody, byte causeValue, Vector3 position, Vector3 eliminationPosition, Vector3 direction,
+                       bool cinematicOn, bool zoom, bool slow, int bigPower)
     {
         var cause = (EliminationCause)causeValue;
         ShakeAndSound(cause, position);
+        // 試合が決まる撃墜のスローを出すときは、撃墜のヒットストップは出さない(KoBurstVfx は、ほかの演出が時間を変えているときは止めない)
+        bool willSlow = slow && cinematicOn && Cinematic != null && Setting<bool>("m_enabled") && ShouldPlay(cause);
+        PlayKoVfx(bodyRef, hasBody, cause, eliminationPosition, direction, bigPower, willSlow);
         if (!cinematicOn || Cinematic == null || !Setting<bool>("m_enabled")) return;
         float focusHeight = Setting<float>("m_focusHeight");
         if (cause == EliminationCause.Fall) SpawnFallEffect(eliminationPosition);
         if (!ShouldPlay(cause)) return;
         if (cause == EliminationCause.Fall)
         {
-            StartZoom(eliminationPosition + Vector3.up * focusHeight);
+            if (slow) StartZoom(eliminationPosition + Vector3.up * focusHeight, zoom);
             return;
         }
         var effect = Setting<GameObject>("m_effectPrefab");
         if (effect != null) Destroy(Instantiate(effect, position, Quaternion.identity), Setting<float>("m_effectLifetime"));
-        StartZoom(position + Vector3.up * focusHeight);
+        if (slow) StartZoom(position + Vector3.up * focusHeight, zoom);
+    }
+
+    // クライアント: 撃墜のエフェクト。即死の大爆発が決まっていたら先に出す(KoBurstVfx は大爆発のキャラには重ねて出さない)
+    // suppressHitStop: このあとスローを出すので、撃墜のヒットストップはかけない(呼ぶ間だけ時間を止めておくと、KoBurstVfx はかけない)
+    void PlayKoVfx(NetworkObjectReference bodyRef, bool hasBody, EliminationCause cause, Vector3 eliminationPosition, Vector3 direction, int bigPower, bool suppressHitStop)
+    {
+        DarumaCharacter character = null;
+        if (hasBody && bodyRef.TryGet(out NetworkObject no)) character = no.GetComponent<DarumaCharacter>();
+        if (character == null) return;
+        character.NetSetElimination(cause, direction, eliminationPosition);
+        if (bigPower > 0)
+        {
+            var big = FindAnyObjectByType<KillExplosionVfx>();
+            if (big != null && big.isActiveAndEnabled) big.NetExplode(character, eliminationPosition + Vector3.up * 0.7f, bigPower);
+        }
+        float savedScale = Time.timeScale;
+        if (suppressHitStop) Time.timeScale = 0.0f;
+        try
+        {
+            NetEffects.InvokeReceiver<KoBurstVfx>("OnEliminated", character);
+        }
+        finally
+        {
+            if (suppressHitStop) Time.timeScale = savedScale;
+        }
     }
 
     // CameraShake.OnEliminated・MatchAudio.OnEliminated と同じ(キャラクターはもう消えていることがあるので、原因と場所から出す)
@@ -141,10 +220,13 @@ public class NetEliminationSync : NetworkBehaviour
         }
     }
 
-    void StartZoom(Vector3 focus)
+    // zoom = false ならスローだけ(カメラは寄せない。EliminationCinematic.Play と同じ)
+    void StartZoom(Vector3 focus, bool zoom)
     {
         if (m_camera == null && Cinematic != null) m_camera = Cinematic.GetComponent<MatchCamera>();
         if (m_camera == null) return;
+        // 寄せている途中に寄せない演出が来たら、寄せたまま続ける(急に戻らないように)
+        m_zoom = zoom || (m_playing && m_zoom);
         if (!m_playing)
         {
             m_baseTimeScale = Time.timeScale;
@@ -192,7 +274,7 @@ public class NetEliminationSync : NetworkBehaviour
             ? Smooth(m_time / Mathf.Max(0.01f, Setting<float>("m_zoomInTime")))
             : 1.0f - Smooth((m_time - slow) / Mathf.Max(0.01f, Setting<float>("m_zoomOutTime")));
         Vector3 position = m_focus - m_camera.BaseRotation * Vector3.forward * Setting<float>("m_closeDistance");
-        m_camera.SetOverride(position, Setting<float>("m_closeFov"), weight);
+        if (m_zoom) m_camera.SetOverride(position, Setting<float>("m_closeFov"), weight);   // 寄せないときはカメラに触れない
         if (m_time >= slow + Mathf.Max(Setting<float>("m_recoverDuration"), Setting<float>("m_zoomOutTime"))) StopZoom();
     }
 

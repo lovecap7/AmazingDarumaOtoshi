@@ -20,12 +20,16 @@ public class NetSpecialSync : NetworkBehaviour
             SpecialNet.Sender = Send;
             SpecialNet.NetSpecialPressed = p => Source(p) != null && Source(p).ConsumeSpecial();
             SpecialNet.NetAnyActionPressed = p => Source(p) != null && Source(p).ConsumeAnyAction();
+            SpecialNet.NetAnyActionExceptDashPressed = p => Source(p) != null && Source(p).ConsumeAnyActionExceptDash();
             SpecialNet.NetInstantiateBlock = InstantiateNetBlock;
             return;
         }
         SpecialNet.NetBlockFlying = b => b != null && b.TryGetComponent<NetworkTumiki>(out var t) && t.IsSpawned ? t.IsFlying : (bool?)null;
         SpecialNet.NetBlockSpeed = b => b != null && b.TryGetComponent<NetworkTumiki>(out var t) && t.IsSpawned ? t.Speed : (float?)null;
         SpecialNet.NetCountColor = (c, color) => c != null && c.TryGetComponent<NetworkDarumaCharacter>(out var n) && n.IsSpawned ? n.ColorCount(color) : (int?)null;
+        // 木の積み木を染める色の持ち主(藤原さんの GameModelSwapper。2026-12-12)
+        GameModelSwapper.NetOwnerOf = b => b != null && b.TryGetComponent<NetworkTumiki>(out var t) && t.IsSpawned ? t.OwnerPlayer : null;
+        GameModelSwapper.NetBlocks = () => NetworkTumiki.ClientBlocks;
     }
 
     // ホスト: パッシブが作る積み木(きだるの黄色など)を、ネット用の同じ積み木(<名前>_Net)で作ってすぐ配る。
@@ -60,10 +64,13 @@ public class NetSpecialSync : NetworkBehaviour
         SpecialNet.Sender = null;
         SpecialNet.NetSpecialPressed = null;
         SpecialNet.NetAnyActionPressed = null;
+        SpecialNet.NetAnyActionExceptDashPressed = null;
         SpecialNet.NetBlockFlying = null;
         SpecialNet.NetBlockSpeed = null;
         SpecialNet.NetCountColor = null;
         SpecialNet.NetInstantiateBlock = null;
+        GameModelSwapper.NetOwnerOf = null;
+        GameModelSwapper.NetBlocks = null;
     }
 
     // ネット対戦の人の入力(1人分 NetPlayer の NetworkCommandSource)

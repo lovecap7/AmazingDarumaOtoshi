@@ -183,13 +183,17 @@ namespace Nakahira
         // ダッシュ(suehara): 走っているか / 残りのスタミナ(0〜1)
         public bool IsDashing => m_dashStamina.IsDashing;
         public float StaminaRatio => m_dashStamina.Ratio;
+        // ダッシュ(suehara): スタミナ切れ(ボタンを離して一定量まで回復するまで走れない)。ネット対戦でゲージの色をクライアントへ送るのに使う
+        public bool IsStaminaExhausted => m_dashStamina.IsExhausted;
         // ダッシュ(suehara): true の間はスタミナを使わずに走れる(みだるの作戦ボードで線を引いている間)
         public bool FreeDash { get; set; }
         // ジャンプのスタミナの効率(レベル用 2026-11-24。きだるのレベルで上がる)。2 ならジャンプの消費が半分(ダッシュ・ブリンク・回復には効かない)
         public float StaminaEfficiency { get => m_dashStamina.Efficiency; set => m_dashStamina.Efficiency = value; }
-        // ダッシュ(suehara): ジャンプでスタミナを使うか(ローカルの人の操作だけ。ネット対戦・デモは使わない)
+        // ダッシュ(suehara): ジャンプでスタミナを使うか(人の操作だけ。デモは使わない)
         // CPU(DarumaCpu)も人と同じく使う(2026-12-07 中平。CPU 設計メモ 14)
-        private bool UsesJumpStamina => m_commandSource is DarumaInputHandler || m_commandSource is KeyboardDarumaInput || m_commandSource is DarumaCpu;
+        // ネット対戦の人の入力(IStaminaCommandSource)も、ローカルと同じく使う(2026-12-12 suehara)
+        private bool UsesJumpStamina => m_commandSource is DarumaInputHandler || m_commandSource is KeyboardDarumaInput || m_commandSource is DarumaCpu
+            || m_commandSource is IStaminaCommandSource;
         public JumpParams JumpParams => m_jumpParams;
         public DarumaHammer Hammer => m_hammer;
         // ステージのギミック用(Nakagawa): 今の操作命令の供給元(読むだけ)。止めている間(SetSuspended)にギミックが入力を読むのに使う
@@ -207,6 +211,8 @@ namespace Nakahira
         public event Action<DarumaCharacter> Damaged;
         // いずれかのキャラクターが攻撃で積み木を崩された
         public static event Action<DarumaCharacter> AnyDamaged;
+        // ダッシュ(suehara): いずれかのキャラクターがブリンクした(キャラクター・出発点・着いた所)。ネット対戦でクライアントに軌跡を出すのに使う
+        public static event Action<DarumaCharacter, Vector3, Vector3> AnyBlinked;
 
         // ドメインの再読み込みをしない設定では、前の再生で登録されたまま残った受け取り手が呼ばれ続けるので、再生のたびに空にする
         // (受け取る側はシーンの読み込み時(OnEnable など)に登録し直す)
@@ -216,6 +222,7 @@ namespace Nakahira
             AnyEliminated = null;
             AnyPickedUp = null;
             AnyDamaged = null;
+            AnyBlinked = null;   // ダッシュ(suehara)
         }
 
         private void RaiseDamaged()
@@ -235,6 +242,15 @@ namespace Nakahira
         public Vector3 EliminationPosition { get; private set; }
         // 場外判定の高さ(これより下に落ちたら脱落)
         public float KillY => m_killY;
+
+        // ネット対戦用(suehara): クライアントで、ホストで決まった脱落の原因・向き・位置を入れる
+        // (撃墜の演出(KoBurstVfx など)がこのキャラクターから読む。試合の処理は何もしない。ローカルでは呼ばれない)
+        public void NetSetElimination(EliminationCause cause, Vector3 direction, Vector3 position)
+        {
+            EliminationCause = cause;
+            EliminationDirection = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.up;
+            EliminationPosition = position;
+        }
         // 他の生存者にダメージを与えた
         public event Action<DarumaCharacter> DealtDamage;
         // ストーリー用(Yurube): 操作命令を受け取った（チュートリアルの判定用。挙動は変えない）
@@ -516,6 +532,7 @@ namespace Nakahira
             m_rb.position = to;
             transform.position = to;
             DashBlinkEffect.Play(from, to, m_body.height);
+            AnyBlinked?.Invoke(this, from, to);
         }
 
         private void UpdateJump(ref Vector3 v)

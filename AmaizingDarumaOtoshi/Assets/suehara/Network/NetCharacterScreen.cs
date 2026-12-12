@@ -199,9 +199,11 @@ public class NetCharacterScreen : MonoBehaviour
         m_label.color = color;
         var texts = m_look.Texts;
         CharacterData shown = null;
+        // 顔写真は、試合と同じプレイヤーの色のモデル(キャラクターセレクトと同じ。1P 赤・2P 青・3P 黄・4P 緑。2026-11-26 藤原さん)
+        var slotColor = GameModelSettings.CharacterColorOf(new MatchSetup.Entry { playerIndex = local.Index });
         if (current != null && current.random) SetPortrait(null, texts.randomCharacter, NetSelectLook.RandomColor, texts.randomLetter);
-        else if (current != null) { shown = current.character; SetPortrait(shown.portrait, shown.displayName, shown.IconColor, NetSelectLook.Initial(shown.displayName)); }
-        else if (hover != null && !hover.random) { shown = hover.character; SetPortrait(shown.portrait, shown.displayName, shown.IconColor * 0.75f, NetSelectLook.Initial(shown.displayName)); }
+        else if (current != null) { shown = current.character; SetPortrait(shown.PortraitFor(slotColor), shown.displayName, shown.IconColor, NetSelectLook.Initial(shown.displayName)); }
+        else if (hover != null && !hover.random) { shown = hover.character; SetPortrait(shown.PortraitFor(slotColor), shown.displayName, shown.IconColor * 0.75f, NetSelectLook.Initial(shown.displayName)); }
         else SetPortrait(null, texts.chooseCharacter, new Color(0.92f, 0.9f, 0.88f), "");
         if (hover != null && !hover.random && current != hover) shown = hover.character;
         m_easeLabel.text = texts.easeLabel;
@@ -252,7 +254,9 @@ public class NetCharacterScreen : MonoBehaviour
         var list = NetCharacterList.Instance;
         var characters = list != null ? list.SelectableCharacters() : new List<CharacterData>();
         int count = characters.Count + 1;
-        var grid = NetSelectLook.GridLayout(count, kColumns, new Vector2(1760f, 430f), new Vector2(205f, 205f), 16f, 310f, kRows, true, true);
+        // 行の数を決めているので、マスが入りきらなければ(だるまおとしが増えたときなど)行ではなく列を増やす(キャラクターセレクトと同じ。2026-12-01 藤原さん)
+        int columns = Mathf.Max(kColumns, Mathf.CeilToInt(count / (float)kRows));
+        var grid = NetSelectLook.GridLayout(count, columns, new Vector2(1760f, 430f), new Vector2(205f, 205f), 16f, 310f, kRows, true, true);
         for (int i = 0; i < count; i++)
         {
             bool random = i == characters.Count;

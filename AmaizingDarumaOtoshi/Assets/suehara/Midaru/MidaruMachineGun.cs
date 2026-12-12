@@ -174,6 +174,8 @@ namespace Yurube
             Vector3 muzzle = transform.position + Vector3.up * (TumikiBlock.kHeight * 0.5f + 0.05f) + m_direction * kMuzzleDistance;
             DarumaCharacter owner = m_owner != null && !m_owner.IsEliminated ? m_owner : null;
             MidaruBullet.Fire(owner, muzzle, m_direction, m_speed, m_range);
+            // ネット対戦用(suehara): クライアントにも同じ弾を見た目だけ飛ばす(当たり判定はホストだけ)
+            MidaruBullet.SendNet(owner, muzzle, m_direction, m_speed, m_range);
         }
     }
 }

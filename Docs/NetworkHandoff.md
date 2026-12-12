@@ -1,6 +1,6 @@
 # ネット対戦 引き継ぎメモ
 
-最終更新: 2026-11-09（ステージ19 ビリヤード・20 ルーレットのネット対応、NetStages の作り直し、クライアントが最初の試合で操作できない不具合の修正）
+最終更新: 2026-12-12（ローカルの 11-18〜12-12 の変更をネット対戦に取り込み。下の「2026-12-12 の取り込み」）
 担当: 末原（suehara）
 
 このメモだけで作業を再開できるように、方針・現状・既知の問題・次のタスクをまとめています。
@@ -95,6 +95,26 @@
 
 消したもの: `NetStageSpawner.cs`（NetMatch に置き換え）、`suehara/NetTestUI.cs`（NetLobbyUI に置き換え）
 
+### 2026-12-12 の取り込み（ローカルの 11-18〜12-12 の変更）
+前回の取り込み（11-18）のあとにローカルに入った仕様を、ネット対戦にも入れた。どれもホストはローカルと同じに動き、クライアントに見た目を届ける形。
+| 内容 | しくみ |
+|---|---|
+| ダッシュ・ブリンク・スタミナ | `NetPadKeyboardInput` が R / 左Shift（押している間・素早く2回でブリンク）を読み、`NetworkCommandSource` が送る（ボタンは1バイトにまとめた）。ネット対戦の人もローカルと同じくジャンプでスタミナを使う（`IStaminaCommandSource`）。スタミナ（残り・スタミナ切れ）は `NetworkDarumaCharacter` が配り、クライアントにも足元のゲージを出す（`DashStaminaGauge` は値を読む関数でも作れるようにした）。ブリンクの軌跡は `DarumaCharacter.AnyBlinked` を見て送る |
+| 体の動き（中平さんの DarumaMotion） | 積み木の段はホストで揺れた位置が NetworkTransform でそのまま届く。頭のずれ・傾きとハンマーの支点のずれを `NetworkDarumaCharacter` が配り、クライアントで同じように揺らす。幽霊の浮き揺れ（DarumaGhostMotion）は時間だけで決まるので、クライアントでも動かす |
+| レベル | `NetMatchPlayer` の中身にレベルを足し、クライアントは `DarumaLevel.NetSetLevel` で入れる（頭の上の「Lv」と「LEVEL UP!」）。試合が始まって数え直した直後の1回目は表示を合わせるだけ |
+| 復活したときの積み木3個 | ネット対戦のホストでも積む（`SpecialNet.InstantiateBlock` で Tumiki_Net を配ってから積む） |
+| 薙ぎ払いの切り返し | `NetworkHammerView` が向き（IsReverseSweep）も送る |
+| 相殺 | `NetEffects` が `DarumaHammer.Clashed` を送り、クライアントでも ClashEffectPrefab を出す（下がる動きは位置の同期で届く） |
+| 撃墜の演出 | `NetEliminationSync`: 寄る・スローは試合が決まる撃墜だけ（EliminationCinematic の「最後の1人だけ」。ホストで決めて送る）。藤原さんの KoBurstVfx（ヒットストップ・やられた場所を画面に残す・爆発/稲妻/衝撃波/吹っ飛び）と即死の大爆発（KillExplosionVfx）もクライアントで出す。やられたキャラに `DarumaCharacter.NetSetElimination` で原因・向き・位置を入れてから渡す。スローを出すときは撃墜のヒットストップはかけない。打ち返しの RallyVfx は `NetEffects` から渡す |
+| 必殺技の部品 | 疾風連撃の斬撃（AodaruSpecial の kNetSlash）・震脚／烈震跳撃の輪（KidaruQuake）・落石の岩（IwaRockfall。番号で置く・沈む・砕ける）・マシンガンの弾（MidaruBullet）をクライアントにも出す（見た目だけ）。キャラの部品ではないものは `SpecialNet.SendKey` で送り、`SpecialNet.Register` で名前ごとに登録した係が受け取る。藤原さんの演出（KidaruQuakeVfx・IwadaruMeteorVfx・AodaruPlasmaVfx・MidaruTriangleVfx）はこれらを探して重ねるので、クライアントでもそのまま出る |
+| 分身三角形（ちえだる） | ダッシュ以外のボタンで発動（`SpecialNet.NetAnyActionExceptDashPressed`。ネット対戦でも R では発動しない） |
+| チーム戦の色 | 色の決め方（DarumaMatch.ColorFor・GameModelSettings.BandColorOf・リザルトの頭）が `MatchSetup.Rules.teams` を読むので、ネット対戦の間はネットのルールを入れる（`NetMatch.ApplyRules`。切断したら `NetSceneFlow` が `NetMatch.RestoreLocalRules` でつなぐ前の値に戻す）。開始待ちの間にチーム・チーム戦を変えたら、色を変えて体を出し直す（頭のモデル・鉢巻の色は体を出すときに決まるため） |
+| 木の積み木・頭のモデル | クライアントの積み木は TumikiBlock を止めていて TumikiBlock.All に入らないので、`GameModelSwapper.NetBlocks` で渡して木のモデルにする。木を染める色の持ち主（何P）は `NetworkTumiki` が配る（`GameModelSwapper.NetOwnerOf`）。頭は、ネット対戦の試合ではプレイヤーにつながってから付ける（名前から探して木の色で先に付けない）。割れた破片の色もホストと同じ色を送る |
+| キャラ・ステージを選ぶ画面 | 顔写真をプレイヤーの色のモデルに（キャラクターセレクトと同じ）。8人になったので、行ではなく列を増やす |
+| だるまおとし | `Darumaotoshi_Net.prefab` を作り、DefaultNetworkPrefabs・NetCharacters.asset に入れた（NetCharacterBuilder）。必殺技・パッシブは末原が作ったときからネット対応 |
+| NetStages | AllStages から作り直した（氷の改造・麻雀・こたつ・防波堤・ステージ25 書き初めの半紙・26 縁側のねずみ花火 など） |
+| 名前の確認 | **`Tools → ネット対戦 → 他の人のスクリプトの名前を確かめる`**（`Editor/NetReflectionCheck.cs`）。ネット対戦が読んでいる、ほかの人のスクリプトの private な名前（フィールド・メソッド）が今もあるかを確かめる。ローカルの変更を取り込んだら実行する |
+
 ### Assets/suehara/（テスト用）
 - `NetStages.unity`: AllStages の複製（2026-11-09 に作り直し。ステージ91個。ステージ19 ビリヤード・20 ルーレット入り）。Match（DarumaMatch）は非表示で置いておき、接続したら NetMatch が表示する。
   Match のキャラ・幽霊・積み木は `*_Net` を設定済み。TumikiSpawner（全90個）の積み木も `Tumiki_Net`。
@@ -124,6 +144,14 @@
 | `Yurube/Script/SpecialNet.cs`（新規）と必殺技まわり（Yurube さん。2026-11-12、ユーザー了承済み） | `SpecialNet`（入口。通信は知らない）・`INetSpecial`。`SpecialInput`: ネット対戦の人のボタンを `SpecialNet` から読む。7体の `*Special`: 区切りで `Send`、`NetReceive` でクライアントの見た目、勝負に関わる処理は `IsClient` で止める（だるきんぐ: 斬撃の即死・自動確定 / いわだる: 即死・積み木の破壊・跳ぶ・体の一時停止と位置の戻し / あおだる: `AodaruSixArms` のはじき）。`AkadaruShotTrail`: 飛んでいるか・速さ・向きを `SpecialNet` から読む。`KidaruWheelVisual`: クライアントでは動いた分から速さを出す |
 | `Fujihara/Script/Common/MenuInput.cs`（藤原さん。2026-11-11、ユーザー了承済み） | 入力を読む関数すべての先頭で、このウィンドウが選ばれていなければ何も押されていないことにする（`Application.isFocused`）。Multiplayer Play Mode で 2P の入力がメインのエディターのメニュー（メインメニュー・接続画面など）にも届いていたため |
 | `Fujihara/Scene/MenuScene.unity`（藤原さん。了承済み） | MainMenu の `onlineSceneName` に `NetConnectScene` を入れた（この1か所だけ） |
+| `Nakahira/Player/Scripts/DarumaCharacter.cs`（中平さん。2026-12-12） | ダッシュの部分（末原の追加）に `IsStaminaExhausted`・`AnyBlinked`、ジャンプのスタミナにネット対戦の人（`IStaminaCommandSource`）。`NetSetElimination`（クライアントの撃墜の演出用） |
+| `Nakahira/Player/Scripts/DarumaMatch.cs`（中平さん。2026-12-12） | 復活したときの積み木（末原の追加）を、ネット対戦のホストでも積む |
+| `Nakahira/Player/Scripts/Motion/DarumaGhostMotion.cs`（中平さん。2026-12-12） | ネット対戦のクライアントでも幽霊の浮き揺れを動かす |
+| `Fujihara/Script/Game/GameModelSwapper.cs`（藤原さん。2026-12-12） | `NetBlocks`・`NetOwnerOf`。ネット対戦の試合では、名前から頭を探して木の色で付けない |
+| `Fujihara/Script/Game/MatchPlayer.cs`（藤原さん。2026-12-12） | `NetSetColor`（開始待ちにチームを変えたとき） |
+| `Fujihara/Script/Game/Vfx/KillExplosionVfx.cs`（藤原さん。2026-12-12） | `NetExplode`（クライアントの即死の大爆発） |
+| `Yurube/Level/DarumaLevel.cs`（由留部さん。2026-12-12） | `NetSetLevel` |
+| `Yurube/Script/SpecialNet.cs`・`SpecialInput.cs`・`AodaruSpecial.cs`（由留部さん。2026-12-12） | `SendKey`・`Register`・`NetAnyActionExceptDashPressed`。分身三角形はネット対戦でもダッシュ（R）を除く。疾風連撃の斬撃をクライアントへ知らせる |
 | `ProjectSettings/EditorBuildSettings.asset` | `suehara/NetConnectScene.unity` を追加 |
 | `Assets/DefaultNetworkPrefabs.asset` | Net Cube, Tumiki_Net, DarumaCharacter_Net, DarumaGhost_Net, NetPlayer の5件 |
 
@@ -165,6 +193,13 @@
   キューで突く・球が止まるときのエフェクト・音・文字・揺れがクライアントへ送る流れに乗ることを確認（エラーなし）。
   2026-11-10: PC 2台でクライアント側の見た目も問題なし（ユーザーが確認）。
 
+- 2026-12-12: ローカルの変更の取り込みのあと、ホストで（Unity MCP）: 接続 → 試合開始 → やられて復活（Tumiki_Net 3個が配られて積まれる）→
+  ダッシュ・ブリンクでスタミナが減ってスタミナ切れになり、足元のゲージが出る → 震脚の輪・落石の岩・マシンガンの弾・レベルの送信、までエラーなし。
+  `Tools → ネット対戦 → 他の人のスクリプトの名前を確かめる` で、読んでいる名前はすべてあった。ローカル（AllStages・CPU 4人）も今までどおりエラーなし。
+  **クライアント側の見た目は未確認**（MPPM の 2P は MCP から動かせない）。確かめること: R / 左Shift のダッシュ・2回押しのブリンクとゲージ、頭とハンマーの揺れ、
+  幽霊の浮き揺れ、Lv の表示、切り返し・相殺、撃墜の演出（最後の1人だけ寄る）、疾風連撃の斬撃・震脚の輪・落石の岩・マシンガンの弾、
+  木の積み木と色、チーム戦の色、だるまおとし、分身三角形が R で発動しないこと
+
 ### テストのしかた
 本番の流れ: MenuScene から再生 →「たたかう → オンライン」→ ホストは「ホスト」、参加する人は「さんか」でホストの画面のへやばんごうを入れる → ホストが A / Start で試合のシーンへ →
 ホストが Start（+ / Tab）のメニューでルールを選んで「試合を はじめる」（かいさん・ぬけるもこのメニュー）。
@@ -194,6 +229,14 @@ NetStages を直接開いて試すとき:
 - **MCP からビルドすると、その間 Unity と MCP が止まる**。さらに URP の設定・ProjectSettings・TextMesh Pro のフォント・`Assets/Resources/PerformanceTestRun*.json` が変わるので、コミットに入れずに元に戻す。
 
 ## 5. まだ同期していないもの（既知の穴）
+
+- 2026-12-12 の取り込みで残したもの
+  - 相殺で止まったハンマーの形（かち合った角度で止まる構え）はクライアントでは出ない（エフェクトと下がる動きは出る）
+  - 打ち返しの無敵（`m_returnInvincibleTimer`）はクライアントへ送っていない（点滅しない無敵なので見た目は同じ）
+  - 王冠（MatchCrown）は前からネット対戦では止めている（`m_playInNetMatch`）。リザルトの1位の王冠は出る
+  - ステージ25（書き初めの半紙）・26（縁側のねずみ花火）は、ステージセレクトに入ったのでネット対戦でも選べる（NetCharacters.asset のステージ 11個）。
+    ねずみ花火は中川さんが `INetGimmickState`・`GimmickNet.Relay` を入れてくれている。墨の筆跡は各 PC で届いた体・積み木の位置から線を引く。どちらもクライアント側は未確認
+  - CPU・ストーリーはネット対戦には無い（CPU の変更は取り込んでいない）
 
 - 試合
   - 接続してきた人は試合中でもすぐ参加する（ストックは満タンで出る）。次の試合から参加にするかは要検討

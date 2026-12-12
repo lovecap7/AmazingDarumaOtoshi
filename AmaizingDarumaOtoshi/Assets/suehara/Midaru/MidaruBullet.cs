@@ -10,9 +10,28 @@ namespace Yurube
     //   みだるのパッシブ「当てた相手を遅くする」も、レベルに関係なくかかる(Lv1 でも Lv2 の強さ)
     // ・積み木(落ちている・飛んでいる。だれの弾でも)に当たると、弾の進む向きへ弾き飛ばして、そのまま進む
     // ・壁・ギミックなど、ほかの物に当たると消える。射程は無限(range が 0 以下のとき。念のため kMaxTravel 進んだら消す)
-    // 当たり判定はホストだけ(ネット対戦のクライアントには弾が届かない)
+    // 当たり判定はホストだけ。ネット対戦のクライアントには、ホストで撃った弾を知らせて、同じ弾を見た目だけ飛ばす(2026-12-12。SpecialNet.SendKey)
     public class MidaruBullet : MonoBehaviour
     {
+        // ネット対戦の出来事の名前(SpecialNet.SendKey)
+        const string kNetKey = "MidaruBullet";
+
+        // ネット対戦用(suehara): クライアントで、ホストで撃った弾を受け取る(位置・向き・速さ・射程)
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void RegisterNet()
+        {
+            SpecialNet.Register(kNetKey, (owner, ev, v, blocks) =>
+            {
+                if (v.Length >= 7) Fire(owner, new Vector3(v[0], v[1], v[2]), new Vector3(v[3], 0.0f, v[4]), v[5], v[6]);
+            });
+        }
+
+        // ホスト: 撃った弾をクライアントにも知らせる(owner がいないと送れない)
+        public static void SendNet(DarumaCharacter owner, Vector3 position, Vector3 direction, float speed, float range)
+        {
+            if (owner == null || SpecialNet.IsClient) return;
+            SpecialNet.SendKey(owner, kNetKey, 0, new[] { position.x, position.y, position.z, direction.x, direction.z, speed, range });
+        }
         // 見やすいように大きめ(見た目と当たり判定は同じ大きさ。砲口の高さ 0.3m なので床をこすらない大きさ)
         const float kRadius = 0.28f;
         // 射程無限のときも、ステージの外へ飛んでいった弾が残り続けないように、この距離で消す(m)

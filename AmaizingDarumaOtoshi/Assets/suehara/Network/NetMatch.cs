@@ -108,6 +108,7 @@ public class NetMatch : NetworkBehaviour
         if (IsServer)
         {
             m_rules.Value = FromRules(m_match.Rules);
+            SetSetupTeams(m_match.Rules.teams);
             m_match.Started += OnStarted;
             m_match.Finished += OnFinished;
             m_match.PlayerKnocked += OnKnocked;
@@ -133,8 +134,33 @@ public class NetMatch : NetworkBehaviour
             return;
         }
 
-        m_match.SetNetRules(ToRules(m_rules.Value));
+        ApplyRules(ToRules(m_rules.Value));
         m_rules.OnValueChanged += OnRulesChanged;
+    }
+
+    // ルールを試合に入れる。チーム戦かどうかは MatchSetup.Rules.teams にも入れる
+    // (藤原さん・中平さんの色の決め方(DarumaMatch.ColorFor・GameModelSettings.BandColorOf・リザルトの頭)が MatchSetup.Rules.teams を読むため。2026-12-12)
+    void ApplyRules(MatchSetup.MatchRules rules)
+    {
+        m_match.SetNetRules(rules);
+        SetSetupTeams(rules.teams);
+    }
+
+    // つなぐ前のチーム戦の選択(ローカルのキャラクターセレクトの値)。ネット対戦が終わったら NetSceneFlow が戻す
+    static bool? s_localTeams;
+
+    static void SetSetupTeams(bool teams)
+    {
+        if (s_localTeams == null) s_localTeams = MatchSetup.Rules.teams;
+        MatchSetup.Rules.teams = teams;
+    }
+
+    // ネット対戦が終わった(切断・ホストをやめた): ローカルのチーム戦の選択を、つなぐ前の値に戻す
+    public static void RestoreLocalRules()
+    {
+        if (s_localTeams == null) return;
+        MatchSetup.Rules.teams = s_localTeams.Value;
+        s_localTeams = null;
     }
 
     // 中川さんの演出(輪郭・ハンマーの火花・復活の出現・開始の演出・王冠)は、シーンを読んだときに表示中の試合へ自動で付く。
@@ -178,7 +204,7 @@ public class NetMatch : NetworkBehaviour
     {
         if (!IsServer || m_match == null) return;
         m_rules.Value = FromRules(rules);
-        m_match.SetNetRules(rules);
+        ApplyRules(rules);
         m_match.BeginNetMatch();
     }
 
@@ -187,7 +213,7 @@ public class NetMatch : NetworkBehaviour
     {
         if (!IsServer || m_match == null || IsStarted) return;
         m_rules.Value = FromRules(rules);
-        m_match.SetNetRules(rules);
+        ApplyRules(rules);
     }
 
     //========================================
@@ -399,7 +425,7 @@ public class NetMatch : NetworkBehaviour
     // ルール・時間
     //========================================
 
-    void OnRulesChanged(RulesData prev, RulesData next) => m_match.SetNetRules(ToRules(next));
+    void OnRulesChanged(RulesData prev, RulesData next) => ApplyRules(ToRules(next));
 
     void ServerUpdateClock()
     {

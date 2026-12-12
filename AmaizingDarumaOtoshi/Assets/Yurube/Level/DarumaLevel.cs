@@ -232,6 +232,22 @@ namespace Yurube
             LevelUp?.Invoke(p, level);
         }
 
+        // ネット対戦用(suehara 2026-12-12): クライアントではレベルを計算しないので、ホストから届いたレベルを入れる(NetMatchPlayer が毎フレーム呼ぶ)。
+        // 上がったら LevelUp を出す(頭の上の「LEVEL UP!」)。試合が始まって数え直した直後の1回目は、表示を合わせるだけで出さない
+        public static void NetSetLevel(MatchPlayer p, int level)
+        {
+            var inst = EnsureInstance();
+            if (inst == null || p == null || !SpecialNet.IsClient) return;
+            inst.WatchMatch();
+            level = Mathf.Clamp(level, 1, LevelParams.MaxLevel);
+            bool known = inst.m_states.TryGetValue(p, out var s);
+            if (!known) inst.m_states[p] = s = new State();
+            if (s.level == level) return;
+            bool up = known && level > s.level;
+            s.level = level;
+            if (up) LevelUp?.Invoke(p, level);
+        }
+
         // デバッグ用(suehara): そのプレイヤーをすぐ最大レベルにする(LT のデバッグボタンから呼ぶ)。実績には数えない
         public static bool DebugSetMaxLevel(MatchPlayer p)
         {

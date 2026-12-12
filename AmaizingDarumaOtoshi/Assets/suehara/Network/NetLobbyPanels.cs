@@ -147,7 +147,8 @@ public class NetLobbyPanels : MonoBehaviour
             p.ShownCharacter = player.CharacterIndex;
             var data = list != null ? list.Character(player.CharacterIndex) : null;
             p.Name.text = data != null ? data.displayName : "";
-            p.Portrait.sprite = data != null ? data.portrait : null;
+            // 顔写真は、試合と同じプレイヤーの色のモデル(キャラクターセレクトと同じ。2026-11-26 藤原さん)
+            p.Portrait.sprite = data != null ? data.PortraitFor(GameModelSettings.CharacterColorOf(new MatchSetup.Entry { playerIndex = player.Index })) : null;
             p.Portrait.enabled = p.Portrait.sprite != null;
         }
 

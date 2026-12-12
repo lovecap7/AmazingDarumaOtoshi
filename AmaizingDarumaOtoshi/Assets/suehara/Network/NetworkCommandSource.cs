@@ -6,18 +6,23 @@ using Unity.Netcode;
 // DarumaCharacter と同じ GameObject(プレハブ)に付けておくと、DarumaCharacter.Awake が自動でこれを操作の供給元にする。
 // 操作はキーボードとゲームパッドの両方(NetPadKeyboardInput)。
 // 必殺技ボタン・行動ボタン(だるきんぐの詠唱の確定)も一緒に送り、ホストの必殺技(Yurube.SpecialInput)が ConsumeSpecial / ConsumeAnyAction で読む
-public class NetworkCommandSource : NetworkBehaviour, IDarumaCommandSource
+// ダッシュ(押している間)・ブリンク(2回押し)も送る(2026-12-12)。人の操作なので、ジャンプもローカルと同じくスタミナを使う(IStaminaCommandSource)
+public class NetworkCommandSource : NetworkBehaviour, IDarumaCommandSource, IStaminaCommandSource
 {
     // 届いたボタンを「押した」とみなすフレーム数(届いたフレームの必殺技の Update で読まれなかったときのため。長いと前の押下で次の操作が出てしまう)
     const int kPressFrames = 2;
 
+    // 送るボタン(1バイトにまとめる)
+    const byte kJump = 1, kSweep = 2, kShot = 4, kDash = 8, kBlink = 16, kSpecial = 32, kAnyAction = 64, kAnyActionExceptDash = 128;
+
     NetPadKeyboardInput m_local;    // 持ち主側の実入力
     DarumaCommand m_received;       // ホスト側:最後に届いた命令
     Vector2 m_lastSent;
+    bool m_lastDash;
 
     // ホスト側: 届いた必殺技ボタン・行動ボタン(届いたフレーム)
-    bool m_special, m_anyAction;
-    int m_specialFrame, m_anyActionFrame;
+    bool m_special, m_anyAction, m_anyActionExceptDash;
+    int m_specialFrame, m_anyActionFrame, m_anyActionExceptDashFrame;
 
     // ラグの計測(クライアントだけ): 止まっている状態からスティックを倒して、自分のキャラが動き出すまでの時間を Console に出す
     public static bool LogLag = true;
@@ -39,13 +44,21 @@ public class NetworkCommandSource : NetworkBehaviour, IDarumaCommandSource
         if (!IsOwner || m_local == null) return;
 
         DarumaCommand c = m_local.ReadCommand();
-        bool special = m_local.ReadSpecialPressed();
-        bool any = m_local.ReadAnyActionPressed();
-        // 移動は変化したときだけ送る。ボタンは「押したフレーム」の入力なので、押したらすぐ送る
-        if (c.Move != m_lastSent || c.Jump || c.Sweep || c.Shot || special || any)
+        byte buttons = 0;
+        if (c.Jump) buttons |= kJump;
+        if (c.Sweep) buttons |= kSweep;
+        if (c.Shot) buttons |= kShot;
+        if (c.Dash) buttons |= kDash;
+        if (c.Blink) buttons |= kBlink;
+        if (m_local.ReadSpecialPressed()) buttons |= kSpecial;
+        if (m_local.ReadAnyActionPressed()) buttons |= kAnyAction;
+        if (m_local.ReadAnyActionExceptDashPressed()) buttons |= kAnyActionExceptDash;
+        // 移動・ダッシュ(押している間)は変化したときだけ送る。ほかのボタンは「押したフレーム」の入力なので、押したらすぐ送る
+        if (c.Move != m_lastSent || c.Dash != m_lastDash || (buttons & ~kDash) != 0)
         {
             m_lastSent = c.Move;
-            SubmitRpc(c.Move, c.Jump, c.Sweep, c.Shot, special, any);
+            m_lastDash = c.Dash;
+            SubmitRpc(c.Move, buttons);
         }
         if (LogLag && !IsServer) ProbeLag(c.Move);
     }
@@ -91,32 +104,41 @@ public class NetworkCommandSource : NetworkBehaviour, IDarumaCommandSource
     }
 
     [Rpc(SendTo.Server)]
-    void SubmitRpc(Vector2 move, bool jump, bool sweep, bool shot, bool special, bool anyAction)
+    void SubmitRpc(Vector2 move, byte buttons)
     {
         m_received.Move = move;
+        // ダッシュは押している間の状態なので、そのまま入れる
+        m_received.Dash = (buttons & kDash) != 0;
         // ボタンは読まれるまで溜めておく(取りこぼし防止)
-        m_received.Jump |= jump;
-        m_received.Sweep |= sweep;
-        m_received.Shot |= shot;
-        if (special)
+        m_received.Jump |= (buttons & kJump) != 0;
+        m_received.Sweep |= (buttons & kSweep) != 0;
+        m_received.Shot |= (buttons & kShot) != 0;
+        m_received.Blink |= (buttons & kBlink) != 0;
+        if ((buttons & kSpecial) != 0)
         {
             m_special = true;
             m_specialFrame = Time.frameCount;
         }
-        if (anyAction)
+        if ((buttons & kAnyAction) != 0)
         {
             m_anyAction = true;
             m_anyActionFrame = Time.frameCount;
         }
+        if ((buttons & kAnyActionExceptDash) != 0)
+        {
+            m_anyActionExceptDash = true;
+            m_anyActionExceptDashFrame = Time.frameCount;
+        }
     }
 
-    // ホストの DarumaCharacter が毎フレーム読む。ボタンは1回読んだら消す
+    // ホストの DarumaCharacter が毎フレーム読む。ボタンは1回読んだら消す(ダッシュは押している間なので残す)
     public DarumaCommand ReadCommand()
     {
         DarumaCommand c = m_received;
         m_received.Jump = false;
         m_received.Sweep = false;
         m_received.Shot = false;
+        m_received.Blink = false;
         return c;
     }
 
@@ -125,6 +147,9 @@ public class NetworkCommandSource : NetworkBehaviour, IDarumaCommandSource
 
     // ホスト: 何かの行動ボタンが押されたか
     public bool ConsumeAnyAction() => Consume(ref m_anyAction, m_anyActionFrame);
+
+    // ホスト: ダッシュ以外の行動ボタンが押されたか(みだるの分身三角形)
+    public bool ConsumeAnyActionExceptDash() => Consume(ref m_anyActionExceptDash, m_anyActionExceptDashFrame);
 
     static bool Consume(ref bool flag, int frame)
     {
