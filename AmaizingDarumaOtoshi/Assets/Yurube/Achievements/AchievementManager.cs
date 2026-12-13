@@ -715,7 +715,7 @@ namespace Yurube.Achievements
         // デバッグ用（製品版には入らない）
         //========================================
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
         // 解除済み・進捗・使用キャラをすべて消す
         public static void DebugResetAll()
         {

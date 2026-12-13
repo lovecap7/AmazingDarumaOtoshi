@@ -1,4 +1,4 @@
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -12,7 +12,7 @@ namespace Yurube.Lab
     // ・ゲーム本編と同じ入り口（AchievementEvents）から解除条件を試す
     // ・解除の通知・セーブ・ロードを試す
     // 実績ラボはデバッグ専用の保存先を使うので、本編のセーブデータとは混ざらない。
-    // このスクリプトは UNITY_EDITOR / DEVELOPMENT_BUILD のときだけ入る（製品版には入らない）。
+    // このスクリプトは UNITY_EDITOR / DEBUG のときだけ入る（製品版には入らない）。
     [DefaultExecutionOrder(-400)]
     public class AchievementLab : MonoBehaviour
     {

@@ -10,7 +10,7 @@ namespace Yurube
     // シーンに置かなくても、起動時に自動で付く(試合中だけ働く)
     public class SpecialGaugeDebugButton : MonoBehaviour
     {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
         static SpecialGaugeDebugButton s_instance;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]

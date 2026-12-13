@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
 using UnityEngine.InputSystem;
 #endif
 
@@ -197,7 +197,7 @@ namespace Yurube.Story
             ToyKit.Anchor(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 34f), new Vector2(900f, 38f));
             StoryButtonPrompt.Apply(hint, "{btn:NavigateUpDown}：えらぶ　{btn:Submit}：けってい　{btn:Cancel}：もどる");
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
             var devHint = ToyKit.UIText("DevHint", panel, m_font, "[開発用] F8：全章解放　F9：セーブ初期化", 18f, new Color(0.45f, 0.35f, 0.28f));
             ToyKit.Anchor(devHint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(900f, 24f));
 #endif
@@ -248,7 +248,7 @@ namespace Yurube.Story
         {
             if (!IsOpen || m_animating) return;
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
             var kb = Keyboard.current;
             if (kb != null)
             {

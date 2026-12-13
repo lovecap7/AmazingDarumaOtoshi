@@ -1,4 +1,4 @@
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
 using System.Collections.Generic;
 using UnityEngine;
 using Yurube.Achievements;
@@ -7,7 +7,7 @@ namespace Yurube.Lab
 {
     // 実績ラボの画面（IMGUI）。キャラクターラボと同じ作りで、シーンに置いた AchievementLab から作られる。
     // 左：実績の一覧（絞り込み・検索）　右：選択中の詳細と、テスト操作・通知・セーブの確認
-    // デバッグ専用（UNITY_EDITOR / DEVELOPMENT_BUILD のときだけ入る）。
+    // デバッグ専用（UNITY_EDITOR / DEBUG のときだけ入る）。
     public class AchievementLabUI : MonoBehaviour
     {
         enum Filter { All, Locked, Unlocked }
