@@ -50,6 +50,14 @@ namespace Yurube.Story
         public float screenDepth = 6.0f;
     }
 
+    // 話者以外のキャラの表情も同時に変えるための指定（JSON の faces で使用）
+    [Serializable]
+    public class CharacterExpressionOverride
+    {
+        public string characterId;
+        public string expression;
+    }
+
     // ストーリーモードの台本データ（JSON）。
     // Assets/Yurube/Story/Resources/Story/<章ID>.json を読み込む。コードを変えずに台詞を足せる。
     //  ・speaker が空、または direction=true の行はト書き（小さめの字で出す／イベントだけ起こす）
@@ -67,9 +75,19 @@ namespace Yurube.Story
         // この行を出す場面（最終章用）。"room" = 控室 / "stage" = 決勝の舞台
         // エピローグではカット名（"notebook" / "roster" / "doll" / "logo"）として使う
         public string scene;
-        // 表情（例：smile / surprised）。空なら通常。※まだ表示には使っていない
+        // 表情（例：normal / serious / surprise / angry）。空なら直前を維持
         public string expression;
-        // ショットID（この行を出すときのカメラのカット名）。空なら切り替えない。※まだ使っていない
+        // 話者以外のキャラの表情同時変更
+        public List<CharacterExpressionOverride> faces = new List<CharacterExpressionOverride>();
+        // ワンショットモーション（none / idle / nod / react / appeal）。空なら控えめな既定動作
+        public string motion;
+        // > 0 の場合、そのセリフ再生中にカメラFOVを緩やかに詰める（度数）
+        public float cameraZoom;
+        // > 0 の場合、テキスト枠を非表示にして指定秒数後に自動進行する（無言カット用）
+        public float autoAdvanceSeconds;
+        // true の場合、このカットの直前に短い暗転フェード（約0.3秒）を挟む
+        public bool fadeTransition;
+        // ショットID（この行を出すときのカメラのカット名）。空なら切り替えない。
         // （カットシーン用の StoryShot とは別。会話の1行ごとのカット指定）
         public string shot;
         // 効果音（この行を出した瞬間に鳴らす音の名前）。空なら鳴らさない
@@ -97,6 +115,11 @@ namespace Yurube.Story
         public string portrait;
         public string scene;
         public string expression;
+        public List<CharacterExpressionOverride> faces = new List<CharacterExpressionOverride>();
+        public string motion;
+        public float cameraZoom;
+        public float autoAdvanceSeconds;
+        public bool fadeTransition;
         public string shot;
         public string se;
         public string cue;
@@ -114,6 +137,11 @@ namespace Yurube.Story
                 portrait = portrait,
                 scene = scene,
                 expression = expression,
+                faces = faces != null ? new List<CharacterExpressionOverride>(faces) : new List<CharacterExpressionOverride>(),
+                motion = motion,
+                cameraZoom = cameraZoom,
+                autoAdvanceSeconds = autoAdvanceSeconds,
+                fadeTransition = fadeTransition,
                 shot = shot,
                 se = se,
                 cue = cue,
@@ -138,6 +166,9 @@ namespace Yurube.Story
     {
         public string id;           // 選択の識別子（例：ch1_taunt）
         public string speaker;      // 選択後に表示する話者ID（空なら章の playerCharacter）
+        public string shot;         // 選択後の台詞で切り替えるショットID（省略可）
+        public string expression;   // 選択後の台詞で設定する表情（省略可）
+        public string lookTarget;   // 選択後の台詞で向く相手ID（省略可）
         public List<StoryChoiceOption> options = new List<StoryChoiceOption>();
     }
 

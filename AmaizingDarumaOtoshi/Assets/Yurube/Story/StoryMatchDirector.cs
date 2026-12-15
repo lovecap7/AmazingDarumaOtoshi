@@ -253,7 +253,7 @@ namespace Yurube.Story
             {
                 StorySession.End();
                 DarumaMatch.AutoReturnToSelect = true;
-                StoryLauncher.RestoreDefaultFadeAfterLoad();
+                StoryLauncher.RestoreDefaultFadeImmediate();
             }
 
             PauseMenu.SuppressForStory = false;
@@ -665,7 +665,7 @@ namespace Yurube.Story
                 bool skipBefore = StoryProgress.IsCleared(m_chapter.id) && m_movie.WasSkipped;
                 if (!skipBefore)
                 {
-                    yield return m_dialogue.PlayBig(m_chapter, m_chapter.before);
+                    yield return m_dialogue.PlayBig(m_chapter, m_chapter.before, null, null, OnBeforeDialogueLine);
                     m_movie.EndConversation(false);
                 }
                 StorySession.MarkIntroPlayed();
@@ -1203,8 +1203,15 @@ namespace Yurube.Story
             AchievementEvents.Chain += OnChainForStory;
         }
 
+        StoryLine m_preAppliedFadeLine;
+
         void OnStoryLineStarted(StoryLine line)
         {
+            if (line != null && ReferenceEquals(line, m_preAppliedFadeLine))
+            {
+                m_preAppliedFadeLine = null;
+                return;
+            }
             // 会話の1行ごとにショットIDの切り替えや話者へのカメラ寄せ、演出効果音の再生を行う
             if (m_movie != null) m_movie.OnDialogueLine(line);
             if (line != null && !string.IsNullOrEmpty(line.se)) PreludeSfx.Play(line.se, this);
@@ -1836,15 +1843,19 @@ namespace Yurube.Story
             Color winnerColor = winner != null ? winner.Color : ToyKit.Palette[0];
             if (m_dialogue != null)
             {
-                yield return m_dialogue.PlayVictoryBanner(winnerName, winnerColor, 1.35f);
+                // バナー表示のまま裏側を黒暗転で覆ってからバナーを消し、通常ステージのチラつきをゼロにする
+                yield return m_dialogue.PlayVictoryBanner(winnerName, winnerColor, 1.35f, keepVisibleAtEnd: true);
+                if (m_movie != null) yield return m_movie.FadeScreenToBlack(0.32f);
+                yield return m_dialogue.FadeOutVictoryBanner(0.20f);
             }
             else
             {
                 yield return new WaitForSecondsRealtime(1.35f);
+                if (m_movie != null) yield return m_movie.FadeScreenToBlack(0.32f);
             }
-            LevelHud.Suppress = false;
 
             // 会話（後）：部室（第1章以降はステージ）のムービーを背景に（実績進捗は会話後にまとめて出す）
+            // LevelHud.Suppress は true のまま維持し、頭上 Lv 表示の映り込みを防ぐ（OnDestroy で必ず解除）
             m_dialogue.SetDimAlpha(0.3f);
             m_movie.SetBlack();
             if (m_finalMode) m_movie.ShowFinalConversation(true, true);
@@ -1954,9 +1965,26 @@ namespace Yurube.Story
             StoryProgress.MarkEndingReached(isTrue);
         }
 
-        // 最終章の勝利後会話で、行表示前に挟む場面転換・暗転メッセージ演出
+        // 会話行の直前に挟む短い暗転フェード（fadeTransition == true 時）
+        IEnumerator OnBeforeDialogueLine(StoryLine line)
+        {
+            if (line == null || !line.fadeTransition || m_movie == null) yield break;
+            if (m_dialogue != null) m_dialogue.SetBigVisible(false);
+            yield return m_movie.FadeToBlack(0.15f);
+            m_preAppliedFadeLine = line;
+            m_movie.OnDialogueLine(line);
+            if (!string.IsNullOrEmpty(line.se)) PreludeSfx.Play(line.se, this);
+            // FadeOutBlack はムービー画面自体を閉じて下の試合ステージを見せる処理なので、
+            // 会話中の場面転換ではムービーを維持したまま黒幕だけを明ける FadeIn を使う
+            yield return m_movie.FadeIn(0.15f);
+        }
+
+        // 勝利後会話で、行表示前に挟む暗転フェードおよび最終章の場面転換演出
         IEnumerator OnBeforeAfterLine(StoryLine line)
         {
+            if (line != null && line.fadeTransition)
+                yield return OnBeforeDialogueLine(line);
+
             if (!m_finalMode || line == null || string.IsNullOrEmpty(line.cue)) yield break;
 
             if (line.cue == "switch_to_room_true")
