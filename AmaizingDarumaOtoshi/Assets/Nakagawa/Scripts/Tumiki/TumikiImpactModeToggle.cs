@@ -40,10 +40,21 @@ namespace Nakagawa
             Apply(m_startIndex);
         }
 
+#if UNITY_EDITOR
+        // ストーリー用(Yurube): 左上デバッグラベルはデフォルト非表示。エディタで F10 押下時のみ表示トグルする
+        bool m_debugLabelToggled;
+#endif
+
         private void Update()
         {
             var keyboard = Keyboard.current;
-            if (keyboard != null && keyboard[m_key].wasPressedThisFrame) Apply((m_index + 1) % ModeCount);
+            if (keyboard != null)
+            {
+                if (keyboard[m_key].wasPressedThisFrame) Apply((m_index + 1) % ModeCount);
+#if UNITY_EDITOR
+                if (keyboard.f10Key.wasPressedThisFrame) m_debugLabelToggled = !m_debugLabelToggled;
+#endif
+            }
         }
 
         public void Apply(int index)
@@ -69,10 +80,12 @@ namespace Nakagawa
         private void OnGUI()
         {
             if (!m_showLabel) return;
-            // ストーリー用(Yurube): デバッグ用の表示はエディタと Development Build だけにする
-            if (!Application.isEditor && !Debug.isDebugBuild) return;
+#if UNITY_EDITOR
+            // ストーリー用(Yurube): デバッグ用の表示はエディタで明示トグル(F10)したときだけ出す（デフォルト非表示）
+            if (!m_debugLabelToggled) return;
             var style = new GUIStyle(GUI.skin.box) { fontSize = 18, alignment = TextAnchor.MiddleLeft };
             GUI.Box(new Rect(10, 50, 420, 34), $" 積み木の衝突: {Current.Name}  [{m_key}]", style);
+#endif
         }
     }
 }

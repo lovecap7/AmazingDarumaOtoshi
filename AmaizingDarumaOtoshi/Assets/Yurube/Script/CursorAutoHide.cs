@@ -18,15 +18,32 @@ namespace Yurube
         }
 
         Vector2 m_lastMouse;
-        bool m_hidden;
 
         void Awake()
         {
             m_lastMouse = Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;
+            Hide();
         }
 
         void Update()
         {
+            // 試合中・ストーリーカットシーン中は不要なマウスカーソルを常時非表示にする
+            // （ポーズ中やストーリーの2択表示中などマウス操作が必要なUIのみ許可）
+            var match = Nakahira.DarumaMatch.Current;
+            bool inMatch = match != null;
+            bool isPaused = inMatch && match.IsPaused;
+            bool inStory = Yurube.Story.StorySession.IsRunning;
+            bool allowMouseUi = !inMatch && !inStory;
+            if (inStory && Yurube.Story.DialogueRunner.IsChoiceActive) allowMouseUi = true;
+            else if (inMatch && isPaused && !Nakagawa.PauseMenu.SuppressForStory) allowMouseUi = true;
+
+            if (!allowMouseUi)
+            {
+                if (Mouse.current != null) m_lastMouse = Mouse.current.position.ReadValue();
+                Hide();
+                return;
+            }
+
             var mouse = Mouse.current;
             if (mouse != null)
             {

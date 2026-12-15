@@ -104,10 +104,19 @@ namespace Yurube.Story
         Renderer m_akadaruHeadRenderer;
         bool m_akadaruDarkFace;
         Coroutine m_touchHammerRoutine;
+        Coroutine m_placeHammerRoutine;
         bool m_darkMood;
         bool m_nightRoomMode;
         bool m_nightMood;
         Coroutine m_dialogueFadeRoutine;
+
+        static readonly Vector3 OldHammerBaseLocalPos = new Vector3(0.05f, 0.90f, 1.55f);
+
+        // 暗転告白などの演出中に BGM 音量をダッキングするフラグ（MatchAudio が参照）
+        public static bool IsBgmDucked { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetMovieStaticState() => IsBgmDucked = false;
 
         bool IsPrologueChapter => m_chapter != null && m_chapter.id == StoryLauncher.PrologueId;
         bool ShouldHideDoll => IsPrologueChapter || m_nightRoomMode || m_ch4FinalMode || m_finalMode
@@ -117,6 +126,7 @@ namespace Yurube.Story
         {
             public Transform root, head;
             public StoryCharacterLookAt lookAt;
+            public StoryFaceController face;
             public float phase;
             public Vector3 basePos;
             public Quaternion baseRot = Quaternion.identity;
@@ -161,8 +171,25 @@ namespace Yurube.Story
         bool m_venueMode;
         bool m_venueHideHebidaru;
         bool m_venueBuilt;
+        bool m_venueAfterMode;
+        bool m_venueHebiEntered;
         Transform m_venueRoot;
         Transform m_venueSky;
+        Transform m_venueSignRoot;
+        Transform m_venueOnigiri;
+        Light m_venueDirLight;
+        Light m_venueSunPoint;
+        Light m_venueFillPoint;
+        Light m_venueFrontPoint;
+        Texture2D m_venueGroundTex;
+        bool m_venueFogActive;
+        bool m_savedFogEnabled;
+        FogMode m_savedFogMode;
+        Color m_savedFogColor;
+        float m_savedFogStart;
+        float m_savedFogEnd;
+        float m_shotZoomAmount;
+        float m_shotZoomDuration = 3.2f;
         readonly Dictionary<string, Member> m_venueMembers = new Dictionary<string, Member>();
 
         // プロローグ（八年前の槌音）：8年前の王冠大会 決勝会場
@@ -335,6 +362,8 @@ namespace Yurube.Story
 
         void OnDestroy()
         {
+            IsBgmDucked = false;
+            ApplyVenueLighting(false, false);
             RestorePreludeSceneLighting();
             StoryData.EventPlayed -= OnStoryEventPlayed;
             RestoreRunner();
@@ -349,9 +378,11 @@ namespace Yurube.Story
             if (m_root != null) Destroy(m_root.gameObject);
             if (m_stageConvRoot != null) Destroy(m_stageConvRoot.gameObject);
             if (m_venueRoot != null) Destroy(m_venueRoot.gameObject);
+            if (m_venueGroundTex != null) Destroy(m_venueGroundTex);
             if (m_arenaRoot != null) Destroy(m_arenaRoot.gameObject);
             if (m_ch4SetRoot != null) Destroy(m_ch4SetRoot.gameObject);
             if (m_finalEndRoot != null) Destroy(m_finalEndRoot.gameObject);
+            if (m_bannerRoot != null) Destroy(m_bannerRoot.gameObject);
             if (m_badHeadMat != null) Destroy(m_badHeadMat);
             if (m_camera != null) Destroy(m_camera.gameObject);
             if (m_screen != null) Destroy(m_screen);
@@ -739,38 +770,12 @@ namespace Yurube.Story
             m_wallPaper = paperRoot;
 
             // 机の上のおにぎり（皿付き・だるげんき登場時に映り込む位置）
-            var onigiriRoot = new GameObject("OnigiriPlate").transform;
-            onigiriRoot.SetParent(m_root, false);
-            onigiriRoot.localPosition = new Vector3(-1.05f, 0.845f, 1.25f);
-            var plate = ToyKit.Primitive(PrimitiveType.Cylinder, "Plate", onigiriRoot);
-            plate.localScale = new Vector3(0.52f, 0.022f, 0.52f);
-            plate.GetComponent<Renderer>().sharedMaterial = ToyKit.Lit(new Color(0.96f, 0.95f, 0.92f), 0.35f);
-            var plateRim = ToyKit.Primitive(PrimitiveType.Cylinder, "PlateRim", onigiriRoot);
-            plateRim.localPosition = new Vector3(0f, 0.012f, 0f);
-            plateRim.localScale = new Vector3(0.54f, 0.008f, 0.54f);
-            plateRim.GetComponent<Renderer>().sharedMaterial = ToyKit.Lit(new Color(0.75f, 0.80f, 0.86f), 0.25f);
-            var riceMat = ToyKit.Lit(new Color(0.98f, 0.97f, 0.93f), 0.10f);
-            var noriMat = ToyKit.Lit(new Color(0.06f, 0.11f, 0.07f), 0.08f);
-            for (int oi = 0; oi < 2; oi++)
-            {
-                var oni = new GameObject("Onigiri" + oi).transform;
-                oni.SetParent(onigiriRoot, false);
-                oni.localPosition = new Vector3(oi == 0 ? -0.10f : 0.11f, 0.08f, oi == 0 ? 0.04f : -0.05f);
-                oni.localRotation = Quaternion.Euler(0f, oi == 0 ? 18f : -28f, 0f);
-                var rice = ToyKit.Primitive(PrimitiveType.Sphere, "Rice", oni);
-                rice.localScale = new Vector3(0.19f, 0.18f, 0.13f);
-                rice.GetComponent<Renderer>().sharedMaterial = riceMat;
-                var nori = ToyKit.Primitive(PrimitiveType.Cube, "Nori", oni);
-                nori.localPosition = new Vector3(0f, -0.042f, 0f);
-                nori.localScale = new Vector3(0.14f, 0.09f, 0.135f);
-                nori.GetComponent<Renderer>().sharedMaterial = noriMat;
-            }
-            m_onigiriPlate = onigiriRoot;
+            m_onigiriPlate = CreateOnigiriPlate(m_root, new Vector3(-1.05f, 0.845f, 1.25f));
 
             // 机の上の年季の入った古い槌（長机の上 y=0.83 付近：布巻き・傷・くすみ付き）
             var hammerRoot = new GameObject("OldHammer").transform;
             hammerRoot.SetParent(m_root, false);
-            hammerRoot.localPosition = new Vector3(0.05f, 0.90f, 1.55f);
+            hammerRoot.localPosition = OldHammerBaseLocalPos;
             hammerRoot.localRotation = Quaternion.Euler(0f, -24f, 0f);
             var oldHandleMat = ToyKit.Lit(new Color(0.28f, 0.18f, 0.11f), 0.08f);
             var oldHeadMat = ToyKit.Lit(new Color(0.19f, 0.14f, 0.11f), 0.14f);
@@ -1258,6 +1263,7 @@ namespace Yurube.Story
             }
 
             // ハンマー（本編の HammerPivot と同じ位置・サイズ・weaponReach倍率）
+            Transform hammerPivot = null;
             GameObject hammerSrc = withHammer
                 ? (data != null ? (data.HammerFor(darumaColor) ?? GameModelSettings.HammerModel) : GameModelSettings.HammerModel)
                 : null;
@@ -1267,6 +1273,7 @@ namespace Yurube.Story
                 pivot.SetParent(root, false);
                 pivot.localPosition = new Vector3(0.6f, 0.6f, 0f);
                 pivot.localRotation = Quaternion.Euler(-30f, 0f, 0f);
+                hammerPivot = pivot;
                 var hammerModel = ToyKit.CreateHammerModel("HammerModelHead", hammerSrc);
                 if (hammerModel != null)
                 {
@@ -1290,7 +1297,11 @@ namespace Yurube.Story
             m.baseRot = root.localRotation;
             var lookAt = root.gameObject.AddComponent<StoryCharacterLookAt>();
             lookAt.Initialize(root, head, pos, m.baseRot, m.phase, true);
+            if (hammerPivot != null) lookAt.SetHammerPivot(hammerPivot);
             m.lookAt = lookAt;
+            var face = root.gameObject.AddComponent<StoryFaceController>();
+            face.Initialize(id, headMr);
+            m.face = face;
             if (id == "akadaru" && parent == m_root) m_akadaruHeadRenderer = headMr;
             m_members.Add(m);
             return m;
@@ -1455,6 +1466,41 @@ namespace Yurube.Story
                 memberVisibility = 1,
             });
 
+            // S_OLD_HAMMER_PAN：机の上の古い槌へ緩やかに横パン＋寄るシリアスショット
+            RegisterShot(new ShotDefinition
+            {
+                id = "S_OLD_HAMMER_PAN",
+                target = m_oldHammer != null ? m_oldHammer : m_root,
+                positionOffset = new Vector3(-0.78f, 0.56f, -1.18f),
+                lookOffset = new Vector3(-0.06f, 0.02f, 0.0f),
+                fov = 31f,
+                memberVisibility = 1,
+            });
+
+            // S_NIGHT_WINDOW：夜の窓と夜空を見上げるシリアスショット（表情差分未対応キャラの笑顔を隠す用）
+            RegisterShot(new ShotDefinition
+            {
+                id = "S_NIGHT_WINDOW",
+                target = m_root,
+                positionOffset = new Vector3(-0.35f, 2.15f, -0.35f),
+                lookOffset = new Vector3(1.85f, 2.85f, 4.86f),
+                fov = 38f,
+                sway = true,
+                memberVisibility = 1,
+            });
+
+            // S_AKA_BACK：あつだるの背中越しに机上の古い槌・部室を望むシリアスショット
+            RegisterShot(new ShotDefinition
+            {
+                id = "S_AKA_BACK",
+                target = m_root,
+                positionOffset = new Vector3(-0.85f, 2.08f, 4.05f),
+                lookOffset = new Vector3(0.05f, 1.32f, 1.25f),
+                fov = 40f,
+                sway = true,
+                memberVisibility = 1,
+            });
+
             // S_MESSENGER：ドア枠の逆光の中に立ち、黒い封筒を差し出す使者（手前キャラ非表示で視界を確保）
             RegisterShot(new ShotDefinition
             {
@@ -1539,6 +1585,11 @@ namespace Yurube.Story
             if (def.sway)
             {
                 pos += new Vector3(0.09f * Mathf.Sin(lt * 0.11f), 0f, 0.05f * Mathf.Sin(lt * 0.07f));
+            }
+            if (def.id == "S_OLD_HAMMER_PAN")
+            {
+                float panU = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(lt / 4.2f));
+                pos += new Vector3(0.20f * panU, -0.05f * panU, 0.16f * panU);
             }
 
             // 壁の外へ出ないように部室内に収める（会場セット・ステージでは制限しない）
@@ -1710,13 +1761,93 @@ namespace Yurube.Story
         // 全国大会会場（鳥居の前）のセット（第2章）
         //========================================
 
-        Transform VenueBox(string name, Vector3 pos, Vector3 size, Material mat)
+        // 部室・鳥居前シーン共通のおにぎり皿モデルを生成する
+        static Transform CreateOnigiriPlate(Transform parent, Vector3 localPos)
         {
-            var t = ToyKit.Primitive(PrimitiveType.Cube, name, m_venueRoot);
+            var onigiriRoot = new GameObject("OnigiriPlate").transform;
+            onigiriRoot.SetParent(parent, false);
+            onigiriRoot.localPosition = localPos;
+            var plate = ToyKit.Primitive(PrimitiveType.Cylinder, "Plate", onigiriRoot);
+            plate.localScale = new Vector3(0.52f, 0.022f, 0.52f);
+            plate.GetComponent<Renderer>().sharedMaterial = ToyKit.Lit(new Color(0.96f, 0.95f, 0.92f), 0.35f);
+            var plateRim = ToyKit.Primitive(PrimitiveType.Cylinder, "PlateRim", onigiriRoot);
+            plateRim.localPosition = new Vector3(0f, 0.012f, 0f);
+            plateRim.localScale = new Vector3(0.54f, 0.008f, 0.54f);
+            plateRim.GetComponent<Renderer>().sharedMaterial = ToyKit.Lit(new Color(0.75f, 0.80f, 0.86f), 0.25f);
+            var riceMat = ToyKit.Lit(new Color(0.98f, 0.97f, 0.93f), 0.10f);
+            var noriMat = ToyKit.Lit(new Color(0.06f, 0.11f, 0.07f), 0.08f);
+            for (int oi = 0; oi < 2; oi++)
+            {
+                var oni = new GameObject("Onigiri" + oi).transform;
+                oni.SetParent(onigiriRoot, false);
+                oni.localPosition = new Vector3(oi == 0 ? -0.10f : 0.11f, 0.08f, oi == 0 ? 0.04f : -0.05f);
+                oni.localRotation = Quaternion.Euler(0f, oi == 0 ? 18f : -28f, 0f);
+                var rice = ToyKit.Primitive(PrimitiveType.Sphere, "Rice", oni);
+                rice.localScale = new Vector3(0.19f, 0.18f, 0.13f);
+                rice.GetComponent<Renderer>().sharedMaterial = riceMat;
+                var nori = ToyKit.Primitive(PrimitiveType.Cube, "Nori", oni);
+                nori.localPosition = new Vector3(0f, -0.042f, 0f);
+                nori.localScale = new Vector3(0.14f, 0.09f, 0.135f);
+                nori.GetComponent<Renderer>().sharedMaterial = noriMat;
+            }
+            return onigiriRoot;
+        }
+
+        Transform VenueBox(string name, Vector3 pos, Vector3 size, Material mat, Transform parent = null)
+        {
+            var t = ToyKit.Primitive(PrimitiveType.Cube, name, parent != null ? parent : m_venueRoot);
             t.localPosition = pos;
             t.localScale = size;
             t.GetComponent<Renderer>().sharedMaterial = mat;
             return t;
+        }
+
+        // 石畳＋砂利調のタイル可能な床テクスチャをプロシージャル生成（接地感と影の受けを改善）
+        static Texture2D CreateCobbleGravelTexture()
+        {
+            const int size = 256;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, true)
+            {
+                name = "VenueCobbleGravelTex",
+                wrapMode = TextureWrapMode.Repeat,
+                filterMode = FilterMode.Bilinear,
+            };
+            var px = new Color[size * size];
+            var rng = new System.Random(20261215);
+            const int cols = 8;
+            const int rows = 8;
+            float cellW = size / (float)cols;
+            float cellH = size / (float)rows;
+            var stoneShade = new float[cols * rows];
+            for (int i = 0; i < stoneShade.Length; i++)
+                stoneShade[i] = 0.88f + (float)rng.NextDouble() * 0.20f;
+
+            for (int y = 0; y < size; y++)
+            {
+                int r = Mathf.Min(rows - 1, (int)(y / cellH));
+                float fy = (y - r * cellH) / cellH;
+                float shiftX = (r % 2 == 0) ? 0f : cellW * 0.5f;
+                for (int x = 0; x < size; x++)
+                {
+                    float sx = (x + shiftX) % size;
+                    int c = Mathf.Min(cols - 1, (int)(sx / cellW));
+                    float fx = (sx - c * cellW) / cellW;
+
+                    bool mortar = fx < 0.06f || fx > 0.94f || fy < 0.07f || fy > 0.93f;
+                    float grain = ((float)rng.NextDouble() - 0.5f) * 0.09f;
+                    Color baseCol = mortar
+                        ? new Color(0.42f, 0.39f, 0.34f, 1f)
+                        : new Color(0.64f, 0.60f, 0.53f, 1f) * stoneShade[r * cols + c];
+                    px[y * size + x] = new Color(
+                        Mathf.Clamp01(baseCol.r + grain),
+                        Mathf.Clamp01(baseCol.g + grain * 0.95f),
+                        Mathf.Clamp01(baseCol.b + grain * 0.85f),
+                        1f);
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply(true, false);
+            return tex;
         }
 
         void BuildVenue()
@@ -1727,55 +1858,182 @@ namespace Yurube.Story
             m_venueRoot = new GameObject("StoryVenueSet").transform;
             m_venueRoot.position = VenueOrigin;
 
-            var groundMat = Unlit(new Color(0.64f, 0.60f, 0.53f));
-            var redMat = Unlit(new Color(0.78f, 0.13f, 0.10f));
-            var redDarkMat = Unlit(new Color(0.52f, 0.08f, 0.06f));
-            var stoneMat = Unlit(new Color(0.55f, 0.53f, 0.48f));
-            var boardMat = Unlit(new Color(0.97f, 0.95f, 0.88f));
+            // 石畳・砂利床（Lit マテリアルで影を受ける）
+            m_venueGroundTex = CreateCobbleGravelTexture();
+            var groundMat = ToyKit.Lit(Color.white, 0.14f);
+            if (groundMat.HasProperty("_BaseMap"))
+            {
+                groundMat.SetTexture("_BaseMap", m_venueGroundTex);
+                groundMat.SetTextureScale("_BaseMap", new Vector2(12f, 12f));
+            }
+            if (groundMat.HasProperty("_MainTex"))
+            {
+                groundMat.SetTexture("_MainTex", m_venueGroundTex);
+                groundMat.SetTextureScale("_MainTex", new Vector2(12f, 12f));
+            }
 
-            // 床と空
-            VenueBox("VenueGround", new Vector3(0f, -0.1f, 0f), new Vector3(26f, 0.2f, 26f), groundMat);
-            m_venueSky = TitleDressingKit.Quad(m_venueRoot, "VenueSky", V(0f, 7f, 22f), new Vector3(60f, 30f, 1f), m_skyDay);
+            var pathMat = ToyKit.Lit(new Color(0.74f, 0.70f, 0.63f), 0.16f);
+            if (pathMat.HasProperty("_BaseMap"))
+            {
+                pathMat.SetTexture("_BaseMap", m_venueGroundTex);
+                pathMat.SetTextureScale("_BaseMap", new Vector2(2.4f, 9f));
+            }
+            var redMat = ToyKit.Lit(new Color(0.76f, 0.14f, 0.10f), 0.28f);
+            var redDarkMat = ToyKit.Lit(new Color(0.42f, 0.08f, 0.06f), 0.22f);
+            var capBlackMat = ToyKit.Lit(new Color(0.14f, 0.13f, 0.14f), 0.30f);
+            var stoneMat = ToyKit.Lit(new Color(0.54f, 0.52f, 0.48f), 0.16f);
+            var woodLitMat = ToyKit.Lit(new Color(0.45f, 0.30f, 0.18f), 0.22f);
+            var boardMat = ToyKit.Lit(new Color(0.95f, 0.93f, 0.86f), 0.10f);
+            var arenaWallMat = ToyKit.Lit(new Color(0.32f, 0.34f, 0.40f), 0.14f);
+            var arenaRoofMat = ToyKit.Lit(new Color(0.20f, 0.23f, 0.30f), 0.20f);
+            var treeDarkMat = ToyKit.Lit(new Color(0.16f, 0.27f, 0.17f), 0.08f);
+            var treeMidMat = ToyKit.Lit(new Color(0.22f, 0.35f, 0.21f), 0.08f);
+            var bannerRedMat = ToyKit.Lit(new Color(0.84f, 0.20f, 0.16f), 0.12f);
+            var bannerWhiteMat = ToyKit.Lit(new Color(0.94f, 0.92f, 0.86f), 0.12f);
+            var bannerGoldMat = ToyKit.Lit(new Color(0.86f, 0.68f, 0.22f), 0.18f);
 
-            // 鳥居（奥）
-            VenueBox("ToriiBaseL", new Vector3(-3.0f, 0.15f, 6f), new Vector3(0.9f, 0.3f, 0.9f), stoneMat);
-            VenueBox("ToriiBaseR", new Vector3(3.0f, 0.15f, 6f), new Vector3(0.9f, 0.3f, 0.9f), stoneMat);
-            VenueBox("ToriiPillarL", new Vector3(-3.0f, 2.6f, 6f), new Vector3(0.45f, 5.2f, 0.45f), redMat);
-            VenueBox("ToriiPillarR", new Vector3(3.0f, 2.6f, 6f), new Vector3(0.45f, 5.2f, 0.45f), redMat);
-            VenueBox("ToriiTop", new Vector3(0f, 5.15f, 6f), new Vector3(8.2f, 0.5f, 0.72f), redDarkMat);
-            VenueBox("ToriiBeam", new Vector3(0f, 4.25f, 6f), new Vector3(6.6f, 0.35f, 0.55f), redMat);
-            VenueBox("ToriiPlaque", new Vector3(0f, 4.7f, 5.58f), new Vector3(1.3f, 1.0f, 0.1f), m_inkMat);
+            // 広い石畳広場と中央参道
+            VenueBox("VenueGround", new Vector3(0f, -0.10f, 4f), new Vector3(64f, 0.20f, 64f), groundMat);
+            VenueBox("VenuePath", new Vector3(0f, 0.005f, 6f), new Vector3(5.6f, 0.02f, 26f), pathMat);
+            VenueBox("PathCurbL", new Vector3(-2.92f, 0.04f, 6f), new Vector3(0.22f, 0.08f, 26f), stoneMat);
+            VenueBox("PathCurbR", new Vector3( 2.92f, 0.04f, 6f), new Vector3(0.22f, 0.08f, 26f), stoneMat);
 
-            // 看板「全国制覇！ だるま落とし部」（手前）
-            VenueBox("SignPostL", new Vector3(-2.2f, 1.2f, 3.4f), new Vector3(0.18f, 2.4f, 0.18f), m_woodMat);
-            VenueBox("SignPostR", new Vector3(2.2f, 1.2f, 3.4f), new Vector3(0.18f, 2.4f, 0.18f), m_woodMat);
-            VenueBox("SignFrame", new Vector3(0f, 3.1f, 3.47f), new Vector3(5.2f, 2.0f, 0.12f), m_inkMat);
-            VenueBox("SignBoard", new Vector3(0f, 3.1f, 3.36f), new Vector3(5.0f, 1.8f, 0.14f), boardMat);
+            // 空パネル（前後どちら向きでも背景切れが起きないよう奥＋左右も囲う）
+            m_venueSky = TitleDressingKit.Quad(m_venueRoot, "VenueSky", V(0f, 11f, 34f), new Vector3(110f, 48f, 1f), m_skyDay);
 
-            var signText = TitleDressingKit.Text(m_venueRoot, PresentationSettings.DefaultFont,
-                "全国制覇！\nだるま落とし部", V(0f, 3.1f, 3.24f), new Vector2(4.6f, 1.5f), 3.2f,
+            // 鳥居（奥 z=7.5：Lit＋笠木黒縁＋額束で立体感と落ち影を出す）
+            const float tz = 7.5f;
+            VenueBox("ToriiBaseL", new Vector3(-3.3f, 0.20f, tz), new Vector3(1.05f, 0.40f, 1.05f), stoneMat);
+            VenueBox("ToriiBaseR", new Vector3( 3.3f, 0.20f, tz), new Vector3(1.05f, 0.40f, 1.05f), stoneMat);
+            VenueBox("ToriiPillarL", new Vector3(-3.3f, 2.95f, tz), new Vector3(0.48f, 5.5f, 0.48f), redMat);
+            VenueBox("ToriiPillarR", new Vector3( 3.3f, 2.95f, tz), new Vector3(0.48f, 5.5f, 0.48f), redMat);
+            VenueBox("ToriiBeam", new Vector3(0f, 4.65f, tz), new Vector3(7.8f, 0.36f, 0.46f), redMat);
+            VenueBox("ToriiTop", new Vector3(0f, 5.55f, tz), new Vector3(8.8f, 0.46f, 0.70f), redDarkMat);
+            VenueBox("ToriiCap", new Vector3(0f, 5.84f, tz), new Vector3(9.3f, 0.16f, 0.80f), capBlackMat);
+            VenueBox("ToriiStrut", new Vector3(0f, 5.10f, tz), new Vector3(0.32f, 0.56f, 0.36f), redMat);
+            VenueBox("ToriiPlaque", new Vector3(0f, 5.10f, tz - 0.30f), new Vector3(1.15f, 0.88f, 0.10f), capBlackMat);
+
+            // 背景遠景：Resources/Story/bg_torii_entrance が配置されていれば遠景パネルとして採用し、無ければ3D遠景プロップで埋める
+            var bgTex = Resources.Load<Texture2D>("Story/bg_torii_entrance");
+            if (bgTex != null)
+            {
+                var bgMat = Unlit(Color.white);
+                if (bgMat.HasProperty("_BaseMap")) bgMat.SetTexture("_BaseMap", bgTex);
+                if (bgMat.HasProperty("_MainTex")) bgMat.SetTexture("_MainTex", bgTex);
+                TitleDressingKit.Quad(m_venueRoot, "VenueBgEntrance", V(0f, 7.2f, 22f), new Vector3(42f, 18f, 1f), bgMat);
+            }
+            else
+            {
+                // 大会会場シルエット（鳥居の奥に大屋根アリーナと左右スタンドを配置して地平線を隠す）
+                VenueBox("ArenaMainBody", new Vector3(0f, 4.2f, 24.5f), new Vector3(26f, 8.4f, 6f), arenaWallMat);
+                VenueBox("ArenaRoofLow", new Vector3(0f, 8.9f, 24.0f), new Vector3(29f, 1.3f, 7.5f), arenaRoofMat);
+                VenueBox("ArenaRoofTop", new Vector3(0f, 10.2f, 24.5f), new Vector3(19f, 1.4f, 5.8f), capBlackMat);
+                VenueBox("ArenaGateFrame", new Vector3(0f, 2.2f, 21.4f), new Vector3(7.4f, 4.4f, 0.4f), capBlackMat);
+                VenueBox("ArenaStandL", new Vector3(-16.5f, 3.0f, 18.0f), new Vector3(11f, 6.0f, 10f), arenaWallMat);
+                VenueBox("ArenaStandR", new Vector3( 16.5f, 3.0f, 18.0f), new Vector3(11f, 6.0f, 10f), arenaWallMat);
+            }
+
+            // 玉垣フェンス（参道の左右を囲み、密談横アングル・試合後アングルでも空間を締める）
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float fx = side * 6.8f;
+                VenueBox("FenceRailTop_" + side, new Vector3(fx, 1.05f, 4.0f), new Vector3(0.14f, 0.14f, 24f), stoneMat);
+                VenueBox("FenceRailMid_" + side, new Vector3(fx, 0.55f, 4.0f), new Vector3(0.12f, 0.12f, 24f), stoneMat);
+                for (int p = -3; p <= 5; p++)
+                {
+                    VenueBox($"FencePost_{side}_{p}", new Vector3(fx, 0.65f, p * 2.8f), new Vector3(0.24f, 1.30f, 0.24f), stoneMat);
+                }
+
+                // 石灯籠（鳥居手前・奥）
+                foreach (float lz in new[] { 4.2f, 11.2f })
+                {
+                    float lx = side * 4.55f;
+                    VenueBox($"LanternBase_{side}_{lz}", new Vector3(lx, 0.22f, lz), new Vector3(0.70f, 0.44f, 0.70f), stoneMat);
+                    VenueBox($"LanternPillar_{side}_{lz}", new Vector3(lx, 0.95f, lz), new Vector3(0.32f, 1.10f, 0.32f), stoneMat);
+                    VenueBox($"LanternBox_{side}_{lz}", new Vector3(lx, 1.72f, lz), new Vector3(0.52f, 0.50f, 0.52f), boardMat);
+                    VenueBox($"LanternRoof_{side}_{lz}", new Vector3(lx, 2.08f, lz), new Vector3(0.84f, 0.24f, 0.84f), stoneMat);
+                }
+
+                // 大会のぼり旗（参道沿いに紅白・金の旗を並べて全国大会の雰囲気を出す）
+                float[] flagZs = { 2.0f, 9.6f, 13.8f };
+                for (int fi = 0; fi < flagZs.Length; fi++)
+                {
+                    float bx = side * 5.65f;
+                    float bz = flagZs[fi];
+                    VenueBox($"FlagPole_{side}_{fi}", new Vector3(bx, 2.15f, bz), new Vector3(0.08f, 4.3f, 0.08f), woodLitMat);
+                    VenueBox($"FlagArm_{side}_{fi}", new Vector3(bx - side * 0.42f, 4.15f, bz), new Vector3(0.88f, 0.06f, 0.06f), woodLitMat);
+                    Material fMat = fi == 1 ? bannerGoldMat : ((fi + (side > 0 ? 1 : 0)) % 2 == 0 ? bannerRedMat : bannerWhiteMat);
+                    VenueBox($"FlagCloth_{side}_{fi}", new Vector3(bx - side * 0.44f, 3.05f, bz), new Vector3(0.76f, 2.05f, 0.05f), fMat);
+                }
+            }
+
+            // 木々シルエット（東西南北の外周を囲み、密談の南西向きカメラでも地平線の切れ目を隠す）
+            Vector3[] treePositions =
+            {
+                new Vector3(-11.0f, 0f, 12.0f), new Vector3(-9.5f, 0f, 5.5f), new Vector3(-10.5f, 0f, -2.5f),
+                new Vector3(-8.5f, 0f, -9.0f),  new Vector3(-3.0f, 0f, -11.5f), new Vector3(3.5f, 0f, -11.0f),
+                new Vector3(10.5f, 0f, 12.5f),  new Vector3(9.5f, 0f, 5.0f),  new Vector3(10.5f, 0f, -3.5f),
+                new Vector3(9.0f, 0f, -9.5f),   new Vector3(-14.0f, 0f, 16.0f), new Vector3(14.0f, 0f, 16.0f),
+            };
+            for (int ti = 0; ti < treePositions.Length; ti++)
+            {
+                var tp = treePositions[ti];
+                float hScale = 0.85f + (ti % 3) * 0.28f;
+                VenueBox("TreeTrunk_" + ti, new Vector3(tp.x, 1.3f * hScale, tp.z), new Vector3(0.55f, 2.6f * hScale, 0.55f), woodLitMat);
+                var crown = ToyKit.Primitive(PrimitiveType.Sphere, "TreeCrown_" + ti, m_venueRoot);
+                crown.localPosition = new Vector3(tp.x, 3.6f * hScale, tp.z);
+                crown.localScale = new Vector3(3.6f * hScale, 3.2f * hScale, 3.6f * hScale);
+                crown.GetComponent<Renderer>().sharedMaterial = (ti % 2 == 0) ? treeDarkMat : treeMidMat;
+            }
+
+            // 看板「全国制覇！ だるま落とし部」（専用親 m_venueSignRoot にまとめ、試合後 after では非表示にする）
+            m_venueSignRoot = new GameObject("VenueSignRoot").transform;
+            m_venueSignRoot.SetParent(m_venueRoot, false);
+            const float sz = 3.6f;
+            VenueBox("SignPostL", new Vector3(-2.2f, 1.2f, sz), new Vector3(0.18f, 2.4f, 0.18f), woodLitMat, m_venueSignRoot);
+            VenueBox("SignPostR", new Vector3( 2.2f, 1.2f, sz), new Vector3(0.18f, 2.4f, 0.18f), woodLitMat, m_venueSignRoot);
+            VenueBox("SignFrame", new Vector3(0f, 3.1f, sz + 0.07f), new Vector3(5.2f, 2.0f, 0.12f), capBlackMat, m_venueSignRoot);
+            VenueBox("SignBoard", new Vector3(0f, 3.1f, sz - 0.04f), new Vector3(5.0f, 1.8f, 0.14f), boardMat, m_venueSignRoot);
+
+            var signText = TitleDressingKit.Text(m_venueSignRoot, PresentationSettings.DefaultFont,
+                "全国制覇！\nだるま落とし部", V(0f, 3.1f, sz - 0.14f), new Vector2(4.6f, 1.5f), 3.2f,
                 new Color(0.12f, 0.10f, 0.09f), new Color(1f, 1f, 1f), 0.08f, 0f);
             signText.transform.localRotation = Quaternion.identity;
             signText.textWrappingMode = TextWrappingModes.Normal;
             signText.alignment = TextAlignmentOptions.Center;
             signText.lineSpacing = 6f;
 
-            // 約束する4人（あか・あお・み・き）とへびだる（全キャラ本編と同じゲームモデルを使用）。
-            // カットシーン開始時は4人のみが看板の前でカメラ側（-Z: yaw 180付近）を向き、へびだるは2ショット切替まで隠す
-            AddVenueGameMember("akadaru", new Vector3(-2.25f, 0f, 0f), 174f, Nakahira.TumikiColor.Red,    new Color(0.85f, 0.22f, 0.18f));
-            AddVenueGameMember("aodaru",  new Vector3(-0.75f, 0f, 0f), 178f, Nakahira.TumikiColor.Blue,   new Color(0.20f, 0.42f, 0.85f));
-            AddVenueGameMember("midaru",  new Vector3( 0.75f, 0f, 0f), 182f, Nakahira.TumikiColor.Green,  new Color(0.28f, 0.62f, 0.32f));
-            AddVenueGameMember("kidaru",  new Vector3( 2.25f, 0f, 0f), 186f, Nakahira.TumikiColor.Yellow, new Color(0.95f, 0.78f, 0.18f));
-            var hebi = AddVenueGameMember("hebidaru", new Vector3(1.45f, 0f, 0.2f), -128f, Nakahira.TumikiColor.Blue, new Color(0.16f, 0.56f, 0.60f));
+            // 5人固定アンカー配置（ワープ・消失なし。後列3人は横間隔1.75mでハンマー干渉なし、主将は前列左、へびだるは対面距離約3.21m）
+            AddVenueGameMember("aodaru",   new Vector3(-1.75f, 0f,  1.35f), 172f, Nakahira.TumikiColor.Blue,   new Color(0.20f, 0.42f, 0.85f));
+            AddVenueGameMember("midaru",   new Vector3( 0.00f, 0f,  1.50f), 180f, Nakahira.TumikiColor.Green,  new Color(0.28f, 0.62f, 0.32f));
+            AddVenueGameMember("kidaru",   new Vector3( 1.75f, 0f,  1.35f), 188f, Nakahira.TumikiColor.Yellow, new Color(0.95f, 0.78f, 0.18f));
+            AddVenueGameMember("akadaru",  new Vector3(-1.20f, 0f, -0.10f), 152f, Nakahira.TumikiColor.Red,    new Color(0.85f, 0.22f, 0.18f));
+            var hebi = AddVenueGameMember("hebidaru", new Vector3(1.55f, 0f, -1.75f), -62f, Nakahira.TumikiColor.Blue, new Color(0.16f, 0.56f, 0.60f));
             if (hebi != null && hebi.root != null) hebi.root.gameObject.SetActive(false);
 
-            // 会場の光（屋外なので、正面と上から）
-            VenueLight("VenueSun", new Vector3(0f, 5.5f, -2f), new Color(1f, 0.9f, 0.74f), 12f, 22f);
-            VenueLight("VenueFill", new Vector3(0f, 3.2f, 4.5f), new Color(0.8f, 0.88f, 1f), 7f, 18f);
-            VenueLight("VenueFront", new Vector3(0f, 2.2f, -5f), new Color(1f, 0.95f, 0.88f), 9f, 16f);
+            // 第3章試合後のおにぎり演出用小道具（部室と同じおにぎり皿モデル。通常は非表示）
+            m_venueOnigiri = CreateOnigiriPlate(m_venueRoot, new Vector3(1.38f, 1.05f, 1.25f));
+            m_venueOnigiri.gameObject.SetActive(false);
+
+            // 会場専用の斜め Directional Light（Soft Shadows で鳥居と足元の落ち影を出す。会場表示中のみ ON）
+            var dirGo = new GameObject("VenueDirectionalLight");
+            dirGo.transform.SetParent(m_venueRoot, false);
+            dirGo.transform.localRotation = Quaternion.Euler(38f, -34f, 0f);
+            m_venueDirLight = dirGo.AddComponent<Light>();
+            m_venueDirLight.type = LightType.Directional;
+            m_venueDirLight.color = new Color(1f, 0.96f, 0.89f);
+            m_venueDirLight.intensity = 1.35f;
+            m_venueDirLight.shadows = LightShadows.Soft;
+            m_venueDirLight.shadowStrength = 0.62f;
+            m_venueDirLight.enabled = false;
+
+            // 補助光（キャラクターの顔が暗く落ちすぎないように補完）
+            m_venueSunPoint = VenueLight("VenueSun", new Vector3(0f, 5.5f, -2f), new Color(1f, 0.92f, 0.80f), 6.5f, 24f);
+            m_venueFillPoint = VenueLight("VenueFill", new Vector3(0f, 3.2f, 4.5f), new Color(0.78f, 0.86f, 1f), 4.5f, 20f);
+            m_venueFrontPoint = VenueLight("VenueFront", new Vector3(0f, 2.2f, -5f), new Color(1f, 0.95f, 0.88f), 5.0f, 18f);
         }
 
-        void VenueLight(string name, Vector3 pos, Color color, float intensity, float range)
+        Light VenueLight(string name, Vector3 pos, Color color, float intensity, float range)
         {
             var go = new GameObject(name);
             go.transform.SetParent(m_venueRoot, false);
@@ -1786,6 +2044,72 @@ namespace Yurube.Story
             l.intensity = intensity;
             l.range = range;
             l.shadows = LightShadows.None;
+            return l;
+        }
+
+        void ApplyVenueLighting(bool active, bool sunset)
+        {
+            if (m_venueDirLight != null)
+            {
+                m_venueDirLight.enabled = active;
+                if (active)
+                {
+                    m_venueDirLight.transform.localRotation = sunset
+                        ? Quaternion.Euler(17f, -62f, 0f)
+                        : Quaternion.Euler(38f, -34f, 0f);
+                    m_venueDirLight.color = sunset
+                        ? new Color(1f, 0.56f, 0.28f)
+                        : new Color(1f, 0.96f, 0.89f);
+                    m_venueDirLight.intensity = sunset ? 1.48f : 1.35f;
+                }
+            }
+            if (m_venueSunPoint != null)
+            {
+                m_venueSunPoint.enabled = active;
+                m_venueSunPoint.color = sunset ? new Color(1f, 0.52f, 0.26f) : new Color(1f, 0.92f, 0.80f);
+                m_venueSunPoint.intensity = sunset ? 7.5f : 6.5f;
+            }
+            if (m_venueFillPoint != null)
+            {
+                m_venueFillPoint.enabled = active;
+                m_venueFillPoint.color = sunset ? new Color(0.62f, 0.42f, 0.48f) : new Color(0.78f, 0.86f, 1f);
+                m_venueFillPoint.intensity = sunset ? 3.5f : 4.5f;
+            }
+            if (m_venueFrontPoint != null)
+            {
+                m_venueFrontPoint.enabled = active;
+                m_venueFrontPoint.color = sunset ? new Color(1f, 0.68f, 0.42f) : new Color(1f, 0.95f, 0.88f);
+                m_venueFrontPoint.intensity = sunset ? 5.2f : 5.0f;
+            }
+
+            if (active)
+            {
+                if (!m_venueFogActive)
+                {
+                    m_savedFogEnabled = RenderSettings.fog;
+                    m_savedFogMode = RenderSettings.fogMode;
+                    m_savedFogColor = RenderSettings.fogColor;
+                    m_savedFogStart = RenderSettings.fogStartDistance;
+                    m_savedFogEnd = RenderSettings.fogEndDistance;
+                    m_venueFogActive = true;
+                }
+                RenderSettings.fog = true;
+                RenderSettings.fogMode = FogMode.Linear;
+                RenderSettings.fogColor = sunset
+                    ? new Color(0.78f, 0.48f, 0.32f)
+                    : new Color(0.66f, 0.77f, 0.90f);
+                RenderSettings.fogStartDistance = sunset ? 12f : 15f;
+                RenderSettings.fogEndDistance = sunset ? 44f : 50f;
+            }
+            else if (m_venueFogActive)
+            {
+                RenderSettings.fog = m_savedFogEnabled;
+                RenderSettings.fogMode = m_savedFogMode;
+                RenderSettings.fogColor = m_savedFogColor;
+                RenderSettings.fogStartDistance = m_savedFogStart;
+                RenderSettings.fogEndDistance = m_savedFogEnd;
+                m_venueFogActive = false;
+            }
         }
 
         void AnimateMembers()
@@ -2011,12 +2335,16 @@ namespace Yurube.Story
                 m_hintPlate.sizeDelta = new Vector2(Mathf.Clamp(hint.preferredWidth + 24f, 220f, 960f), 34f);
             });
 
-            // タイトル
+            // タイトル（背景・空と白文字が重なって読みづらくならないよう半透明黒帯を敷く）
             var cardGo = new GameObject("TitleCard", typeof(RectTransform));
             cardGo.transform.SetParent(m_canvas, false);
             var card = (RectTransform)cardGo.transform;
             ToyKit.Anchor(card, new Vector2(0.5f, 0.5f), new Vector2(0f, 100f), new Vector2(1500f, 360f));
             m_titleGroup = cardGo.AddComponent<CanvasGroup>();
+
+            var titleBand = ToyKit.UIImage("TitleBackdrop", card, new Color(0.02f, 0.02f, 0.04f, 0.60f));
+            ToyKit.Anchor(titleBand, new Vector2(0.5f, 0.5f), new Vector2(0f, 10f), new Vector2(1920f, 280f));
+            titleBand.SetAsFirstSibling();
 
             string title = m_chapter != null && !string.IsNullOrEmpty(m_chapter.title) ? m_chapter.title : "序章";
             int quote = title.IndexOf('「');
@@ -2059,6 +2387,7 @@ namespace Yurube.Story
 
         public void Hide()
         {
+            IsBgmDucked = false;
             StopEmptyRoomSequence();
             m_blendDuration = 0f;
             m_dollShakeStart = -1f;
@@ -2068,6 +2397,9 @@ namespace Yurube.Story
             if (m_longShadow != null) m_longShadow.gameObject.SetActive(false);
             if (m_lowSunsetLight != null) m_lowSunsetLight.enabled = false;
             StopTouchOldHammer(true);
+            StopPlaceOldHammer(true);
+            SetVenueAfterExhausted(false, immediate: true);
+            if (m_venueOnigiri != null) m_venueOnigiri.gameObject.SetActive(false);
             m_darkMood = false;
             m_nightRoomMode = false;
             m_nightMood = false;
@@ -2077,6 +2409,7 @@ namespace Yurube.Story
             CleanupStageConversationCast();
             m_stageMode = false;
             m_venueMode = false;
+            ApplyVenueLighting(false, false);
             m_finalMode = false;
             m_ch4FinalMode = false;
             m_arenaMode = false;
@@ -2110,6 +2443,7 @@ namespace Yurube.Story
         // 会話（前）のあと、ステージが見えるまでのつなぎに使う（ステージが一瞬映るのを防ぐ）。
         public void HideViewKeepBlack()
         {
+            IsBgmDucked = false;
             StopEmptyRoomSequence();
             m_blendDuration = 0f;
             m_dollShakeStart = -1f;
@@ -2119,6 +2453,9 @@ namespace Yurube.Story
             if (m_longShadow != null) m_longShadow.gameObject.SetActive(false);
             if (m_lowSunsetLight != null) m_lowSunsetLight.enabled = false;
             StopTouchOldHammer(true);
+            StopPlaceOldHammer(true);
+            SetVenueAfterExhausted(false, immediate: true);
+            if (m_venueOnigiri != null) m_venueOnigiri.gameObject.SetActive(false);
             m_darkMood = false;
             m_nightRoomMode = false;
             m_nightMood = false;
@@ -2128,6 +2465,7 @@ namespace Yurube.Story
             CleanupStageConversationCast();
             m_stageMode = false;
             m_venueMode = false;
+            ApplyVenueLighting(false, false);
             m_finalMode = false;
             m_ch4FinalMode = false;
             m_arenaMode = false;
@@ -2182,6 +2520,21 @@ namespace Yurube.Story
             m_visible = false;
         }
 
+        // 通常画面（試合ステージ等）の上を滑らかに黒暗転で覆う（勝利バナー終了→試合後会話のチラつき防止）
+        public IEnumerator FadeScreenToBlack(float duration)
+        {
+            if (m_screen == null) yield break;
+            m_screen.SetActive(true);
+            if (m_view != null) m_view.enabled = false;
+            if (m_camera != null) m_camera.enabled = false;
+            SetCaption(false);
+            SetTitle(false);
+            SetHint(false);
+            if (m_fadeGroup != null) m_fadeGroup.alpha = 0f;
+            yield return FadeTo(1f, Mathf.Max(0.05f, duration));
+            RenderTexture.active = null;
+        }
+
         public void SetBlack()
         {
             if (m_fadeGroup != null) m_fadeGroup.alpha = 1f;
@@ -2204,6 +2557,7 @@ namespace Yurube.Story
             if (m_longShadow != null) m_longShadow.gameObject.SetActive(false);
             if (m_lowSunsetLight != null) m_lowSunsetLight.enabled = false;
             StopTouchOldHammer(true);
+            StopPlaceOldHammer(true);
             m_darkMood = false;
             m_nightRoomMode = false;
             SetNightRoom(false);
@@ -2254,10 +2608,13 @@ namespace Yurube.Story
         // 会話が終わったとき（B でスキップされたときも含む）に、途中のブレンドや演出を正しい終端状態に整える
         public void EndConversation(bool afterConversation)
         {
+            IsBgmDucked = false;
             bool wasEmptyRoom = m_emptyRoomRoutine != null || m_currentShotId == "S_EMPTY_ROOM";
             StopEmptyRoomSequence();
             StopTouchOldHammer(true);
             StopDialogueFade();
+            SetVenueAfterExhausted(false, immediate: true);
+            if (m_venueOnigiri != null) m_venueOnigiri.gameObject.SetActive(false);
             ClearAllLookAt(immediate: false);
             if (m_stageMode || m_ch4FinalMode || m_finalMode) CleanupStageConversationCast();
             m_dollShakeStart = -1f;
@@ -2322,6 +2679,8 @@ namespace Yurube.Story
             m_camLook = look;
             m_shotStart = m_time;
             m_shotFov = fov;
+            m_shotZoomAmount = 0f;
+            m_shotZoomDuration = 3.2f;
             // コルーチンから切り替えた直後も、次のUpdateまで前の画を残さない
             ApplyShotNow();
         }
@@ -2411,6 +2770,7 @@ namespace Yurube.Story
             m_opening = true;
             m_stageMode = false;
             m_venueMode = false;
+            ApplyVenueLighting(false, false);
             m_finalMode = false;
             m_ch4FinalMode = false;
             m_arenaMode = false;
@@ -2431,6 +2791,7 @@ namespace Yurube.Story
             if (m_messenger != null) m_messenger.gameObject.SetActive(false);
             if (m_doorLight != null) m_doorLight.enabled = false;
             if (m_longShadow != null) m_longShadow.gameObject.SetActive(false);
+            StopPlaceOldHammer(true);
             if (m_lowSunsetLight != null) m_lowSunsetLight.enabled = false;
             StopTouchOldHammer(true);
             m_darkMood = false;
@@ -2530,6 +2891,7 @@ namespace Yurube.Story
             m_opening = true;
             m_stageMode = false;
             m_venueMode = false;
+            ApplyVenueLighting(false, false);
             m_finalMode = false;
             m_ch4FinalMode = false;
             m_arenaMode = false;
@@ -2543,6 +2905,8 @@ namespace Yurube.Story
             if (m_doll != null) m_doll.gameObject.SetActive(false);
             if (m_messenger != null) m_messenger.gameObject.SetActive(false);
             if (m_longShadow != null) m_longShadow.gameObject.SetActive(false);
+            // 冒頭では机上の古い槌をまだ出さない（会話1行目の「机に置く」で出現させる）
+            StopPlaceOldHammer(false);
             SetRoomMembersVisible(true);
             m_darkMood = false;
             m_fadeGroup.alpha = 1f;
@@ -2554,16 +2918,26 @@ namespace Yurube.Story
             string caption = chapter != null && chapter.cutscene != null ? chapter.cutscene.caption : "準決勝前夜 ― 部室";
             SetCaptionText(caption);
 
-            ApplyConversationShot("S_ROOM_WIDE");
+            // カット1開始前から緩やかな横パン付き全景をセット
+            SetShot(
+                lt => P(Mathf.Lerp(-0.45f, 0.35f, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(lt / 3.2f))), 1.92f, -4.55f),
+                lt => P(0.15f, 1.05f, 1.85f),
+                44f);
             yield return FadeTo(0f, 0.5f);
             SetCaption(!string.IsNullOrEmpty(caption));
 
             var shots = chapter != null && chapter.cutscene != null ? chapter.cutscene.shots : null;
             if (shots == null || shots.Count == 0)
             {
-                ApplyConversationShot("S_ROOM_WIDE");
-                yield return Hold(3.0f);
-                if (!m_skipped) { ApplyConversationShot("S_OLD_HAMMER"); yield return Hold(3.0f); }
+                yield return Hold(2.6f);
+                if (!m_skipped)
+                {
+                    SetShot(
+                        lt => P(Mathf.Lerp(-0.55f, 0.05f, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(lt / 2.6f))), 2.18f, Mathf.Lerp(-0.55f, 0.15f, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(lt / 2.6f)))),
+                        lt => P(1.85f, 2.85f, 4.86f),
+                        38f);
+                    yield return Hold(2.4f);
+                }
             }
             else
             {
@@ -2571,11 +2945,27 @@ namespace Yurube.Story
                 {
                     if (shot == null) continue;
                     string view = shot.view ?? "";
+                    float dur = Mathf.Max(0.5f, shot.seconds);
                     if (view == "old_hammer" || view == "S_OLD_HAMMER")
-                        ApplyConversationShot("S_OLD_HAMMER");
+                    {
+                        StopPlaceOldHammer(true);
+                        ApplyConversationShot("S_OLD_HAMMER_PAN");
+                    }
+                    else if (view == "night_window" || view == "S_NIGHT_WINDOW")
+                    {
+                        SetShot(
+                            lt => P(Mathf.Lerp(-0.55f, 0.05f, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(lt / dur))), 2.18f, Mathf.Lerp(-0.55f, 0.15f, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(lt / dur)))),
+                            lt => P(1.85f, 2.85f, 4.86f),
+                            38f);
+                    }
                     else
-                        ApplyConversationShot("S_ROOM_WIDE");
-                    yield return Hold(Mathf.Max(0.5f, shot.seconds));
+                    {
+                        SetShot(
+                            lt => P(Mathf.Lerp(-0.45f, 0.35f, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(lt / dur))), 1.92f, -4.55f),
+                            lt => P(0.15f, 1.05f, 1.85f),
+                            44f);
+                    }
+                    yield return Hold(dur);
                     if (m_skipped) break;
                 }
             }
@@ -2621,6 +3011,7 @@ namespace Yurube.Story
             m_dollShakeStart = -1f;
             m_stageMode = false;
             m_venueMode = false;
+            ApplyVenueLighting(false, false);
             m_finalMode = false;
             m_ch4FinalMode = false;
             m_arenaMode = false;
@@ -2638,6 +3029,14 @@ namespace Yurube.Story
             StopTouchOldHammer(true);
             m_darkMood = false;
             SetRoomMembersVisible(true);
+            foreach (var kv in m_roomMembers)
+            {
+                if (kv.Value != null && kv.Value.lookAt != null)
+                {
+                    kv.Value.lookAt.Weight = 1f;
+                    kv.Value.lookAt.ConfigureGaze(0.25f, 95f, 0.45f);
+                }
+            }
             ResetDialogueGazeState();
             ClearAllLookAt(immediate: true);
             SetCinema(true);
@@ -2658,6 +3057,9 @@ namespace Yurube.Story
                     break;
                 }
             }
+            // 1行目が机に槌を置く演出なら、開始直前は非表示のままにして該当タイミングで置く
+            bool deferHammer = firstLine != null && firstLine.cue == "place_old_hammer";
+            StopPlaceOldHammer(!deferHammer);
             ApplyConversationShot(initialShot);
             if (firstLine != null) ApplyDialogueGazeAndMotion(firstLine, snap: true);
         }
@@ -2783,10 +3185,13 @@ namespace Yurube.Story
         public IEnumerator PlayVenueIntro(StoryChapter chapter)
         {
             BuildVenue();
-            // カットシーンでは七転高校の4人だけを映す（へびだるは会話から）
-            if (m_venueMembers.TryGetValue("hebidaru", out var hebiMember)
-                && hebiMember != null && hebiMember.root != null)
-                hebiMember.root.gameObject.SetActive(false);
+            m_venueAfterMode = false;
+            m_venueHideHebidaru = false;
+            m_venueHebiEntered = false;
+            if (m_venueSignRoot != null) m_venueSignRoot.gameObject.SetActive(true);
+            ResetVenueMemberFaces();
+            // カットシーンでは七転高校の4人だけを固定アンカーに配置（へびだるは登場セリフから）
+            SetVenueFixedCast(hebiVisible: false, snap: true);
             m_time = 0f;
             m_shift = 0f;
             m_skipped = false;
@@ -2798,8 +3203,11 @@ namespace Yurube.Story
             m_venueMode = true;
             Show();
             m_camera.clearFlags = CameraClearFlags.SolidColor;
-            m_camera.backgroundColor = new Color(0.55f, 0.74f, 0.94f);
+            m_camera.backgroundColor = new Color(0.62f, 0.76f, 0.92f);
             m_camera.farClipPlane = 120f;
+            if (m_venueSky != null)
+                m_venueSky.GetComponent<Renderer>().sharedMaterial = m_skyDay;
+            ApplyVenueLighting(true, false);
             m_fadeGroup.alpha = 1f;
             SetCaption(false);
             SetTitle(false);
@@ -2868,66 +3276,133 @@ namespace Yurube.Story
         Member AddVenueGameMember(string id, Vector3 pos, float yaw, Nakahira.TumikiColor tumikiColor, Color fallbackColor)
         {
             var m = AddGameVisualMember(id, pos, yaw, tumikiColor, fallbackColor, m_venueRoot, GetMemberStackCount(id), true);
+            if (m != null && m.lookAt != null)
+            {
+                // 5人固定配置の空間で座標を動かさず、約0.25秒で滑らかにY軸回転して視線を向ける
+                m.lookAt.ConfigureGaze(0.25f, 115f, 0.55f);
+            }
             if (!string.IsNullOrEmpty(id)) m_venueMembers[id] = m;
             return m;
         }
 
-        static readonly (string Id, Vector3 Pos, float Yaw)[] s_venueGroupPoses = new[]
+        // 5人固定アンカー配置（ワープ・消失なし。仲間3人は横間隔1.75mでハンマー非干渉、主将は前列左、へびだるは対面距離約3.21m）
+        static readonly (string Id, Vector3 Pos, float Yaw)[] s_venueFixedAnchors = new[]
         {
-            ("akadaru", new Vector3(-2.25f, 0f, 0f), 174f),
-            ("aodaru",  new Vector3(-0.75f, 0f, 0f), 178f),
-            ("midaru",  new Vector3( 0.75f, 0f, 0f), 182f),
-            ("kidaru",  new Vector3( 2.25f, 0f, 0f), 186f),
+            ("aodaru",   new Vector3(-1.75f, 0f,  1.35f), 172f),
+            ("midaru",   new Vector3( 0.00f, 0f,  1.50f), 180f),
+            ("kidaru",   new Vector3( 1.75f, 0f,  1.35f), 188f),
+            ("akadaru",  new Vector3(-1.20f, 0f, -0.10f), 152f),
+            ("hebidaru", new Vector3( 1.55f, 0f, -1.75f), -62f),
         };
 
-        void SetVenueCastLayout(bool twoShot, bool hideHebidaru = false)
+        // 第3章試合後専用アンカー配置：あつだる（手前中央）と仲間3人（対面側・扇状・横間隔1.75m）を約4.0m離してカメラ遮蔽をゼロにする
+        static readonly (string Id, Vector3 Pos, float Yaw)[] s_venueCh3AfterAnchors = new[]
+        {
+            ("aodaru",   new Vector3(-1.75f, 0f,  1.85f), 158f),
+            ("midaru",   new Vector3( 0.00f, 0f,  2.15f), 180f),
+            ("kidaru",   new Vector3( 1.75f, 0f,  1.85f), 202f),
+            ("akadaru",  new Vector3( 0.00f, 0f, -1.85f),   0f),
+        };
+
+        void SetVenueAfterExhausted(bool exhausted, bool immediate = false)
+        {
+            if (m_venueMembers == null) return;
+            foreach (var id in new[] { "aodaru", "midaru", "kidaru" })
+            {
+                if (m_venueMembers.TryGetValue(id, out var m) && m != null && m.lookAt != null)
+                    m.lookAt.SetExhausted(exhausted, immediate);
+            }
+        }
+
+        void SetVenueCh3AfterCast(bool snap)
         {
             if (m_venueRoot == null) return;
-            bool useTwoShot = twoShot && !hideHebidaru;
+            m_venueHebiEntered = false;
+            if (m_venueMembers.TryGetValue("hebidaru", out var hebi) && hebi != null && hebi.root != null)
+                hebi.root.gameObject.SetActive(false);
+            if (m_venueOnigiri != null) m_venueOnigiri.gameObject.SetActive(false);
 
-            for (int i = 0; i < s_venueGroupPoses.Length; i++)
+            for (int i = 0; i < s_venueCh3AfterAnchors.Length; i++)
             {
-                var p = s_venueGroupPoses[i];
-                if (!m_venueMembers.TryGetValue(p.Id, out var m) || m == null || m.root == null) continue;
-                bool active = !useTwoShot || p.Id == "akadaru";
-                m.root.gameObject.SetActive(active);
-                // 2ショット時はお互い向き合いつつカメラ側へ約38°寄せ、目と口が見える3/4正面を保つ
-                Vector3 pos = useTwoShot && p.Id == "akadaru" ? new Vector3(-1.42f, 0f, 0.2f) : p.Pos;
-                float yaw = useTwoShot && p.Id == "akadaru" ? 142f : p.Yaw;
-                m.basePos = pos;
-                m.baseRot = Quaternion.Euler(0f, yaw, 0f);
+                var a = s_venueCh3AfterAnchors[i];
+                if (!m_venueMembers.TryGetValue(a.Id, out var m) || m == null || m.root == null) continue;
+                m.root.gameObject.SetActive(true);
+                m.basePos = a.Pos;
+                m.baseRot = Quaternion.Euler(0f, a.Yaw, 0f);
                 if (m.lookAt != null)
                 {
-                    m.lookAt.Weight = useTwoShot ? 0.28f : 1f;
-                    m.lookAt.ClearTarget(true);
-                    m.lookAt.SetBasePose(pos, m.baseRot);
+                    m.lookAt.Weight = 1f;
+                    m.lookAt.ConfigureGaze(0.25f, 105f, 0.55f);
+                    m.lookAt.SetMotionMode(StoryCharacterLookAt.MotionMode.Idle);
+                    m.lookAt.SetExhausted(false, immediate: true);
+                    m.lookAt.SetBasePose(a.Pos, m.baseRot);
+                    if (snap) m.lookAt.ClearTarget(true);
                 }
                 else
                 {
-                    m.root.localPosition = pos;
+                    m.root.localPosition = a.Pos;
                     m.root.localRotation = m.baseRot;
                 }
             }
+        }
 
-            if (m_venueMembers.TryGetValue("hebidaru", out var hebi) && hebi != null && hebi.root != null)
+        void ResetVenueMemberFaces()
+        {
+            foreach (var kv in m_venueMembers)
             {
-                hebi.root.gameObject.SetActive(useTwoShot);
-                Vector3 hPos = new Vector3(1.42f, 0f, 0.2f);
-                Quaternion hRot = Quaternion.Euler(0f, -142f, 0f);
-                hebi.basePos = hPos;
-                hebi.baseRot = hRot;
-                if (hebi.lookAt != null)
+                if (kv.Value != null && kv.Value.face != null) kv.Value.face.ResetToNormal();
+            }
+        }
+
+        void SetVenueFixedCast(bool hebiVisible, bool snap)
+        {
+            if (m_venueRoot == null) return;
+            bool showHebi = hebiVisible && !m_venueHideHebidaru;
+            m_venueHebiEntered = showHebi;
+
+            for (int i = 0; i < s_venueFixedAnchors.Length; i++)
+            {
+                var a = s_venueFixedAnchors[i];
+                if (!m_venueMembers.TryGetValue(a.Id, out var m) || m == null || m.root == null) continue;
+                bool active = a.Id == "hebidaru" ? showHebi : true;
+                m.root.gameObject.SetActive(active);
+                m.basePos = a.Pos;
+                m.baseRot = Quaternion.Euler(0f, a.Yaw, 0f);
+                if (m.lookAt != null)
                 {
-                    hebi.lookAt.Weight = useTwoShot ? 0.28f : 1f;
-                    hebi.lookAt.ClearTarget(true);
-                    hebi.lookAt.SetBasePose(hPos, hRot);
+                    m.lookAt.Weight = 1f;
+                    m.lookAt.ConfigureGaze(0.25f, 115f, 0.55f);
+                    m.lookAt.SetMotionMode(StoryCharacterLookAt.MotionMode.Idle);
+                    m.lookAt.SetBasePose(a.Pos, m.baseRot);
+                    if (snap) m.lookAt.ClearTarget(true);
                 }
                 else
                 {
-                    hebi.root.localPosition = hPos;
-                    hebi.root.localRotation = hRot;
+                    m.root.localPosition = a.Pos;
+                    m.root.localRotation = m.baseRot;
                 }
             }
+        }
+
+        void SetVenueHebidaruVisible(bool visible)
+        {
+            if (m_venueHideHebidaru) visible = false;
+            m_venueHebiEntered = visible;
+            if (m_venueMembers.TryGetValue("hebidaru", out var hebi) && hebi != null && hebi.root != null)
+            {
+                bool wasActive = hebi.root.gameObject.activeSelf;
+                hebi.root.gameObject.SetActive(visible);
+                if (visible && !wasActive && hebi.lookAt != null)
+                {
+                    hebi.lookAt.SnapToTarget();
+                }
+            }
+        }
+
+        // 旧JSON互換：固定配置を維持しつつ、へびだる登場フラグのみ反映する（座標ワープ・仲間消失は行わない）
+        void SetVenueCastLayout(bool twoShot, bool hideHebidaru = false)
+        {
+            if (twoShot && !hideHebidaru) SetVenueHebidaruVisible(true);
         }
 
         bool TryApplyVenueShot(string shotId, bool hideHebidaru = false)
@@ -2940,7 +3415,7 @@ namespace Yurube.Story
                 {
                     var cfg = m_chapter.venueShots[i];
                     if (cfg == null || cfg.id != shotId) continue;
-                    SetVenueCastLayout(cfg.useTwoShotPose, hideHebidaru);
+                    if (cfg.useTwoShotPose && !hideHebidaru) SetVenueHebidaruVisible(true);
                     Vector3 pos = cfg.camPos;
                     Vector3 look = cfg.camLook;
                     float fov = cfg.fov > 5f ? cfg.fov : 40f;
@@ -2951,40 +3426,108 @@ namespace Yurube.Story
 
             switch (shotId)
             {
+                // ---- 第2章 5人固定空間用カメラショット（すべて話者の顔が正面〜斜め正面で見え、手前キャラの後頭部が視界を塞がない配置） ----
+                case "S_CH2_TEAM4":
+                    // 鳥居・看板を背にした4人引き画
+                    SetShot(lt => V(-0.15f, 2.05f, -5.80f), lt => V(-0.10f, 1.48f, 0.85f), 46f);
+                    return true;
+                case "S_CH2_VS_OVER_AKA":
+                    // あつだる側からの切り返しでへびだるの顔を斜め正面から捉える構図（あつだる後頭部被りなし）
+                    if (!hideHebidaru) SetVenueHebidaruVisible(true);
+                    SetShot(lt => V(-1.85f, 2.02f, -2.15f), lt => V(1.45f, 1.58f, -1.70f), 38f);
+                    return true;
+                case "S_CH2_VS_OVER_HEBI":
+                    // へびだる側からの切り返しであつだるを斜め正面から捉え、背景に仲間3人が映り込む構図（へびだる後頭部被りなし）
+                    if (!hideHebidaru) SetVenueHebidaruVisible(true);
+                    SetShot(lt => V(0.90f, 2.05f, -3.70f), lt => V(-0.55f, 1.55f, 0.45f), 43f);
+                    return true;
+                case "S_CH2_TEAM3_REACT":
+                    // 仲間3人のリアクション構図（前列キャラが被らない位置から3人を正面に収める）
+                    SetShot(lt => V(0.25f, 2.05f, -1.60f), lt => V(0.00f, 1.52f, 1.40f), 48f);
+                    return true;
+                case "S_CH2_CLOSE_AKA":
+                    // あつだる単体バストアップ（斜め正面・へびだる非干渉、シリアス時の緩速ズームイン対応）
+                    SetShot(lt => V(0.35f, 1.98f, -2.15f), lt => V(-1.20f, 1.62f, -0.10f), 34f);
+                    return true;
+                case "S_CH2_CLOSE_HEBI":
+                    // へびだる単体バストアップ（斜め正面・あつだる非干渉、シリアス時の緩速ズームイン対応）
+                    if (!hideHebidaru) SetVenueHebidaruVisible(true);
+                    SetShot(lt => V(-0.80f, 1.98f, -1.15f), lt => V(1.55f, 1.62f, -1.75f), 34f);
+                    return true;
+                case "S_CH2_SECRET_2SHOT":
+                    // 密談用の横アングル2ショット（北側の看板・仲間を背にして看板が映らない角度へ切替）
+                    if (!hideHebidaru) SetVenueHebidaruVisible(true);
+                    SetShot(lt => V(3.05f, 2.00f, 1.05f), lt => V(0.10f, 1.52f, -1.00f), 42f);
+                    return true;
+                case "S_CH2_AFTER_2SHOT":
+                    // 試合後夕暮れの2ショット（看板非表示・鳥居と夕焼け空を背に2人の顔が見える構図）
+                    if (!hideHebidaru) SetVenueHebidaruVisible(true);
+                    SetShot(lt => V(-2.15f, 1.98f, -4.25f), lt => V(0.18f, 1.52f, -0.92f), 42f);
+                    return true;
+                case "S_CH2_AFTER_CLOSE_AKA":
+                    SetShot(lt => V(0.25f, 1.98f, -2.20f), lt => V(-1.20f, 1.62f, -0.10f), 33f);
+                    return true;
+                case "S_CH2_AFTER_CLOSE_HEBI":
+                    if (!hideHebidaru) SetVenueHebidaruVisible(true);
+                    SetShot(lt => V(-0.75f, 1.98f, -1.10f), lt => V(1.55f, 1.62f, -1.75f), 33f);
+                    return true;
+
+                // ---- 第3章試合後（夕暮れの鳥居前・対面配置）用ショット（すべて手前キャラの後頭部遮蔽ゼロ） ----
+                case "S_CH3_AFTER_GROUP":
+                    // 斜め外側から仲間3人と手前右のあつだるを望む引き画
+                    SetShot(lt => V(-3.65f, 2.18f, -3.85f), lt => V(0.20f, 1.48f, 1.15f), 46f);
+                    return true;
+                case "S_CH3_AFTER_AODARU":
+                    // あつだるより前方から左のだるクールを捉える（あつだるはカメラ背後で遮蔽ゼロ）
+                    SetShot(lt => V(-0.95f, 2.00f, -0.65f), lt => V(-1.75f, 1.56f, 1.85f), 38f);
+                    return true;
+                case "S_CH3_AFTER_MIDARU":
+                    // あつだるより前方から中央のちえだるを捉える（あつだるはカメラ背後で遮蔽ゼロ）
+                    SetShot(lt => V(-0.45f, 2.00f, -0.45f), lt => V(0.00f, 1.56f, 2.15f), 38f);
+                    return true;
+                case "S_CH3_AFTER_KIDARU":
+                    // あつだるより前方から右のだるげんき＋手元のおにぎりを捉える（遮蔽ゼロ）
+                    SetShot(lt => V(0.85f, 1.96f, -0.65f), lt => V(1.60f, 1.46f, 1.72f), 40f);
+                    return true;
+                case "S_CH3_AFTER_AKA":
+                    // 仲間3人より手前からあつだる正面を捉える（仲間はカメラ背後で遮蔽ゼロ）
+                    SetShot(lt => V(0.55f, 1.98f, 0.78f), lt => V(0.00f, 1.56f, -1.85f), 38f);
+                    return true;
+                case "S_CH3_AFTER_ONIGIRI":
+                    // あつだると手元のおにぎり皿を収めるカット（仲間はカメラ背後で遮蔽ゼロ）
+                    SetShot(lt => V(0.88f, 1.72f, 0.45f), lt => V(0.00f, 1.32f, -1.48f), 37f);
+                    return true;
+
+                // ---- 既存ショット互換 ----
                 case "S_VENUE_GROUP":
-                    SetVenueCastLayout(false, hideHebidaru);
                     SetVenueGroup();
                     return true;
                 case "S_VENUE_2SHOT":
-                    SetVenueCastLayout(true, hideHebidaru);
-                    SetShot(lt => V(0f, 1.98f, -4.8f), lt => V(0f, 1.18f, 0.2f), 42f);
+                    if (!hideHebidaru) SetVenueHebidaruVisible(true);
+                    SetShot(lt => V(3.05f, 2.00f, 1.05f), lt => V(0.10f, 1.52f, -1.00f), 42f);
                     return true;
                 case "S_VENUE_2SHOT_AKA":
-                    SetVenueCastLayout(true, hideHebidaru);
-                    SetShot(lt => V(-0.42f, 1.96f, -4.05f), lt => V(-0.52f, 1.30f, 0.2f), 40f);
+                    if (!hideHebidaru) SetVenueHebidaruVisible(true);
+                    SetShot(lt => V(0.90f, 2.05f, -3.70f), lt => V(-0.55f, 1.55f, 0.45f), 43f);
                     return true;
                 case "S_VENUE_2SHOT_HEBI":
-                    SetVenueCastLayout(true, hideHebidaru);
-                    SetShot(lt => V(0.42f, 1.96f, -4.05f), lt => V(0.52f, 1.30f, 0.2f), 40f);
+                    if (!hideHebidaru) SetVenueHebidaruVisible(true);
+                    SetShot(lt => V(-1.85f, 2.02f, -2.15f), lt => V(1.45f, 1.58f, -1.70f), 38f);
                     return true;
                 case "S_VENUE_MIDARU":
-                    SetVenueCastLayout(false, hideHebidaru);
                     FocusVenueSpeaker("midaru");
                     return true;
                 case "S_VENUE_AODARU":
-                    SetVenueCastLayout(false, hideHebidaru);
                     FocusVenueSpeaker("aodaru");
                     return true;
                 case "S_VENUE_KIDARU":
-                    SetVenueCastLayout(false, hideHebidaru);
                     FocusVenueSpeaker("kidaru");
                     return true;
                 case "S_VENUE_AKA":
-                    SetVenueCastLayout(false, hideHebidaru);
                     FocusVenueSpeaker("akadaru");
                     return true;
                 case "S_VENUE_HEBI":
-                    SetVenueCastLayout(true, hideHebidaru);
+                    if (!hideHebidaru) SetVenueHebidaruVisible(true);
                     FocusVenueSpeaker("hebidaru");
                     return true;
                 default:
@@ -2992,7 +3535,7 @@ namespace Yurube.Story
             }
         }
 
-        // 会話の背景にする（4人＋看板。話者に合わせてカメラを寄せる）
+        // 会話の背景にする（5人固定空間。試合後は看板を非表示にし、夕暮れライティング＆別アングルへ切替）
         public void ShowVenueConversation(bool after, bool sunset = false, bool hideHebidaru = false)
         {
             BuildVenue();
@@ -3002,26 +3545,33 @@ namespace Yurube.Story
             m_finalMode = false;
             m_nightRoomMode = false;
             m_venueMode = true;
+            m_venueAfterMode = after;
             m_venueHideHebidaru = hideHebidaru;
             m_opening = false;
             m_advance = false;
             m_baseScale = 1f;
             SetNightRoom(false);
             ResetDialogueGazeState();
+            ResetVenueMemberFaces();
+
+            // 試合後（after）は自校看板を非表示にして試合前と差別化する
+            if (m_venueSignRoot != null) m_venueSignRoot.gameObject.SetActive(!after);
+
             m_camera.clearFlags = CameraClearFlags.SolidColor;
             m_camera.backgroundColor = sunset
-                ? new Color(0.76f, 0.46f, 0.30f)
-                : new Color(0.55f, 0.74f, 0.94f);
+                ? new Color(0.78f, 0.48f, 0.32f)
+                : new Color(0.62f, 0.76f, 0.92f);
             m_camera.farClipPlane = 120f;
             if (m_venueSky != null)
                 m_venueSky.GetComponent<Renderer>().sharedMaterial = sunset ? m_skySunset : m_skyDay;
+            ApplyVenueLighting(true, sunset);
             SetSunset(sunset);
             SetCinema(true);
             SetCaption(false);
             SetTitle(false);
             SetHint(false);
 
-            // 最初の行のショット／キューを暗転明け前から適用しておく（1フレーム目の立ち位置飛びを防ぐ）
+            // 最初の行のショット／キューを暗転明け前から適用しておく（1フレーム目の画飛びを防ぐ）
             StoryLine firstLine = null;
             var lines = m_chapter != null ? (after ? m_chapter.after : m_chapter.before) : null;
             if (lines != null)
@@ -3031,17 +3581,36 @@ namespace Yurube.Story
                     if (lines[i] != null) { firstLine = lines[i]; break; }
                 }
             }
-            bool wantTwoShot = !hideHebidaru && firstLine != null
-                && (firstLine.cue == "venue_2shot" || (!string.IsNullOrEmpty(firstLine.shot) && firstLine.shot.Contains("2SHOT")));
-            SetVenueCastLayout(wantTwoShot, hideHebidaru);
+            bool useCh3After = after && hideHebidaru;
+            if (useCh3After)
+            {
+                SetVenueCh3AfterCast(snap: true);
+                if (firstLine != null && firstLine.cue == "ch3_after_exhausted")
+                    SetVenueAfterExhausted(true, immediate: true);
+            }
+            else
+            {
+                bool hebiInitiallyVisible = !hideHebidaru && (after
+                    || (firstLine != null && (firstLine.cue == "hebi_enter" || firstLine.cue == "venue_2shot"
+                        || (!string.IsNullOrEmpty(firstLine.shot) && (firstLine.shot.Contains("2SHOT") || firstLine.shot.Contains("HEBI") || firstLine.shot.Contains("VS_"))))));
+                SetVenueFixedCast(hebiInitiallyVisible, snap: true);
+            }
+
             if (firstLine != null && TryApplyVenueShot(firstLine.shot, hideHebidaru))
             {
+                ApplyDialogueExpressions(firstLine);
                 ApplyDialogueGazeAndMotion(firstLine, snap: true);
             }
             else
             {
-                SetVenueGroup();
-                if (firstLine != null) ApplyDialogueGazeAndMotion(firstLine, snap: true);
+                if (useCh3After) TryApplyVenueShot("S_CH3_AFTER_GROUP", hideHebidaru);
+                else if (after && !hideHebidaru) TryApplyVenueShot("S_CH2_AFTER_2SHOT", hideHebidaru);
+                else SetVenueGroup();
+                if (firstLine != null)
+                {
+                    ApplyDialogueExpressions(firstLine);
+                    ApplyDialogueGazeAndMotion(firstLine, snap: true);
+                }
             }
         }
 
@@ -3070,13 +3639,13 @@ namespace Yurube.Story
 
         void SetVenueWide()
         {
-            SetShot(lt => V(0f, 3.0f, -11f), lt => V(0f, 2.4f, 1.5f), 50f);
+            SetShot(lt => V(0f, 3.2f, -11.5f), lt => V(0f, 2.5f, 3.5f), 50f);
         }
 
         void SetVenueGroup()
         {
             // 顔と看板が会話帯の上に収まり、頭が見切れない引き画
-            SetShot(lt => V(0f, 1.95f, -6.0f), lt => V(0f, 1.28f, 0.4f), 45f);
+            SetShot(lt => V(-0.15f, 2.05f, -5.80f), lt => V(-0.10f, 1.48f, 0.85f), 46f);
         }
 
         //========================================
@@ -3638,8 +4207,8 @@ namespace Yurube.Story
                 }
                 else if (m_venueMode)
                 {
-                    if (line.cue == "venue_2shot") SetVenueCastLayout(true, m_venueHideHebidaru);
-                    else if (line.cue == "venue_group") SetVenueCastLayout(false, m_venueHideHebidaru);
+                    if (line.cue == "hebi_enter" || line.cue == "venue_2shot") SetVenueHebidaruVisible(true);
+                    else if (line.cue == "hebi_hide") SetVenueHebidaruVisible(false);
 
                     if (!TryApplyVenueShot(line.shot, m_venueHideHebidaru))
                     {
@@ -3653,7 +4222,12 @@ namespace Yurube.Story
                 {
                     ApplyConversationShot(line.shot);
                 }
-                if (!m_arenaMode) ApplyDialogueGazeAndMotion(line, snap: false);
+                ApplyLineCameraZoom(line);
+                if (!m_arenaMode)
+                {
+                    ApplyDialogueExpressions(line);
+                    ApplyDialogueGazeAndMotion(line, snap: false);
+                }
                 if (!string.IsNullOrEmpty(line.cue))
                 {
                     if (m_arenaMode) ApplyPreludeCue(line.cue);
@@ -3661,7 +4235,12 @@ namespace Yurube.Story
                 }
                 return;
             }
-            if (!m_arenaMode) ApplyDialogueGazeAndMotion(line, snap: false);
+            if (!m_arenaMode)
+            {
+                ApplyDialogueExpressions(line);
+                ApplyDialogueGazeAndMotion(line, snap: false);
+            }
+            ApplyLineCameraZoom(line);
             if (line != null && !string.IsNullOrEmpty(line.cue))
             {
                 if (m_arenaMode) ApplyPreludeCue(line.cue);
@@ -3676,6 +4255,34 @@ namespace Yurube.Story
             else if (m_venueMode || m_finalMode)
             {
                 FocusSpeaker(line != null ? line.speaker : null);
+            }
+        }
+
+        void ApplyLineCameraZoom(StoryLine line)
+        {
+            if (line == null || line.cameraZoom <= 0f) return;
+            m_shotZoomAmount = Mathf.Clamp(line.cameraZoom, 0f, 15f);
+            m_shotZoomDuration = line.autoAdvanceSeconds > 0.05f ? line.autoAdvanceSeconds : 3.2f;
+        }
+
+        void ApplyDialogueExpressions(StoryLine line)
+        {
+            if (line == null) return;
+            var dict = ActiveDialogueMemberDict();
+            if (!string.IsNullOrEmpty(line.speaker) && !string.IsNullOrWhiteSpace(line.expression))
+            {
+                if (dict.TryGetValue(line.speaker, out var spk) && spk != null && spk.face != null)
+                    spk.face.SetExpression(line.expression);
+            }
+            if (line.faces != null)
+            {
+                for (int i = 0; i < line.faces.Count; i++)
+                {
+                    var ov = line.faces[i];
+                    if (ov == null || string.IsNullOrEmpty(ov.characterId) || string.IsNullOrWhiteSpace(ov.expression)) continue;
+                    if (dict.TryGetValue(ov.characterId, out var mem) && mem != null && mem.face != null)
+                        mem.face.SetExpression(ov.expression);
+                }
             }
         }
 
@@ -3748,6 +4355,12 @@ namespace Yurube.Story
                     return false;
 
                 case "onigiri":
+                    if (m_venueMode && m_venueOnigiri != null && m_venueOnigiri.gameObject.activeInHierarchy)
+                    {
+                        targetTransform = m_venueOnigiri;
+                        localOffset = new Vector3(0f, 0.08f, 0f);
+                        return true;
+                    }
                     if (m_onigiriPlate != null)
                     {
                         targetTransform = m_onigiriPlate;
@@ -3802,13 +4415,20 @@ namespace Yurube.Story
                 {
                     SetLookAtForAll(dict, null, null, default, ot, oo, snap);
                 }
+                if (!snap && !string.IsNullOrEmpty(line.motion))
+                {
+                    ApplySpeakerOneShotMotion(dict, "", line.motion);
+                }
                 return;
             }
 
             string speakerTargetId = overrideTarget;
             if (string.IsNullOrEmpty(speakerTargetId))
             {
-                if (!string.IsNullOrEmpty(m_lastDialogueSpeaker) && m_lastDialogueSpeaker != speaker)
+                // 直前まで話していた相手（m_currentDialogueSpeaker）を最優先で向く（同じ相手が2行続けて話した直後の返答でも逸れないように）
+                if (!string.IsNullOrEmpty(m_currentDialogueSpeaker) && m_currentDialogueSpeaker != speaker)
+                    speakerTargetId = m_currentDialogueSpeaker;
+                else if (!string.IsNullOrEmpty(m_lastDialogueSpeaker) && m_lastDialogueSpeaker != speaker)
                     speakerTargetId = m_lastDialogueSpeaker;
                 else if (!string.IsNullOrEmpty(m_lastDialogueListener) && m_lastDialogueListener != speaker)
                     speakerTargetId = m_lastDialogueListener;
@@ -3827,16 +4447,7 @@ namespace Yurube.Story
 
             if (!snap)
             {
-                m_speakTiltToggle = !m_speakTiltToggle;
-                float tiltSign = m_speakTiltToggle ? 1f : -1f;
-                if (speaker == "messenger" && m_messengerLookAt != null && m_messenger != null && m_messenger.gameObject.activeInHierarchy)
-                {
-                    m_messengerLookAt.TriggerSpeakMotion(tiltSign);
-                }
-                else if (dict.TryGetValue(speaker, out var spMember) && spMember != null && spMember.lookAt != null)
-                {
-                    spMember.lookAt.TriggerSpeakMotion(tiltSign);
-                }
+                ApplySpeakerOneShotMotion(dict, speaker, line.motion);
 
                 if (m_currentDialogueSpeaker != speaker)
                 {
@@ -3848,6 +4459,61 @@ namespace Yurube.Story
                 {
                     m_lastDialogueListener = speakerTargetId;
                 }
+            }
+        }
+
+        // セリフ切替冒頭で1回だけワンショットモーションを再生（完了後は微細な Idle へ自動復帰。none 時は完全静止）
+        void ApplySpeakerOneShotMotion(Dictionary<string, Member> dict, string speaker, string motionTag)
+        {
+            string tag = string.IsNullOrWhiteSpace(motionTag) ? "" : motionTag.Trim().ToLowerInvariant();
+            bool freezeAll = tag == "none";
+
+            foreach (var kv in dict)
+            {
+                var m = kv.Value;
+                if (m == null || m.lookAt == null || m.root == null || !m.root.gameObject.activeInHierarchy) continue;
+                m.lookAt.SetMotionMode(freezeAll ? StoryCharacterLookAt.MotionMode.None : StoryCharacterLookAt.MotionMode.Idle);
+            }
+
+            if (string.IsNullOrEmpty(speaker)) return;
+
+            StoryCharacterLookAt targetLookAt = null;
+            if (speaker == "messenger" && m_messengerLookAt != null && m_messenger != null && m_messenger.gameObject.activeInHierarchy)
+            {
+                targetLookAt = m_messengerLookAt;
+            }
+            else if (dict.TryGetValue(speaker, out var spMember) && spMember != null && spMember.lookAt != null)
+            {
+                targetLookAt = spMember.lookAt;
+            }
+            if (targetLookAt == null) return;
+
+            m_speakTiltToggle = !m_speakTiltToggle;
+            float tiltSign = m_speakTiltToggle ? 1f : -1f;
+
+            switch (tag)
+            {
+                case "none":
+                    targetLookAt.SetMotionMode(StoryCharacterLookAt.MotionMode.None);
+                    break;
+                case "idle":
+                    targetLookAt.SetMotionMode(StoryCharacterLookAt.MotionMode.Idle);
+                    targetLookAt.PlayOneShot(StoryCharacterLookAt.OneShotMotion.None);
+                    break;
+                case "nod":
+                    targetLookAt.PlayOneShot(StoryCharacterLookAt.OneShotMotion.Nod, tiltSign);
+                    break;
+                case "react":
+                    targetLookAt.PlayOneShot(StoryCharacterLookAt.OneShotMotion.React, tiltSign);
+                    break;
+                case "appeal":
+                    targetLookAt.PlayOneShot(StoryCharacterLookAt.OneShotMotion.Appeal, tiltSign);
+                    break;
+                default:
+                    // 未指定時は過度な反復を抑え、話者が切り替わった瞬間のみ軽い1回の nod を行う
+                    if (m_currentDialogueSpeaker != speaker)
+                        targetLookAt.PlayOneShot(StoryCharacterLookAt.OneShotMotion.Nod, tiltSign);
+                    break;
             }
         }
 
@@ -3878,12 +4544,18 @@ namespace Yurube.Story
             }
         }
 
-        // 台詞の区切りで聞き手が小さく頷く
+        // 台詞の区切りで聞き手が小さく頷く（シリアス静止や無言カット、motion 指定行では機械的な自動反復を抑止）
         void TriggerDialogueLineCompletedMotion(StoryLine line)
         {
             if (m_arenaMode) return;
             if ((m_finalMode || m_ch4FinalMode) && m_finalScene == "ending") return;
-            if (line == null || line.direction) return;
+            if (line == null || line.direction || line.autoAdvanceSeconds > 0f) return;
+            if (!string.IsNullOrWhiteSpace(line.motion))
+            {
+                string mTag = line.motion.Trim().ToLowerInvariant();
+                if (mTag == "none" || mTag == "idle") return;
+            }
+            if (m_venueMode) return;
             string speaker = !string.IsNullOrEmpty(line.speaker) ? line.speaker : m_currentDialogueSpeaker;
             if (string.IsNullOrEmpty(speaker)) return;
 
@@ -3926,6 +4598,14 @@ namespace Yurube.Story
         {
             switch (cue)
             {
+                case "hebi_enter":
+                    SetVenueHebidaruVisible(true);
+                    break;
+
+                case "hebi_hide":
+                    SetVenueHebidaruVisible(false);
+                    break;
+
                 case "venue_2shot":
                     SetVenueCastLayout(true);
                     break;
@@ -3935,11 +4615,13 @@ namespace Yurube.Story
                     break;
 
                 case "blackout":
+                    IsBgmDucked = true;
                     StopDialogueFade();
                     m_dialogueFadeRoutine = StartCoroutine(FadeDialogueTo(1f, 0.45f));
                     break;
 
                 case "keep_blackout":
+                    IsBgmDucked = true;
                     StopDialogueFade();
                     if (m_fadeGroup != null) m_fadeGroup.alpha = 1f;
                     break;
@@ -3947,8 +4629,41 @@ namespace Yurube.Story
                 case "lights_on":
                 case "fade_in":
                 case "lights_on_hammer":
+                    IsBgmDucked = false;
                     StopDialogueFade();
                     m_dialogueFadeRoutine = StartCoroutine(FadeDialogueTo(0f, 0.55f));
+                    break;
+
+                case "place_old_hammer":
+                    StopPlaceOldHammer(true);
+                    m_placeHammerRoutine = StartCoroutine(PlaceOldHammerRoutine());
+                    break;
+
+                case "ch3_after_exhausted":
+                    SetVenueAfterExhausted(true);
+                    break;
+
+                case "ch3_after_recover":
+                    SetVenueAfterExhausted(false);
+                    break;
+
+                case "ch3_onigiri_show":
+                    if (m_venueOnigiri != null)
+                    {
+                        m_venueOnigiri.localPosition = new Vector3(1.38f, 1.05f, 1.25f);
+                        m_venueOnigiri.localRotation = Quaternion.Euler(0f, -20f, 0f);
+                        m_venueOnigiri.gameObject.SetActive(true);
+                    }
+                    break;
+
+                case "ch3_onigiri_eat":
+                    SetVenueAfterExhausted(false);
+                    if (m_venueOnigiri != null)
+                    {
+                        m_venueOnigiri.localPosition = new Vector3(0.00f, 1.08f, -1.08f);
+                        m_venueOnigiri.localRotation = Quaternion.identity;
+                        m_venueOnigiri.gameObject.SetActive(true);
+                    }
                     break;
 
                 case "touch_old_hammer":
@@ -3975,6 +4690,40 @@ namespace Yurube.Story
             m_akadaruHeadRenderer.GetPropertyBlock(mpb, 0);
             mpb.SetColor("_BaseColor", dark ? new Color(0.48f, 0.44f, 0.46f) : Color.white);
             m_akadaruHeadRenderer.SetPropertyBlock(mpb, 0);
+        }
+
+        void StopPlaceOldHammer(bool visible)
+        {
+            if (m_placeHammerRoutine != null)
+            {
+                StopCoroutine(m_placeHammerRoutine);
+                m_placeHammerRoutine = null;
+            }
+            if (m_oldHammer != null)
+            {
+                m_oldHammer.localPosition = OldHammerBaseLocalPos;
+                m_oldHammer.gameObject.SetActive(visible);
+            }
+        }
+
+        IEnumerator PlaceOldHammerRoutine()
+        {
+            if (m_oldHammer == null) yield break;
+            m_oldHammer.gameObject.SetActive(true);
+            Vector3 startPos = OldHammerBaseLocalPos + new Vector3(0f, 0.34f, -0.06f);
+            m_oldHammer.localPosition = startPos;
+            const float dur = 0.24f;
+            float elapsed = 0f;
+            while (elapsed < dur)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float u = Mathf.Clamp01(elapsed / dur);
+                float ease = u * u * (3f - 2f * u);
+                m_oldHammer.localPosition = Vector3.Lerp(startPos, OldHammerBaseLocalPos, ease);
+                yield return null;
+            }
+            m_oldHammer.localPosition = OldHammerBaseLocalPos;
+            m_placeHammerRoutine = null;
         }
 
         void StopTouchOldHammer(bool resetLook)
@@ -4416,16 +5165,32 @@ namespace Yurube.Story
             m_stageConvRoot.gameObject.SetActive(false);
         }
 
-        // 会話キャストと試合用モデルが画面上で重ならないよう、会話中だけ試合用モデルの Visual を一時退避する
+        // 会話キャストと試合用モデル・床上の積み木が重ならないよう、会話／カットシーン中だけ Visual を一時退避する
         void HideMatchVisualsForStageConv()
         {
             RestoreMatchVisualsForStageConv();
             var match = Nakahira.DarumaMatch.Current;
-            if (match == null) return;
-            foreach (var p in match.Players)
+            if (match != null)
             {
-                if (p == null || p.Character == null) continue;
-                var visual = p.Character.transform.Find("Visual");
+                foreach (var p in match.Players)
+                {
+                    if (p == null || p.Character == null) continue;
+                    var visual = p.Character.transform.Find("Visual");
+                    if (visual != null && visual.gameObject.activeSelf)
+                    {
+                        visual.gameObject.SetActive(false);
+                        m_hiddenMatchVisuals.Add(visual.gameObject);
+                    }
+                }
+            }
+
+            // ステージ初期配置の積み木（TumikiSpawner 等）がカットシーン中のキャラの足元にめり込まないよう一時非表示にする
+            var blocks = FindObjectsByType<Nakahira.TumikiBlock>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < blocks.Length; i++)
+            {
+                var block = blocks[i];
+                if (block == null) continue;
+                var visual = block.transform.Find("Visual");
                 if (visual != null && visual.gameObject.activeSelf)
                 {
                     visual.gameObject.SetActive(false);
@@ -5132,6 +5897,11 @@ namespace Yurube.Story
                 float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(lt / m_blendDuration));
                 fov = Mathf.Lerp(m_blendFromFov, m_shotFov, u);
             }
+            if (m_shotZoomAmount > 0.01f)
+            {
+                float zu = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(lt / Mathf.Max(0.1f, m_shotZoomDuration)));
+                fov -= m_shotZoomAmount * zu;
+            }
             m_camera.fieldOfView = Mathf.Max(1f, fov - m_fovPunch + m_fovExpandPunch);
         }
 
@@ -5509,6 +6279,7 @@ namespace Yurube.Story
             m_opening = true;
             m_stageMode = false;
             m_venueMode = false;
+            ApplyVenueLighting(false, false);
             m_finalMode = false;
             m_arenaMode = true;
 
@@ -5969,6 +6740,7 @@ namespace Yurube.Story
             m_opening = false;
             m_stageMode = false;
             m_venueMode = false;
+            ApplyVenueLighting(false, false);
             m_finalMode = false;
             m_ch4FinalMode = false;
             m_arenaMode = true;
@@ -6736,6 +7508,7 @@ namespace Yurube.Story
             m_opening = true;
             m_stageMode = false;
             m_venueMode = false;
+            ApplyVenueLighting(false, false);
             m_finalMode = false;
             m_arenaMode = false;
             m_nightRoomMode = false;
@@ -6844,6 +7617,7 @@ namespace Yurube.Story
             StopDialogueFade();
             m_stageMode = false;
             m_venueMode = false;
+            ApplyVenueLighting(false, false);
             m_finalMode = false;
             m_arenaMode = false;
             m_nightRoomMode = false;

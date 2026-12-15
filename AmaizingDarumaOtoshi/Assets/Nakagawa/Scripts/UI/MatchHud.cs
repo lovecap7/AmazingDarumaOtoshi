@@ -319,7 +319,11 @@ namespace Nakagawa
 
             // 名札(プレイヤーの色)。ストーリー中は「1P」ではなく、だるまの名前を出す
             bool storyNames = MatchSetup.StoryNames;
-            var tag = ToyKit.UIImage("Tag", p.Root, player.Color);
+            // ストーリー用(Yurube): 黄色プレート上の白文字が潰れないよう濃いアンバー(#B45309)へ補正する
+            Color tagColor = player.Color;
+            if (storyNames && (tagColor.r * 0.299f + tagColor.g * 0.587f + tagColor.b * 0.114f) > 0.65f)
+                tagColor = new Color(0.706f, 0.325f, 0.035f, 1f);
+            var tag = ToyKit.UIImage("Tag", p.Root, tagColor);
             ToyKit.Anchor(tag, new Vector2(0.0f, 1.0f), new Vector2(storyNames ? 64.0f : 52.0f, -24.0f),
                 new Vector2(storyNames ? 120.0f : 88.0f, 36.0f));
             tag.gameObject.AddComponent<Outline>().effectColor = ToyKit.Ink;

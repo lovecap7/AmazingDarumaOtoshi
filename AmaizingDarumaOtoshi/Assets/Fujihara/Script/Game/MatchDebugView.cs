@@ -167,7 +167,11 @@ public class MatchDebugView : MonoBehaviour
     Tag MakeTag(MatchPlayer p)
     {
         string label = p.Label;
-        var bg = ToyKit.UIImage("Tag" + label, m_canvas, p.Color);
+        // ストーリー用(Yurube): 黄色キャラの白文字ネームタグがステージ上で潰れないよう濃いアンバー背景に補正する
+        Color bgColor = p.Color;
+        if (MatchSetup.StoryNames && (bgColor.r * 0.299f + bgColor.g * 0.587f + bgColor.b * 0.114f) > 0.65f)
+            bgColor = new Color(0.706f, 0.325f, 0.035f, 1f); // #B45309
+        var bg = ToyKit.UIImage("Tag" + label, m_canvas, bgColor);
         ToyKit.Anchor(bg, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(28f + label.Length * 24f, 36f));
         bg.gameObject.AddComponent<Outline>().effectColor = ToyKit.Ink;
         var t = ToyKit.UIText("Text", bg, m_font, label, 24f, Color.white);

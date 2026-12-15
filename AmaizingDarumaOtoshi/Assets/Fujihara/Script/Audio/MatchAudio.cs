@@ -185,7 +185,10 @@ public class MatchAudio : MonoBehaviour
         UpdateWatches();
 
         // 必殺技カットインの間は BGM を下げて、技名の1文字ずつの音・斬る音をはっきり聞かせる
-        float duckTarget = Yurube.DaruKingCutIn.IsPlaying ? 0.35f : 1f;
+        // ストーリー用(Yurube): 会話の暗転告白中も BGM 音量をダッキングする（通常対戦では常に false）
+        float duckTarget = Yurube.Story.StoryMovie.IsBgmDucked
+            ? 0.22f
+            : (Yurube.DaruKingCutIn.IsPlaying ? 0.35f : 1f);
         float duck = Mathf.MoveTowards(m_bgmDuck, duckTarget, Time.unscaledDeltaTime * (duckTarget < m_bgmDuck ? 6f : 1.5f));
         if (!Mathf.Approximately(duck, m_bgmDuck)) { m_bgmDuck = duck; ApplyBgmVolume(); }
 

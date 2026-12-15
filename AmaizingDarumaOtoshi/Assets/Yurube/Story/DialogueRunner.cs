@@ -19,9 +19,13 @@ namespace Yurube.Story
         const string HintText = StoryText.Hint;
         const string ChoiceHintText = "{btn:NavigateUpDown}：えらぶ　{btn:Submit}：けってい";
 
-        static readonly Color ChoiceSelectedBg = new Color(1f, 0.95f, 0.78f, 1f);
-        static readonly Color ChoiceNormalBg = new Color(0.95f, 0.92f, 0.87f, 0.94f);
-        static readonly Color ChoiceSelectedOutline = new Color(1.0f, 0.84f, 0.24f, 1f);
+        static readonly Color ChoiceSelectedBg = new Color(0.11f, 0.10f, 0.14f, 0.94f);
+        static readonly Color ChoiceNormalBg = new Color(0.05f, 0.06f, 0.09f, 0.78f);
+        static readonly Color ChoiceSelectedBorder = new Color(1.0f, 0.85f, 0.36f, 0.96f);
+        static readonly Color ChoiceNormalBorder = new Color(1.0f, 1.0f, 1.0f, 0.20f);
+        static readonly Color ChoiceSelectedText = new Color(1.0f, 0.98f, 0.92f, 1.0f);
+        static readonly Color ChoiceNormalText = new Color(0.80f, 0.82f, 0.87f, 0.88f);
+        static readonly Color ChoiceAccentFallback = new Color(0.95f, 0.76f, 0.28f, 1.0f);
 
         // 文字送りの速さ（1秒あたりの文字数）。インスペクターで変えられる
         [SerializeField, Min(1f)] float m_charsPerSecond = 34f;
@@ -86,15 +90,28 @@ namespace Yurube.Story
         class ChoiceButton
         {
             public RectTransform Rect;
+            public CanvasGroup Group;
+            public Image Shadow;
             public Image Bg;
-            public Outline Outline;
-            public TextMeshProUGUI Arrow;
+            public Image Sheen;
+            public Image Border;
+            public Image AccentBar;
+            public Image Arrow;
+            public RectTransform ArrowRect;
             public TextMeshProUGUI Label;
+            public TextMeshProUGUI SubmitBadge;
+            public Vector2 BasePos;
+            public float Focus;
         }
 
         RectTransform m_choiceRoot;
         CanvasGroup m_choiceGroup;
+        GameObject m_choiceBackdrop;
+        CanvasGroup m_choiceBackdropGroup;
         readonly List<ChoiceButton> m_choiceButtons = new List<ChoiceButton>();
+        Texture2D m_choiceCardTex, m_choiceBorderTex, m_choiceSheenTex, m_choiceArrowTex, m_choiceVignetteTex;
+        Sprite m_choiceCardSprite, m_choiceBorderSprite, m_choiceSheenSprite, m_choiceArrowSprite, m_choiceVignetteSprite;
+        Color m_choiceAccentColor = ChoiceAccentFallback;
         RectTransform m_unlockBanner;
         CanvasGroup m_unlockBannerGroup;
         TextMeshProUGUI m_unlockBannerText;
@@ -120,6 +137,12 @@ namespace Yurube.Story
         // 同じ上部タグを条件継続で連打しないための再表示クールダウン（10秒）
         readonly Dictionary<string, float> m_smallLastShownAt = new Dictionary<string, float>();
         const float SmallTagRepeatCooldownSeconds = 10f;
+
+        // 2択の選択中か（マウスカーソル表示の判定などに使う）
+        public static bool IsChoiceActive { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStaticState() => IsChoiceActive = false;
 
         // 大きいウィンドウ・小さいウィンドウ・選択肢・新聞のどれかが出ているか
         public bool IsShowing => m_bigShowing || m_smallShowing || m_choiceShowing;
@@ -185,6 +208,7 @@ namespace Yurube.Story
 
         void OnDestroy()
         {
+            if (m_choiceShowing) IsChoiceActive = false;
             if (m_root != null)
             {
                 m_root.gameObject.SetActive(false);
@@ -210,6 +234,16 @@ namespace Yurube.Story
             if (m_newsSoftBorderTex != null) { Destroy(m_newsSoftBorderTex); m_newsSoftBorderTex = null; }
             if (m_newsSoftShadowSprite != null) { Destroy(m_newsSoftShadowSprite); m_newsSoftShadowSprite = null; }
             if (m_newsSoftShadowTex != null) { Destroy(m_newsSoftShadowTex); m_newsSoftShadowTex = null; }
+            if (m_choiceCardSprite != null) { Destroy(m_choiceCardSprite); m_choiceCardSprite = null; }
+            if (m_choiceCardTex != null) { Destroy(m_choiceCardTex); m_choiceCardTex = null; }
+            if (m_choiceBorderSprite != null) { Destroy(m_choiceBorderSprite); m_choiceBorderSprite = null; }
+            if (m_choiceBorderTex != null) { Destroy(m_choiceBorderTex); m_choiceBorderTex = null; }
+            if (m_choiceSheenSprite != null) { Destroy(m_choiceSheenSprite); m_choiceSheenSprite = null; }
+            if (m_choiceSheenTex != null) { Destroy(m_choiceSheenTex); m_choiceSheenTex = null; }
+            if (m_choiceArrowSprite != null) { Destroy(m_choiceArrowSprite); m_choiceArrowSprite = null; }
+            if (m_choiceArrowTex != null) { Destroy(m_choiceArrowTex); m_choiceArrowTex = null; }
+            if (m_choiceVignetteSprite != null) { Destroy(m_choiceVignetteSprite); m_choiceVignetteSprite = null; }
+            if (m_choiceVignetteTex != null) { Destroy(m_choiceVignetteTex); m_choiceVignetteTex = null; }
             if (m_newsPhotoRt != null) { StoryNewspaperPhoto.Release(m_newsPhotoRt); m_newsPhotoRt = null; }
         }
 
@@ -219,10 +253,15 @@ namespace Yurube.Story
             m_bigShowing = false;
             m_smallShowing = false;
             m_choiceShowing = false;
+            IsChoiceActive = false;
             if (m_newsPanel != null) m_newsPanel.gameObject.SetActive(false);
             if (m_newsGroup != null) m_newsGroup.alpha = 0f;
             if (m_bigPanel != null) m_bigPanel.gameObject.SetActive(false);
             if (m_bigGroup != null) m_bigGroup.alpha = 0f;
+            if (m_choiceBackdrop != null) m_choiceBackdrop.SetActive(false);
+            if (m_choiceBackdropGroup != null) m_choiceBackdropGroup.alpha = 0f;
+            if (m_choiceRoot != null) m_choiceRoot.gameObject.SetActive(false);
+            if (m_choiceGroup != null) m_choiceGroup.alpha = 0f;
             if (m_smallPanel != null) m_smallPanel.gameObject.SetActive(false);
             if (m_gaugeHintPanel != null) m_gaugeHintPanel.gameObject.SetActive(false);
             if (m_gaugeHintGroup != null) m_gaugeHintGroup.alpha = 0f;
@@ -553,7 +592,10 @@ namespace Yurube.Story
             var bandImg = panelGo.GetComponent<Image>();
             bandImg.sprite = CreateBandGradientSprite(m_bandTopGradRatio);
             bandImg.type = Image.Type.Simple;
-            bandImg.color = m_bandColor;
+            // 明るい背景でも白文字が埋もれないよう、帯の不透明度を最低 0.78 以上に保つ
+            var bandCol = m_bandColor;
+            bandCol.a = Mathf.Max(0.78f, bandCol.a);
+            bandImg.color = bandCol;
             bandImg.raycastTarget = false;
 
             m_bigPanel = panel;
@@ -665,15 +707,157 @@ namespace Yurube.Story
             return Mathf.Max(200f, 1920f - (sideMargin + portraitOffset) - sideMargin);
         }
 
+        void EnsureChoiceSprites()
+        {
+            if (m_choiceCardSprite != null) return;
+
+            // 9スライス用の端正な角丸カード（極端な楕円にならない控えめな角丸 r=10px）
+            const int size = 64;
+            const float radius = 10f;
+            const float borderPx = 2.2f;
+            const float aa = 1.25f;
+
+            m_choiceCardTex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                name = "StoryChoiceCard"
+            };
+            m_choiceBorderTex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                name = "StoryChoiceBorder"
+            };
+            var cardPx = new Color[size * size];
+            var borderPxArr = new Color[size * size];
+            float half = size * 0.5f;
+            float innerHalf = half - radius - 1f;
+            for (int y = 0; y < size; y++)
+            {
+                float py = y + 0.5f - half;
+                for (int x = 0; x < size; x++)
+                {
+                    float px = x + 0.5f - half;
+                    float dx = Mathf.Max(Mathf.Abs(px) - innerHalf, 0f);
+                    float dy = Mathf.Max(Mathf.Abs(py) - innerHalf, 0f);
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy) - radius;
+                    float fillA = Mathf.Clamp01(0.5f - dist / aa);
+                    float innerA = Mathf.Clamp01(0.5f - (dist + borderPx) / aa);
+                    float ringA = Mathf.Clamp01(fillA - innerA);
+                    int idx = y * size + x;
+                    cardPx[idx] = new Color(1f, 1f, 1f, fillA);
+                    borderPxArr[idx] = new Color(1f, 1f, 1f, ringA);
+                }
+            }
+            m_choiceCardTex.SetPixels(cardPx);
+            m_choiceCardTex.Apply();
+            m_choiceBorderTex.SetPixels(borderPxArr);
+            m_choiceBorderTex.Apply();
+
+            var sliceBorder = new Vector4(16f, 16f, 16f, 16f);
+            m_choiceCardSprite = Sprite.Create(m_choiceCardTex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, sliceBorder);
+            m_choiceBorderSprite = Sprite.Create(m_choiceBorderTex, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, sliceBorder);
+
+            // 左から右へやわらかく抜けるハイライト帯（選択中のカード内側に重ねる）
+            const int sheenW = 128;
+            m_choiceSheenTex = new Texture2D(sheenW, 2, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                name = "StoryChoiceSheen"
+            };
+            var sheenPx = new Color[sheenW * 2];
+            for (int x = 0; x < sheenW; x++)
+            {
+                float u = x / (float)(sheenW - 1);
+                float a = Mathf.Pow(1f - u, 1.65f);
+                var c = new Color(1f, 1f, 1f, a);
+                sheenPx[x] = c;
+                sheenPx[sheenW + x] = c;
+            }
+            m_choiceSheenTex.SetPixels(sheenPx);
+            m_choiceSheenTex.Apply();
+            m_choiceSheenSprite = Sprite.Create(m_choiceSheenTex, new Rect(0f, 0f, sheenW, 2), new Vector2(0.5f, 0.5f), 100f);
+
+            // フォント依存（豆腐文字化け）をなくすプロシージャル右向き矢尻カーソル
+            const int arrowS = 40;
+            m_choiceArrowTex = new Texture2D(arrowS, arrowS, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                name = "StoryChoiceArrow"
+            };
+            var arrowPx = new Color[arrowS * arrowS];
+            for (int y = 0; y < arrowS; y++)
+            {
+                float v = (y + 0.5f) / arrowS * 2f - 1f; // -1..+1
+                float av = Mathf.Abs(v);
+                for (int x = 0; x < arrowS; x++)
+                {
+                    float u = (x + 0.5f) / arrowS; // 0..1
+                    // 右向きシャープな矢尻（左側にくぼみを持たせた現代的なポインタ形状）
+                    float rightEdge = 0.88f - av * 0.72f;
+                    float leftEdge = 0.22f - av * 0.14f;
+                    float aRight = Mathf.Clamp01((rightEdge - u) * 24f);
+                    float aLeft = Mathf.Clamp01((u - leftEdge) * 24f);
+                    float aY = Mathf.Clamp01((0.82f - av) * 24f);
+                    arrowPx[y * arrowS + x] = new Color(1f, 1f, 1f, aRight * aLeft * aY);
+                }
+            }
+            m_choiceArrowTex.SetPixels(arrowPx);
+            m_choiceArrowTex.Apply();
+            m_choiceArrowSprite = Sprite.Create(m_choiceArrowTex, new Rect(0f, 0f, arrowS, arrowS), new Vector2(0.5f, 0.5f), 100f);
+
+            // 選択肢表示中に背景を柔らかく落とすビネット暗幕テクスチャ
+            const int vigS = 128;
+            m_choiceVignetteTex = new Texture2D(vigS, vigS, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                name = "StoryChoiceVignette"
+            };
+            var vigPx = new Color[vigS * vigS];
+            for (int y = 0; y < vigS; y++)
+            {
+                float ny = (y + 0.5f) / vigS * 2f - 1f;
+                for (int x = 0; x < vigS; x++)
+                {
+                    float nx = (x + 0.5f) / vigS * 2f - 1f;
+                    float r = Mathf.Sqrt(nx * nx * 0.78f + ny * ny * 0.92f);
+                    float edge = Mathf.SmoothStep(0.18f, 1.15f, r);
+                    // 中央も薄く落として選択肢の視認性を高め、周辺はしっかり暗める
+                    float a = Mathf.Lerp(0.32f, 0.68f, edge);
+                    vigPx[y * vigS + x] = new Color(0.02f, 0.02f, 0.05f, a);
+                }
+            }
+            m_choiceVignetteTex.SetPixels(vigPx);
+            m_choiceVignetteTex.Apply();
+            m_choiceVignetteSprite = Sprite.Create(m_choiceVignetteTex, new Rect(0f, 0f, vigS, vigS), new Vector2(0.5f, 0.5f), 100f);
+        }
+
         void BuildChoice()
         {
+            EnsureChoiceSprites();
+            var backdrop = ToyKit.UIImage("ChoiceBackdrop", m_root, Color.white, m_choiceVignetteSprite);
+            ToyKit.Stretch(backdrop);
+            var backdropImg = backdrop.GetComponent<Image>();
+            backdropImg.type = Image.Type.Simple;
+            backdropImg.raycastTarget = false;
+            m_choiceBackdrop = backdrop.gameObject;
+            m_choiceBackdropGroup = m_choiceBackdrop.AddComponent<CanvasGroup>();
+            m_choiceBackdropGroup.blocksRaycasts = false;
+            m_choiceBackdropGroup.interactable = false;
+            m_choiceBackdropGroup.alpha = 0f;
+            m_choiceBackdrop.SetActive(false);
+
             float bandH = 1080f * m_bandHeightRatio;
             var root = new GameObject("Choice", typeof(RectTransform)).GetComponent<RectTransform>();
             root.SetParent(m_root, false);
             root.anchorMin = root.anchorMax = new Vector2(0.5f, 0f);
             root.pivot = new Vector2(0.5f, 0f);
-            root.anchoredPosition = new Vector2(0f, bandH + 74f);
-            root.sizeDelta = new Vector2(940f, 170f);
+            root.anchoredPosition = new Vector2(0f, bandH + 86f);
+            root.sizeDelta = new Vector2(880f, 180f);
             m_choiceRoot = root;
             m_choiceGroup = root.gameObject.AddComponent<CanvasGroup>();
             m_choiceGroup.alpha = 0f;
@@ -682,77 +866,176 @@ namespace Yurube.Story
 
         void EnsureChoiceButtons(int count)
         {
-            const float itemWidth = 940f;
-            const float itemHeight = 78f;
-            const float gap = 14f;
+            EnsureChoiceSprites();
+            const float itemWidth = 880f;
+            const float itemHeight = 80f;
+            const float gap = 16f;
             float totalHeight = count > 0 ? count * itemHeight + (count - 1) * gap : itemHeight;
             m_choiceRoot.sizeDelta = new Vector2(itemWidth, totalHeight);
 
             while (m_choiceButtons.Count < count)
             {
                 int i = m_choiceButtons.Count;
-                var rect = ToyKit.UIRounded("Option" + i, m_choiceRoot, ChoiceNormalBg, 20f);
+                var go = new GameObject("Option" + i, typeof(RectTransform), typeof(CanvasGroup));
+                go.transform.SetParent(m_choiceRoot, false);
+                var rect = (RectTransform)go.transform;
                 rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
                 rect.pivot = new Vector2(0.5f, 1f);
-                rect.GetComponent<Image>().pixelsPerUnitMultiplier = 0.55f;
+                var group = go.GetComponent<CanvasGroup>();
 
-                var outline = rect.gameObject.AddComponent<Outline>();
-                outline.effectColor = Ink;
-                outline.effectDistance = new Vector2(2f, -2f);
+                // ドロップシャドウ
+                var shadowRect = ToyKit.UIImage("Shadow", rect, new Color(0f, 0f, 0f, 0.42f), m_choiceCardSprite);
+                var shadowImg = shadowRect.GetComponent<Image>();
+                shadowImg.type = Image.Type.Sliced;
+                shadowImg.pixelsPerUnitMultiplier = 1f;
+                shadowImg.raycastTarget = false;
+                ToyKit.Stretch(shadowRect);
+                shadowRect.offsetMin = new Vector2(2f, -6f);
+                shadowRect.offsetMax = new Vector2(4f, -2f);
 
-                var arrow = ToyKit.UIText("Arrow", rect, m_font, "▶", 28f, new Color(0.84f, 0.25f, 0.20f, 1f));
-                arrow.fontStyle = FontStyles.Bold;
-                arrow.rectTransform.anchorMin = arrow.rectTransform.anchorMax = new Vector2(0f, 0.5f);
-                arrow.rectTransform.pivot = new Vector2(0f, 0.5f);
-                arrow.rectTransform.anchoredPosition = new Vector2(24f, 0f);
-                arrow.rectTransform.sizeDelta = new Vector2(36f, 44f);
+                // ダークガラス本体
+                var bgRect = ToyKit.UIImage("Bg", rect, ChoiceNormalBg, m_choiceCardSprite);
+                var bgImg = bgRect.GetComponent<Image>();
+                bgImg.type = Image.Type.Sliced;
+                bgImg.pixelsPerUnitMultiplier = 1f;
+                bgImg.raycastTarget = false;
+                ToyKit.Stretch(bgRect);
 
-                var label = ToyKit.UIText("Label", rect, m_font, "", 32f, Ink);
+                // 選択時の柔らかな横グラデーションハイライト
+                var sheenRect = ToyKit.UIImage("Sheen", bgRect, new Color(1f, 0.85f, 0.36f, 0f), m_choiceSheenSprite);
+                var sheenImg = sheenRect.GetComponent<Image>();
+                sheenImg.type = Image.Type.Simple;
+                sheenImg.raycastTarget = false;
+                ToyKit.Stretch(sheenRect);
+                sheenRect.offsetMin = new Vector2(4f, 3f);
+                sheenRect.offsetMax = new Vector2(-4f, -3f);
+
+                // 鮮明な9スライス外枠
+                var borderRect = ToyKit.UIImage("Border", rect, ChoiceNormalBorder, m_choiceBorderSprite);
+                var borderImg = borderRect.GetComponent<Image>();
+                borderImg.type = Image.Type.Sliced;
+                borderImg.pixelsPerUnitMultiplier = 1f;
+                borderImg.raycastTarget = false;
+                ToyKit.Stretch(borderRect);
+
+                // 左側のアクセント縦ライン（話者カラー／選択ハイライト）
+                var accentRect = ToyKit.UIImage("AccentBar", rect, new Color(1f, 1f, 1f, 0.22f));
+                var accentImg = accentRect.GetComponent<Image>();
+                accentImg.raycastTarget = false;
+                accentRect.anchorMin = accentRect.anchorMax = new Vector2(0f, 0.5f);
+                accentRect.pivot = new Vector2(0f, 0.5f);
+                accentRect.anchoredPosition = new Vector2(14f, 0f);
+                accentRect.sizeDelta = new Vector2(6f, 46f);
+
+                // 右向きポインタカーソル（プロシージャル画像で文字化けなし）
+                var arrowRect = ToyKit.UIImage("Arrow", rect, ChoiceSelectedBorder, m_choiceArrowSprite);
+                var arrowImg = arrowRect.GetComponent<Image>();
+                arrowImg.type = Image.Type.Simple;
+                arrowImg.preserveAspect = true;
+                arrowImg.raycastTarget = false;
+                arrowRect.anchorMin = arrowRect.anchorMax = new Vector2(0f, 0.5f);
+                arrowRect.pivot = new Vector2(0.5f, 0.5f);
+                arrowRect.anchoredPosition = new Vector2(44f, 0f);
+                arrowRect.sizeDelta = new Vector2(22f, 22f);
+
+                // 本文（会話帯と同じ白文字＋黒アウトライン＋影）
+                var label = ToyKit.UIText("Label", rect, m_font, "", 32f, ChoiceNormalText);
                 label.alignment = TextAlignmentOptions.Left;
                 label.fontStyle = FontStyles.Bold;
                 label.textWrappingMode = TextWrappingModes.Normal;
                 label.enableAutoSizing = true;
-                label.fontSizeMin = 20f;
+                label.fontSizeMin = 22f;
                 label.fontSizeMax = 32f;
+                label.raycastTarget = false;
+                ApplyBandTextOutline(label);
+                var labelShadow = label.gameObject.AddComponent<Shadow>();
+                labelShadow.effectColor = new Color(0f, 0f, 0f, 0.85f);
+                labelShadow.effectDistance = new Vector2(1.5f, -1.5f);
                 var labelRect = label.rectTransform;
                 labelRect.anchorMin = labelRect.anchorMax = new Vector2(0f, 0.5f);
                 labelRect.pivot = new Vector2(0f, 0.5f);
                 labelRect.anchoredPosition = new Vector2(72f, 0f);
-                labelRect.sizeDelta = new Vector2(itemWidth - 98f, itemHeight - 14f);
+                labelRect.sizeDelta = new Vector2(itemWidth - 168f, itemHeight - 16f);
+
+                // 右端の決定ボタン案内（選択中の行だけ表示）
+                var badge = ToyKit.UIText("SubmitBadge", rect, m_font, "", 22f, new Color(1f, 0.90f, 0.54f, 0.95f));
+                badge.alignment = TextAlignmentOptions.Right;
+                badge.textWrappingMode = TextWrappingModes.NoWrap;
+                badge.raycastTarget = false;
+                ApplyBandTextOutline(badge);
+                var badgeRect = badge.rectTransform;
+                badgeRect.anchorMin = badgeRect.anchorMax = new Vector2(1f, 0.5f);
+                badgeRect.pivot = new Vector2(1f, 0.5f);
+                badgeRect.anchoredPosition = new Vector2(-24f, 0f);
+                badgeRect.sizeDelta = new Vector2(90f, 40f);
+                StoryButtonPrompt.Apply(badge, "{btn:Submit}");
 
                 m_choiceButtons.Add(new ChoiceButton
                 {
                     Rect = rect,
-                    Bg = rect.GetComponent<Image>(),
-                    Outline = outline,
-                    Arrow = arrow,
+                    Group = group,
+                    Shadow = shadowImg,
+                    Bg = bgImg,
+                    Sheen = sheenImg,
+                    Border = borderImg,
+                    AccentBar = accentImg,
+                    Arrow = arrowImg,
+                    ArrowRect = arrowRect,
                     Label = label,
+                    SubmitBadge = badge,
                 });
             }
 
             for (int i = 0; i < m_choiceButtons.Count; i++)
             {
                 bool active = i < count;
-                m_choiceButtons[i].Rect.gameObject.SetActive(active);
+                var btn = m_choiceButtons[i];
+                btn.Rect.gameObject.SetActive(active);
                 if (active)
                 {
-                    m_choiceButtons[i].Rect.anchoredPosition = new Vector2(0f, -i * (itemHeight + gap));
-                    m_choiceButtons[i].Rect.sizeDelta = new Vector2(itemWidth, itemHeight);
+                    btn.BasePos = new Vector2(0f, -i * (itemHeight + gap));
+                    btn.Rect.anchoredPosition = btn.BasePos;
+                    btn.Rect.sizeDelta = new Vector2(itemWidth, itemHeight);
+                    btn.Rect.localScale = Vector3.one;
+                    btn.Group.alpha = 1f;
+                    btn.Focus = 0f;
                 }
             }
         }
 
-        void UpdateChoiceVisuals(int selectedIndex, int count)
+        void UpdateChoiceVisuals(int selectedIndex, int count, float dt = 1f, float time = 0f)
         {
+            Color sheenTint = Color.Lerp(m_choiceAccentColor, ChoiceSelectedBorder, 0.45f);
+            float blend = dt >= 0.99f ? 1f : 1f - Mathf.Exp(-18f * Mathf.Max(0f, dt));
             for (int i = 0; i < count && i < m_choiceButtons.Count; i++)
             {
                 bool selected = i == selectedIndex;
                 var btn = m_choiceButtons[i];
-                btn.Bg.color = selected ? ChoiceSelectedBg : ChoiceNormalBg;
-                btn.Outline.effectColor = selected ? ChoiceSelectedOutline : Ink;
-                btn.Outline.effectDistance = selected ? new Vector2(4f, -4f) : new Vector2(2f, -2f);
-                btn.Rect.localScale = selected ? Vector3.one * 1.03f : Vector3.one;
-                btn.Arrow.gameObject.SetActive(selected);
+                btn.Focus = Mathf.Lerp(btn.Focus, selected ? 1f : 0f, blend);
+                float f = btn.Focus;
+
+                btn.Bg.color = Color.Lerp(ChoiceNormalBg, ChoiceSelectedBg, f);
+                btn.Border.color = Color.Lerp(ChoiceNormalBorder, ChoiceSelectedBorder, f);
+                btn.Sheen.color = new Color(sheenTint.r, sheenTint.g, sheenTint.b, 0.24f * f);
+                btn.AccentBar.color = Color.Lerp(new Color(1f, 1f, 1f, 0.22f), m_choiceAccentColor, f);
+                btn.AccentBar.rectTransform.sizeDelta = new Vector2(Mathf.Lerp(4f, 7f, f), Mathf.Lerp(38f, 52f, f));
+                btn.Label.color = Color.Lerp(ChoiceNormalText, ChoiceSelectedText, f);
+
+                float slideX = 10f * f;
+                btn.Rect.anchoredPosition = btn.BasePos + new Vector2(slideX, 0f);
+                btn.Rect.localScale = Vector3.one * Mathf.Lerp(1f, 1.025f, f);
+
+                if (btn.Arrow != null)
+                {
+                    btn.Arrow.enabled = f > 0.05f;
+                    float pulse = selected ? Mathf.Sin(time * 6.5f) * 3.5f : 0f;
+                    btn.ArrowRect.anchoredPosition = new Vector2(40f + 4f * f + pulse, 0f);
+                    btn.Arrow.color = new Color(ChoiceSelectedBorder.r, ChoiceSelectedBorder.g, ChoiceSelectedBorder.b, f);
+                }
+                if (btn.SubmitBadge != null)
+                {
+                    btn.SubmitBadge.gameObject.SetActive(selected);
+                }
             }
         }
 
@@ -1175,7 +1458,7 @@ namespace Yurube.Story
             captionBg.pivot = new Vector2(0f, 0f);
             captionBg.anchoredPosition = new Vector2(10f, 10f);
             var capHlg = captionBg.gameObject.AddComponent<HorizontalLayoutGroup>();
-            capHlg.padding = new RectOffset(12, 12, 5, 5);
+            capHlg.padding = new RectOffset(14, 14, 6, 6);
             capHlg.childAlignment = TextAnchor.MiddleLeft;
             capHlg.childControlWidth = true;
             capHlg.childControlHeight = true;
@@ -1187,7 +1470,7 @@ namespace Yurube.Story
             m_newsCaptionBg = captionBg.gameObject;
             m_newsCaptionBgGroup = m_newsCaptionBg.AddComponent<CanvasGroup>();
 
-            m_newsCaption = ToyKit.UIText("Caption", captionBg, m_font, "", 20f, new Color(0.97f, 0.94f, 0.86f, 1f));
+            m_newsCaption = ToyKit.UIText("Caption", captionBg, m_font, "", 22f, new Color(0.97f, 0.94f, 0.86f, 1f));
             m_newsCaption.alignment = TextAlignmentOptions.Left;
             m_newsCaption.textWrappingMode = TextWrappingModes.Normal;
             m_newsCaption.enableAutoSizing = false;
@@ -1513,26 +1796,41 @@ namespace Yurube.Story
             bool gaugeWasSuppressed = SpecialGaugeHUD.Suppressed;
             SpecialGaugeHUD.Suppressed = true;
 
-            m_bigPanel.gameObject.SetActive(true);
-            m_smallPanel.gameObject.SetActive(false);
-            UpdateHint(HintText);
-            m_hintGroup.gameObject.SetActive(true);
-            m_hintGroup.alpha = 0f;
             // フェードインの前に最初の行を入れておく（空の帯が一瞬出ないように）
             var first = FirstLine(lines);
-            if (first != null) PrepareLine(chapter, first, true);
-            yield return FadeBandAndHint(0f, 1f, m_bandFadeSeconds);
+            bool firstSilent = first != null && first.autoAdvanceSeconds > 0f;
+            bool firstDeferred = firstSilent || (first != null && first.fadeTransition && onBeforeLine != null);
+            if (first != null && !firstDeferred)
+            {
+                m_bigPanel.gameObject.SetActive(true);
+                m_smallPanel.gameObject.SetActive(false);
+                UpdateHint(HintText);
+                m_hintGroup.gameObject.SetActive(true);
+                m_hintGroup.alpha = 0f;
+                PrepareLine(chapter, first, true);
+                yield return FadeBandAndHint(0f, 1f, m_bandFadeSeconds);
+            }
+            else
+            {
+                m_smallPanel.gameObject.SetActive(false);
+                UpdateHint(HintText);
+                SetBigVisible(false);
+            }
 
             IList<StoryLine> currentLines = lines;
             int index = 0;
-            bool firstPrepared = first != null;
-            StoryLine lastDialogueLine = first;
+            bool firstPrepared = first != null && !firstDeferred;
+            StoryLine lastDialogueLine = firstSilent ? null : first;
             while (currentLines != null && index < currentLines.Count)
             {
                 var line = currentLines[index];
                 if (line == null) { index++; continue; }
                 if (line.HasChoice)
                 {
+                    if (m_bigPanel != null && (!m_bigPanel.gameObject.activeSelf || m_bigGroup.alpha < 0.99f))
+                    {
+                        SetBigVisible(true);
+                    }
                     if (m_skipped)
                     {
                         // Bスキップは選択肢の手前で止める。スキップされた直前の台詞が画面に出た状態にする
@@ -1562,7 +1860,8 @@ namespace Yurube.Story
                     continue;
                 }
 
-                lastDialogueLine = line;
+                bool isSilentCut = line.autoAdvanceSeconds > 0f;
+                if (!isSilentCut) lastDialogueLine = line;
                 if (m_skipped) { index++; continue; }
 
                 if (onBeforeLine != null)
@@ -1576,24 +1875,76 @@ namespace Yurube.Story
                     }
                 }
 
+                if (isSilentCut)
+                {
+                    yield return ShowSilentCut(line, index, onLine);
+                    firstPrepared = false;
+                    index++;
+                    continue;
+                }
+
+                if (!firstPrepared && m_bigPanel != null && (!m_bigPanel.gameObject.activeSelf || m_bigGroup.alpha < 0.99f))
+                {
+                    m_bigPanel.gameObject.SetActive(true);
+                    m_hintGroup.gameObject.SetActive(true);
+                    m_bigGroup.alpha = 0f;
+                    m_hintGroup.alpha = 0f;
+                    PrepareLine(chapter, line, true);
+                    firstPrepared = true;
+                    yield return FadeBandAndHint(0f, 1f, m_bandFadeSeconds);
+                }
+
                 yield return ShowLine(chapter, line, big: true, index, onLine, firstPrepared);
                 firstPrepared = false;
                 index++;
             }
 
+            if (m_choiceBackdrop != null)
+            {
+                m_choiceBackdropGroup.alpha = 0f;
+                m_choiceBackdrop.SetActive(false);
+            }
             if (m_choiceRoot != null)
             {
                 m_choiceGroup.alpha = 0f;
                 m_choiceRoot.gameObject.SetActive(false);
             }
             m_choiceShowing = false;
+            IsChoiceActive = false;
             UpdateHint(HintText);
-            yield return FadeBandAndHint(m_bigGroup.alpha, 0f, m_bandFadeSeconds);
+            if (m_bigPanel != null && m_bigPanel.gameObject.activeSelf && m_bigGroup.alpha > 0.01f)
+            {
+                yield return FadeBandAndHint(m_bigGroup.alpha, 0f, m_bandFadeSeconds);
+            }
             m_hintGroup.alpha = 0f;
             m_hintGroup.gameObject.SetActive(false);
             m_bigPanel.gameObject.SetActive(false);
             m_bigShowing = false;
             SpecialGaugeHUD.Suppressed = gaugeWasSuppressed;
+        }
+
+        // テキスト枠を隠した無言カット（autoAdvanceSeconds > 0）：指定秒数後に自動進行する
+        IEnumerator ShowSilentCut(StoryLine line, int index, Action<int, StoryLine> onLine)
+        {
+            SetBigVisible(false);
+            StoryLineStarted?.Invoke(line);
+            LineStarted?.Invoke(line.speaker);
+            if (onLine != null) onLine(index, line);
+            if (!string.IsNullOrEmpty(line.eventId)) StoryData.PlayEvent(line.eventId);
+
+            float elapsed = 0f;
+            float duration = Mathf.Max(0.05f, line.autoAdvanceSeconds);
+            while (elapsed < duration)
+            {
+                if (SkipPressed())
+                {
+                    m_skipped = true;
+                    DialogueSkipped?.Invoke();
+                    yield break;
+                }
+                elapsed += Time.unscaledDeltaTime;
+                yield return null;
+            }
         }
 
         // 会話中の場面転換などで、会話帯とヒントを一時的に隠す／戻す
@@ -1695,33 +2046,82 @@ namespace Yurube.Story
 
             int count = choice.options.Count;
             EnsureChoiceButtons(count);
+            string choiceSpeakerId = !string.IsNullOrEmpty(choice.speaker)
+                ? choice.speaker
+                : (chapter != null && !string.IsNullOrEmpty(chapter.playerCharacter) ? chapter.playerCharacter : "akadaru");
+            string choiceSpeakerName = StoryData.SpeakerName(chapter, choiceSpeakerId);
+            m_choiceAccentColor = string.IsNullOrEmpty(choiceSpeakerName)
+                ? ChoiceAccentFallback
+                : StorySettings.ResolveSpeakerColorStatic(choiceSpeakerName);
+
             for (int i = 0; i < count; i++)
             {
                 var opt = choice.options[i];
                 m_choiceButtons[i].Label.text = opt != null && !string.IsNullOrEmpty(opt.text) ? opt.text : "";
+                if (m_choiceButtons[i].SubmitBadge != null)
+                    StoryButtonPrompt.Apply(m_choiceButtons[i].SubmitBadge, "{btn:Submit}");
             }
 
             int selected = 0;
-            UpdateChoiceVisuals(selected, count);
+            UpdateChoiceVisuals(selected, count, 1f, 0f);
             UpdateHint(ChoiceHintText);
 
-            m_choiceShowing = true;
-            m_choiceRoot.gameObject.SetActive(true);
-            yield return FadeGroup(m_choiceGroup, 0f, 1f, 0.12f);
+            // 選択肢表示中は背景に薄い暗幕（ビネット）をかけ、下部会話帯を一時非表示にして選択肢へ視線を集中させる
+            bool restoredBigBand = m_bigPanel != null && m_bigPanel.gameObject.activeSelf;
+            if (m_bigPanel != null) m_bigPanel.gameObject.SetActive(false);
+            if (m_choiceBackdrop != null)
+            {
+                m_choiceBackdrop.SetActive(true);
+                m_choiceBackdropGroup.alpha = 0f;
+            }
+            if (m_hintGroup != null)
+            {
+                m_hintGroup.gameObject.SetActive(true);
+                m_hintGroup.alpha = 1f;
+            }
 
+            m_choiceShowing = true;
+            IsChoiceActive = true;
+            m_choiceRoot.gameObject.SetActive(true);
+            m_choiceGroup.alpha = 1f;
+
+            // 各選択肢を下からふわっと時差スライドインさせる（背景ビネットも同時に立ち上げる）
+            const float enterDur = 0.20f;
+            const float stagger = 0.045f;
+            float totalEnter = enterDur + stagger * Mathf.Max(0, count - 1);
+            for (float e = 0f; e < totalEnter; e += Time.unscaledDeltaTime)
+            {
+                if (m_choiceBackdropGroup != null)
+                    m_choiceBackdropGroup.alpha = Mathf.Clamp01(e / 0.16f);
+                for (int i = 0; i < count; i++)
+                {
+                    float u = Mathf.Clamp01((e - i * stagger) / enterDur);
+                    float ease = 1f - Mathf.Pow(1f - u, 3f);
+                    var btn = m_choiceButtons[i];
+                    btn.Group.alpha = ease;
+                    float slideX = i == selected ? 10f : 0f;
+                    btn.Rect.anchoredPosition = btn.BasePos + new Vector2(slideX, -18f * (1f - ease));
+                }
+                yield return null;
+            }
+            if (m_choiceBackdropGroup != null) m_choiceBackdropGroup.alpha = 1f;
+            for (int i = 0; i < count; i++) m_choiceButtons[i].Group.alpha = 1f;
+
+            float choiceTime = 0f;
             while (true)
             {
+                float dt = Time.unscaledDeltaTime;
+                choiceTime += dt;
+
                 // B（スキップ）を押しても選択肢は閉じない・飛ばさない
                 if (MenuInput.Up())
                 {
                     selected = (selected - 1 + count) % count;
-                    UpdateChoiceVisuals(selected, count);
                     MenuSounds.Cursor();
                 }
                 else if (MenuInput.Down())
                 {
                     selected = (selected + 1) % count;
-                    UpdateChoiceVisuals(selected, count);
                     MenuSounds.Cursor();
                 }
 
@@ -1743,10 +2143,11 @@ namespace Yurube.Story
                     if (hover >= 0 && hover != selected)
                     {
                         selected = hover;
-                        UpdateChoiceVisuals(selected, count);
                         MenuSounds.Cursor();
                     }
                 }
+
+                UpdateChoiceVisuals(selected, count, dt, choiceTime);
 
                 bool submitKey = InputFree && MenuInput.Submit();
                 bool clickOption = click && hover >= 0;
@@ -1759,9 +2160,37 @@ namespace Yurube.Story
                 yield return null;
             }
 
-            yield return FadeGroup(m_choiceGroup, 1f, 0f, 0.1f);
+            // 決定フィードバック：選んだ行だけ軽く弾ませ、他行と背景ビネットを引かせてから閉じる
+            const float confirmDur = 0.16f;
+            for (float t = 0f; t < confirmDur; t += Time.unscaledDeltaTime)
+            {
+                float u = Mathf.Clamp01(t / confirmDur);
+                if (m_choiceBackdropGroup != null)
+                    m_choiceBackdropGroup.alpha = Mathf.Lerp(1f, 0f, u);
+                for (int i = 0; i < count; i++)
+                {
+                    var btn = m_choiceButtons[i];
+                    if (i == selected)
+                    {
+                        float pop = 1.025f + Mathf.Sin(u * Mathf.PI) * 0.03f;
+                        btn.Rect.localScale = Vector3.one * pop;
+                        btn.Sheen.color = new Color(1f, 0.94f, 0.68f, Mathf.Lerp(0.45f, 0.18f, u));
+                        btn.Group.alpha = Mathf.Lerp(1f, 0f, Mathf.Clamp01((u - 0.45f) / 0.55f));
+                    }
+                    else
+                    {
+                        btn.Group.alpha = Mathf.Lerp(1f, 0f, Mathf.Clamp01(u * 2.2f));
+                    }
+                }
+                yield return null;
+            }
+
+            if (m_choiceBackdropGroup != null) m_choiceBackdropGroup.alpha = 0f;
+            if (m_choiceBackdrop != null) m_choiceBackdrop.SetActive(false);
+            m_choiceGroup.alpha = 0f;
             m_choiceRoot.gameObject.SetActive(false);
             m_choiceShowing = false;
+            IsChoiceActive = false;
             UpdateHint(HintText);
 
             var chosen = choice.options[selected];
@@ -1773,13 +2202,27 @@ namespace Yurube.Story
             onChoice?.Invoke(result);
             ChoiceSelected?.Invoke(result);
 
+            bool hasFollowUp = !string.IsNullOrEmpty(chosenText) || (chosen != null && chosen.reaction != null && chosen.reaction.Count > 0);
+            if (m_bigPanel != null && (hasFollowUp || restoredBigBand))
+            {
+                m_bigPanel.gameObject.SetActive(true);
+                m_bigGroup.alpha = 1f;
+            }
+
             // 選んだ選択肢を操作キャラ（または指定話者）の台詞として表示してから、反応を再生する
             string speakerId = !string.IsNullOrEmpty(choice.speaker)
                 ? choice.speaker
                 : (chapter != null && !string.IsNullOrEmpty(chapter.playerCharacter) ? chapter.playerCharacter : "akadaru");
             if (!string.IsNullOrEmpty(chosenText))
             {
-                var selfLine = new StoryLine { speaker = speakerId, text = chosenText };
+                var selfLine = new StoryLine
+                {
+                    speaker = speakerId,
+                    shot = choice.shot,
+                    expression = choice.expression,
+                    lookTarget = choice.lookTarget,
+                    text = chosenText
+                };
                 yield return ShowLine(chapter, selfLine, big: true);
                 if (m_skipped) yield break;
             }
@@ -1924,8 +2367,8 @@ namespace Yurube.Story
             m_gaugeHintPanel.anchoredPosition = new Vector2(clampedX, barPos.y + barSize.y + 16f);
         }
 
-        // 勝者名を大きく出す短い勝利演出
-        public IEnumerator PlayVictoryBanner(string winnerName, Color accentColor, float seconds = 1.6f)
+        // 勝者名を大きく出す短い勝利演出（keepVisibleAtEnd=true のときは呼び出し側で暗転後に消す）
+        public IEnumerator PlayVictoryBanner(string winnerName, Color accentColor, float seconds = 1.6f, bool keepVisibleAtEnd = false)
         {
             Build();
             m_victoryMain.text = string.IsNullOrEmpty(winnerName) ? "勝利！" : $"{winnerName} 勝利！";
@@ -1949,7 +2392,17 @@ namespace Yurube.Story
             m_victoryPanel.localScale = Vector3.one;
 
             yield return new WaitForSecondsRealtime(Mathf.Max(0.3f, seconds));
-            yield return FadeGroup(m_victoryGroup, 1f, 0f, 0.22f);
+            if (!keepVisibleAtEnd)
+            {
+                yield return FadeOutVictoryBanner(0.22f);
+            }
+        }
+
+        // 勝利バナーだけを滑らかに消す（裏側を暗転で覆った後に呼ぶことで通常画面のチラつきを防ぐ）
+        public IEnumerator FadeOutVictoryBanner(float duration = 0.22f)
+        {
+            if (m_victoryPanel == null || !m_victoryPanel.gameObject.activeSelf) yield break;
+            yield return FadeGroup(m_victoryGroup, m_victoryGroup.alpha, 0f, Mathf.Max(0.05f, duration));
             m_victoryPanel.gameObject.SetActive(false);
         }
 
@@ -3303,7 +3756,8 @@ namespace Yurube.Story
             target.enableAutoSizing = false;
             target.fontSize = fontSize;
             StoryButtonPrompt.AttachSpriteAsset(target);
-            float measureWidth = Mathf.Max(20f, width - 8f);
+            // アウトライン幅・カーニング差で TMP 実描画が3行目へ溢れてクリップされるのを防ぐため安全マージンを取る
+            float measureWidth = Mathf.Max(20f, width - 48f);
 
             string normalized = raw.Replace("\\n", "\n").Replace("\r\n", "\n").TrimEnd('\n', '\r');
             string[] paragraphs = normalized.Split('\n');

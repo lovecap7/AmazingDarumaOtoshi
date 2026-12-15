@@ -108,16 +108,35 @@ namespace Yurube.Story
             Fader.FadeInDuration = 0.22f;
         }
 
-        // メニュー復帰のフェードイン完了後に通常遷移のフェード設定（SceneFadeStyle）へ戻す
-        public static void RestoreDefaultFadeAfterLoad()
+        // 通常遷移のフェード設定（SceneFadeStyle）へ即座に戻す（OnDestroy など GameObject 生成不可の場面でも安全）
+        public static void RestoreDefaultFadeImmediate()
         {
-            var go = new GameObject("StoryFadeRestorer");
-            Object.DontDestroyOnLoad(go);
-            var host = go.AddComponent<CoroutineHost>();
-            host.StartCoroutine(RestoreFadeRoutine(go));
+            Fader.FadeColor = SceneFadeStyle.FadeColor;
+            Fader.FadeOutDuration = SceneFadeStyle.FadeOut;
+            Fader.FadeInDuration = SceneFadeStyle.FadeIn;
         }
 
-        static IEnumerator RestoreFadeRoutine(GameObject hostGo)
+        // メニュー復帰のフェードイン完了後に通常遷移のフェード設定（SceneFadeStyle）へ戻す。
+        // 新規 GameObject を作ると OnDestroy 経由などでシーン終了エラーになるため、既存の Fader 上で待機する。
+        public static void RestoreDefaultFadeAfterLoad()
+        {
+            if (!Application.isPlaying)
+            {
+                RestoreDefaultFadeImmediate();
+                return;
+            }
+            var fader = Object.FindAnyObjectByType<Fader>();
+            if (fader != null && fader.isActiveAndEnabled)
+            {
+                fader.StartCoroutine(RestoreFadeRoutine());
+            }
+            else
+            {
+                RestoreDefaultFadeImmediate();
+            }
+        }
+
+        static IEnumerator RestoreFadeRoutine()
         {
             yield return null;
             float timeout = 5.0f;
@@ -126,10 +145,7 @@ namespace Yurube.Story
                 timeout -= Time.unscaledDeltaTime;
                 yield return null;
             }
-            Fader.FadeColor = SceneFadeStyle.FadeColor;
-            Fader.FadeOutDuration = SceneFadeStyle.FadeOut;
-            Fader.FadeInDuration = SceneFadeStyle.FadeIn;
-            if (hostGo != null) Object.Destroy(hostGo);
+            RestoreDefaultFadeImmediate();
         }
 
         static MatchSetup.MatchMode ParseMode(StoryRules rules)

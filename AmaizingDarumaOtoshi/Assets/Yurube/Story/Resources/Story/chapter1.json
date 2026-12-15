@@ -100,7 +100,7 @@
     { "speaker": "kidaru", "lookTarget": "akadaru", "text": "かべ、ですか？" },
     { "speaker": "midaru", "text": "去年の大会で、いわだるは\n準決勝の『壁』に砕けて敗退しています。\n会場図面にそんな壁はなかった、という記録もあります" },
     { "speaker": "aodaru", "text": "……誰かが、置いた" },
-    { "speaker": "iwadaru", "text": "ガハハ！ 来たな、七転の主将！ 噂は聞いてるぞ！" },
+    { "speaker": "iwadaru", "lookTarget": "akadaru", "text": "ガハハ！ 来たな、七転の主将！ 噂は聞いてるぞ！" },
     { "speaker": "akadaru", "text": "噂？" },
     { "speaker": "iwadaru", "text": "8年前の事故で消えた親父の仇討ちに、\nこの大会に出てるんだろうが！" },
     { "speaker": "akadaru", "text": "……なんだと" },
@@ -110,6 +110,7 @@
       "choice": {
         "id": "ch1_taunt",
         "speaker": "akadaru",
+        "lookTarget": "iwadaru",
         "options": [
           {
             "text": "……うるさい。黙って勝負しろ",
