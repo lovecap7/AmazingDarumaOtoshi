@@ -9,7 +9,8 @@ namespace Yurube
     //  2. 端で止まり、スティックで向きを狙ってハンマー(または必殺技)ボタンで発射。反対側のステージ端まで高速で突っ切る
     //  3. 突っ切っている間に触れた敵は、ハンマーで殴られたときと同じく最下段を1段落とされる(首だけなら脱落)。1回の突進で同じ敵には1回だけ
     //  4. 効果時間のあいだは、端から何度でも突進できる。効果時間中は無敵(体を物理から外して動かす)
-    // ステージ端 = 同じ高さの足場が切れる所・壁の手前。CPU は端に着いたら一番近い敵の方へ自動で撃つ
+    // ステージ端 = その向きで、同じ高さの足場がある一番遠い所。移動・突進は地形(壁・段差・穴)をすべて貫通して一直線に進む(2026-12-17)
+    // CPU は端に着いたら一番近い敵の方へ自動で撃つ
     // 動きと当たり判定はホストだけ(ネット対戦のクライアントはカットインと線だけ)
     [RequireComponent(typeof(DarumaCharacter))]
     public class DarumaotoshiSpecial : MonoBehaviour, ISpecialAbility, INetSpecial
@@ -20,15 +21,15 @@ namespace Yurube
         [Tooltip("効果時間(秒)。この間、端から何度でも突進できる")]
         [SerializeField] float m_duration = 6.0f;
         [Tooltip("最初に一番近い端へ移動する速さ(m/秒)")]
-        [SerializeField] float m_toEdgeSpeed = 25.0f;
+        [SerializeField] float m_toEdgeSpeed = 50.0f;   // 2026-12-17 25 → 50(2倍)
         [Tooltip("突進の速さ(m/秒)")]
-        [SerializeField] float m_dashSpeed = 30.0f;
+        [SerializeField] float m_dashSpeed = 60.0f;     // 2026-12-17 30 → 60(2倍)
         [Tooltip("突進の当たり判定の半径(m。体の中心から)")]
-        [SerializeField] float m_hitRadius = 1.0f;
+        [SerializeField] float m_hitRadius = 1.8f;      // 2026-12-17 1.0 → 1.8
         [Tooltip("足場の端から残す幅(m)")]
         [SerializeField] float m_edgeMargin = 0.6f;
         [Tooltip("CPU: 端に着いてから撃つまでの時間(秒)")]
-        [SerializeField] float m_cpuAimDelay = 0.35f;
+        [SerializeField] float m_cpuAimDelay = 0.1f;    // 2026-12-17 0.35 → 0.1
         [SerializeField] Color m_color = new Color(0.97f, 0.82f, 0.24f);
         [Tooltip("発動・命中をConsoleに出す(テスト用)")]
         [SerializeField] bool m_logSpecial = true;
@@ -38,8 +39,8 @@ namespace Yurube
         const int kNetActivate = 0;
         const float kStep = 0.3f;          // 端を探すときの刻み(m)
         const float kMaxDistance = 80.0f;  // 端を探す最大の距離(m)
-        const float kStepUp = 0.6f;        // これより高い段差は壁とみなす(m)
-        const float kStepDown = 1.2f;      // これより低い所は足場が切れたとみなす(m)
+        const float kStepUp = 0.6f;        // 同じ高さの足場とみなす上の幅(m)
+        const float kStepDown = 1.2f;      // 同じ高さの足場とみなす下の幅(m)
         const float kMinDash = 1.5f;       // これより短い突進は撃てない(外向きに狙ったとき)
         const float kVerticalRange = 2.5f; // 上下にこれ以上離れた敵には当たらない(m)
         const int kSearchDirections = 24;
@@ -60,6 +61,8 @@ namespace Yurube
         readonly List<Vector3> m_path = new List<Vector3>();
         readonly List<Vector3> m_aimPath = new List<Vector3>();
         int m_pathIndex;
+        // 人: 移動中・突進中に押された発射ボタン(端に着いたらすぐ撃つ。2026-12-17)
+        bool m_fireBuffered;
         readonly HashSet<DarumaCharacter> m_hitThisDash = new HashSet<DarumaCharacter>();
 
         public bool IsActive => m_state != State.Idle;
@@ -93,12 +96,14 @@ namespace Yurube
             switch (m_state)
             {
                 case State.ToEdge:
+                    BufferFire();
                     if (MoveAlongPath(m_toEdgeSpeed * dt, false)) BeginAim();
                     break;
                 case State.Aim:
                     UpdateAim(dt);
                     break;
                 case State.Dash:
+                    BufferFire();
                     if (MoveAlongPath(m_dashSpeed * dt, true))
                     {
                         if (Time.time >= m_endTime) Finish();
@@ -106,6 +111,19 @@ namespace Yurube
                     }
                     break;
             }
+        }
+
+        // 人: 移動中・突進中に発射ボタンが押されたら覚えておく(端に着いた瞬間に撃てるように。止まって押し直す間をなくす)
+        void BufferFire()
+        {
+            if (IsCpu()) return;
+            var source = m_character.CommandSource;
+            if (source != null)
+            {
+                DarumaCommand cmd = source.ReadCommand();
+                if (cmd.Sweep || cmd.Shot) m_fireBuffered = true;
+            }
+            if (SpecialInput.WasPressed(m_character)) m_fireBuffered = true;
         }
 
         bool IsLocalHuman()
@@ -150,6 +168,7 @@ namespace Yurube
             m_character.SetInvincible(m_duration + 1.0f);
             m_pathIndex = 0;
             m_dashCount = 0;
+            m_fireBuffered = false;
             m_state = State.ToEdge;
             Vector3 last = m_path[m_path.Count - 1];
             Vector3 inward = ground - last;
@@ -186,6 +205,9 @@ namespace Yurube
 
         void BeginAim()
         {
+            // スティックを倒していないとき(と CPU の撃ち直し)の向き: ここから一番長く走れる向き(2026-12-17。
+            // 発動した所と端の位置から求めると、端の近くで発動したときに外向きになり、撃てなくなることがあった)
+            if (!SpecialNet.IsClient) m_inward = LongestDirection(m_character.transform.position, m_inward);
             m_state = State.Aim;
             m_aimTime = 0.0f;
             m_hitThisDash.Clear();
@@ -222,6 +244,7 @@ namespace Yurube
                     fire = cmd.Sweep || cmd.Shot;
                 }
                 if (SpecialInput.WasPressed(m_character)) fire = true;
+                if (m_fireBuffered) fire = true;   // 突進中に押してあった
             }
 
             Vector3 start = m_character.transform.position;
@@ -231,9 +254,10 @@ namespace Yurube
             FaceTo(dir);
 
             if (!fire) return;
+            m_fireBuffered = false;
             if (length < kMinDash)
             {
-                // 外向きに狙ったときは撃てない。CPU は内側へ撃ち直す
+                // 外向きに狙ったときは撃てない(押してあったボタンも捨てる)。CPU は内側へ撃ち直す
                 if (!cpu) return;
                 TraceToEdge(start, m_inward, m_aimPath);
                 if (PathLength(m_aimPath) < kMinDash) return;
@@ -404,6 +428,25 @@ namespace Yurube
         // ステージ端を探す
         //========================================
 
+        // start から一番長く走れる向き(どの向きにも走れなければ fallback)
+        Vector3 LongestDirection(Vector3 start, Vector3 fallback)
+        {
+            var tmp = new List<Vector3>();
+            float best = kMinDash;
+            Vector3 bestDir = fallback;
+            for (int i = 0; i < kSearchDirections; i++)
+            {
+                float a = 2.0f * Mathf.PI * i / kSearchDirections;
+                Vector3 dir = new Vector3(Mathf.Cos(a), 0.0f, Mathf.Sin(a));
+                TraceToEdge(start, dir, tmp);
+                float len = PathLength(tmp);
+                if (len <= best) continue;
+                best = len;
+                bestDir = dir;
+            }
+            return bestDir;
+        }
+
         // 一番近い端までの道筋
         bool FindNearestEdge(Vector3 start, List<Vector3> path)
         {
@@ -424,7 +467,9 @@ namespace Yurube
             return path.Count > 0;
         }
 
-        // start から dir へ、足場が切れる(または壁の)手前まで進んだ道筋。path[0] = start
+        // start から dir へ、まっすぐ反対側のステージ端まで進む道筋。path[0] = start、path[1] = 行き先
+        // 地形はすべて貫通する(2026-12-17): 壁・段差・穴があっても止まらず、その向きで
+        // 「start と同じ高さの足場」がある一番遠い所(端から m_edgeMargin 残す)まで、高さを変えずに一直線に進む
         void TraceToEdge(Vector3 start, Vector3 dir, List<Vector3> path)
         {
             path.Clear();
@@ -432,18 +477,46 @@ namespace Yurube
             dir.y = 0.0f;
             if (dir.sqrMagnitude < 0.0001f) return;
             dir.Normalize();
-            Vector3 p = start;
+            // まず、真下と進む向きの少し先に足場がある所を、手前から順に集める
+            s_candidates.Clear();
             int steps = Mathf.CeilToInt(kMaxDistance / kStep);
-            for (int i = 0; i < steps; i++)
+            for (int i = 1; i <= steps; i++)
             {
-                Vector3 next = p + dir * kStep;
-                if (!GroundNear(next, p.y, out float y)) break;
-                // 端から少し残す(その先に足場がなければ、ここで止まる)
-                if (!GroundNear(next + dir * m_edgeMargin, y, out _)) break;
-                if (HitsWall(p, dir, kStep + m_edgeMargin)) break;
-                p = new Vector3(next.x, y, next.z);
-                path.Add(p);
+                Vector3 next = start + dir * (kStep * i);
+                if (!GroundNear(next, start.y, out float y)) continue;
+                if (!GroundNear(next + dir * m_edgeMargin, start.y, out _)) continue;
+                s_candidates.Add(new Vector3(next.x, y, next.z));
             }
+            // 遠い方から、立っても安全な所(まわりにも足場があり、体が壁・地形に重ならない)を探す
+            // (必殺技が終わって体が物理に戻ったとき、足場のふちから落ちたり、壁の中から押し出されたりしないように)
+            for (int i = s_candidates.Count - 1; i >= 0; i--)
+            {
+                if (!IsSafeSpot(s_candidates[i], start.y)) continue;
+                path.Add(s_candidates[i]);
+                return;
+            }
+        }
+
+        static readonly List<Vector3> s_candidates = new List<Vector3>();
+        static readonly Collider[] s_overlaps = new Collider[16];
+        const float kBodyHeight = 1.2f;   // 重なりを調べる体の高さ(m)
+
+        // pos に立っても安全か: まわり(m_edgeMargin)の8方向にも同じ高さの足場があり、体が壁・地形に重ならない
+        bool IsSafeSpot(Vector3 pos, float refY)
+        {
+            for (int k = 0; k < 8; k++)
+            {
+                float a = k * Mathf.PI * 0.25f;
+                Vector3 around = pos + new Vector3(Mathf.Cos(a), 0.0f, Mathf.Sin(a)) * m_edgeMargin;
+                if (!GroundNear(around, refY, out _)) return false;
+            }
+            float r = DarumaCharacter.kBodyRadius;
+            Vector3 bottom = pos + Vector3.up * (r + 0.05f);
+            Vector3 top = pos + Vector3.up * Mathf.Max(r + 0.05f, kBodyHeight - r);
+            int count = Physics.OverlapCapsuleNonAlloc(bottom, top, r, s_overlaps, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+                if (!IsIgnored(s_overlaps[i])) return false;
+            return true;
         }
 
         static float PathLength(List<Vector3> path)
@@ -469,16 +542,6 @@ namespace Yurube
             if (best - refY > kStepUp) return false;   // 高い段差 = 壁
             y = best;
             return true;
-        }
-
-        // 足もとより上の高さで、前に壁(動かない物)があるか
-        bool HitsWall(Vector3 p, Vector3 dir, float distance)
-        {
-            Vector3 origin = p + Vector3.up * (kStepUp + 0.3f);
-            int count = Physics.RaycastNonAlloc(origin, dir, s_hits, distance, ~0, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < count; i++)
-                if (!IsIgnored(s_hits[i].collider)) return true;
-            return false;
         }
 
         bool FindGround(Vector3 pos, float depth, out Vector3 ground)
