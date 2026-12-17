@@ -177,6 +177,8 @@ public class MatchVfxSettings : ScriptableObject
     public bool hebidaruHeroCutIn = true;
     [Tooltip("反転毒沼のカットインの最後に、画面を左右反転させる")]
     public bool hebidaruFlipScreen = true;
+    [Tooltip("だるまおとしの必殺技「だるま疾走」で、新しいカットインを使う。オフで前のカットイン")]
+    public bool darumaotoshiHeroCutIn = true;
     [Tooltip("技名の文字（筆文字。Font/YujiSyuku-Regular）")]
     public Font cutInFont;
     [Tooltip("技名が1文字ずつ出る間隔（秒）")]
@@ -213,6 +215,12 @@ public class MatchVfxSettings : ScriptableObject
     public bool midaruStartGhost = true;
     [Tooltip("分身の明るさ（0〜1）")]
     [Range(0f, 1f)] public float midaruGhostAlpha = 0.7f;
+
+    [Header("10-2. だるまおとしの必殺技「だるま疾走」の試合中の演出（色はプレイヤーの色）")]
+    [Tooltip("必殺技の間、足元の光の輪・狙っている間の光・突進中の残像と光の筋・当たったときの衝撃を出す")]
+    public bool darumaotoshiDashVfx = true;
+    [Tooltip("もとの突進の跡（黄色い帯）と狙いの線を隠して、新しい光の帯・光の道（流れる矢印）にする（当たり判定・動きは変わらない）")]
+    public bool darumaotoshiRecolor = true;
 
     [Header("11. 撃墜の爆発（ふつうの撃墜。即死の大爆発よりひかえめ）")]
     [Tooltip("撃墜した場所で爆発させる（カメラが寄らない撃墜でも、どこでやられたか分かるように）。即死の大爆発が出るときは出さない")]

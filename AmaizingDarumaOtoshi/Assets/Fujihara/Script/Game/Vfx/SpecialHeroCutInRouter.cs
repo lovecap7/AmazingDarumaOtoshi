@@ -9,8 +9,9 @@ public static class SpecialHeroCutInRouter
     {
         Yurube.SpecialCutIn.Override = (name, character) =>
             AkadaruHeroCutIn.TryShow(name, character) || AodaruHeroCutIn.TryShow(name, character)
-            || MidaruHeroCutIn.TryShow(name, character) || KidaruHeroCutIn.TryShow(name, character);
+            || MidaruHeroCutIn.TryShow(name, character) || KidaruHeroCutIn.TryShow(name, character)
+            || DarumaotoshiHeroCutIn.TryShow(name, character);
         Yurube.SpecialCutIn.OverridePlaying = () => AkadaruHeroCutIn.IsPlaying || AodaruHeroCutIn.IsPlaying
-            || MidaruHeroCutIn.IsPlaying || KidaruHeroCutIn.IsPlaying;
+            || MidaruHeroCutIn.IsPlaying || KidaruHeroCutIn.IsPlaying || DarumaotoshiHeroCutIn.IsPlaying;
     }
 }
