@@ -57,6 +57,12 @@ public partial class KoBurstVfx : MonoBehaviour
             if (!fall) StartFly(c, s, canStop);
             return;
         }
+        // 墨と筆：キャラはこの直後に消されるので、いま見た目を写し取る（KoBurstVfx.Ink.cs）。奈落に落ちたときは出さない
+        if (s.koBurstStyle == MatchVfxSettings.KoBurstStyle.墨と筆)
+        {
+            if (!fall && !ReferenceEquals(KillExplosionVfx.LastBigKill, c)) StartInk(c, s);
+            return;
+        }
         Vector3 at =(fall ? c.EliminationPosition : c.transform.position) + Vector3.up * 0.7f;
         StartCoroutine(Burst(c, at));
     }

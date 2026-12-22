@@ -174,7 +174,9 @@ public partial class KoBurstVfx
         float hitH = 2f * hitDepth * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);   // そこでの画面の高さ（m）
 
         var shaker = cam.GetComponent<Nakagawa.CameraShake>();
-        if (shaker != null && s.koBurstShake > 0f) shaker.Shake(new Nakagawa.CameraShake.ShakeSettings(s.koBurstShake * 0.5f, 0.25f));
+        if (shaker != null && s.koBurstShake > 0f) shaker.Shake(new Nakagawa.CameraShake.ShakeSettings(s.koBurstShake * 0.8f, 0.3f));
+        // 漫画のインパクトのコマ（一瞬まっ黒 → 白黒反転。KoBurstVfx.Ink.cs）
+        AddImpactOnly(start, pc);
 
         Vector3 flat = dir;
         flat.y = 0f;
@@ -253,6 +255,10 @@ public partial class KoBurstVfx
             tr.shadowCastingMode = ShadowCastingMode.Off;
             tr.receiveShadows = false;
         }
+        var inkOuter = TrailLine("KoFlyInkOuter", VfxKit.Mat(TrailBrush()), 3065);
+        var inkMid = TrailLine("KoFlyInkMid", VfxKit.Mat(TrailBrush()), 3066);
+        var inkCore = TrailLine("KoFlyInkCore", VfxKit.AddMat(VfxKit.Beam, s.glowIntensity * 1.6f), 3067);
+        var inkPath = new List<Vector3> { start };
         Vector3 axis = Random.onUnitSphere;
         float puff = 0f;
         bool exited = false;
@@ -264,6 +270,16 @@ public partial class KoBurstVfx
             flyTime += dt;
             body.transform.position += vel * dt;
             body.transform.Rotate(axis, s.koFlySpin * dt, Space.World);
+            // 筆跡：通った道をなぞる（頭の所が太い）
+            inkPath.Add(body.transform.position);
+            float inkW = bodySize * 2.2f;
+            SetTrail(inkOuter, inkPath, inkW * 1.25f, new Color(0.03f, 0.02f, 0.03f, 0.95f));
+            SetTrail(inkMid, inkPath, inkW, new Color(pc.r, pc.g, pc.b, 1f));
+            SetTrail(inkCore, inkPath, inkW * 0.3f, Color.Lerp(pc, Color.white, 0.6f));
+            // 体のまわりに火花（後ろへ散る）
+            for (int i = 0; i < 5; i++)
+                VfxKit.Emit(m_spark, body.transform.position + Random.insideUnitSphere * bodySize * 0.4f, -vel * Random.Range(0.05f, 0.2f) + Random.insideUnitSphere * 3f,
+                    Random.Range(0.1f, 0.22f) * bodySize, Random.Range(0.15f, 0.35f), i % 2 == 0 ? hot : pc);
             if (trailMat != null) SetKoColors(trailMat, pc, s, 1f, flyTime);
 
             // やられた瞬間の演出の続き（すぐ消える）
@@ -319,7 +335,28 @@ public partial class KoBurstVfx
         float depth = Mathf.Max(2f, Mathf.Abs(vp.z));
         CleanupFlyer(body, baked);
         if (trailMat != null) Destroy(trailMat);
+        StartCoroutine(FadeInk(inkOuter, inkMid, inkCore, inkPath, bodySize * 2.2f, pc));
         yield return Blast(cam, edge, depth, sd, pc, s, seed);
+    }
+
+    // 飛び終わった筆跡：少し残してから、細くなって消える
+    IEnumerator FadeInk(LineRenderer outer, LineRenderer mid, LineRenderer core, List<Vector3> path, float width, Color pc)
+    {
+        const float hold = 0.25f, fade = 0.5f;
+        var light = Color.Lerp(pc, Color.white, 0.6f);
+        for (float t = 0f; t < hold + fade; t += Time.unscaledDeltaTime)
+        {
+            float a = 1f - Mathf.Clamp01((t - hold) / fade);
+            float thin = Mathf.Lerp(1f, 0.35f, Mathf.Clamp01(t / (hold + fade)));
+            if (path.Count >= 2)
+            {
+                SetTrail(outer, path, width * 1.25f * thin, new Color(0.03f, 0.02f, 0.03f, 0.95f * a));
+                SetTrail(mid, path, width * thin, new Color(pc.r, pc.g, pc.b, a));
+                SetTrail(core, path, width * 0.3f * thin, new Color(light.r, light.g, light.b, a));
+            }
+            yield return null;
+        }
+        foreach (var lr in new[] { outer, mid, core }) { Destroy(lr.sharedMaterial); Destroy(lr.gameObject); }
     }
 
     // やられた瞬間の演出（トゲトゲ・白い光・集中線）を、経過時間 t に合わせる

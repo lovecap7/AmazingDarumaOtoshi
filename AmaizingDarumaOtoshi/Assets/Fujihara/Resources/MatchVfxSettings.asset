@@ -99,6 +99,7 @@ MonoBehaviour:
   iwadaruHeroCutIn: 1
   hebidaruHeroCutIn: 1
   hebidaruFlipScreen: 1
+  darumaotoshiHeroCutIn: 1
   cutInFont: {fileID: 12800000, guid: 45737137357463648abe8a3f0f100e51, type: 3}
   cutInLetterInterval: 0.17
   cutInLetterSe: {fileID: 0}
@@ -117,9 +118,12 @@ MonoBehaviour:
   midaruHideOriginal: 1
   midaruStartGhost: 1
   midaruGhostAlpha: 0.7
+  darumaotoshiDashVfx: 1
+  darumaotoshiRecolor: 1
   koBurst: 1
   koBurstOnFall: 0
   koBurstStyle: 5
+  koInkImpactFrames: 1
   koFlyFreezeTime: 0.2
   koFlyDim: 0.55
   koFlySpeed: 38

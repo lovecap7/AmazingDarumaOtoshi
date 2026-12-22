@@ -29,8 +29,11 @@ public class DarumaotoshiDashVfx : MonoBehaviour
         public bool built;
         public Color color, core;
         public float age, flameAcc, boltTimer, snapTimer, chevronPhase;
-        public Transform ring, endRing, startGlow;
-        public Material ringMat, endMat, startMat;
+        public Transform ring, ring2, pillar, endRing, startGlow;
+        public Material ringMat, ring2Mat, pillarMat, endMat, startMat;
+        public bool wasDashing;
+        public LineRenderer burnGlow, burnCore;          // 今の突進で地面に焼きつけている光の線
+        public readonly List<Vector3> burnPts = new List<Vector3>();
         public LineRenderer[] bolts;
         public LineRenderer aimGlow, aimCore, trailGlow, trailCore;
         public Transform[] chevrons;
@@ -54,6 +57,9 @@ public class DarumaotoshiDashVfx : MonoBehaviour
     readonly Dictionary<Yurube.DarumaotoshiSpecial, Runner> m_runners = new Dictionary<Yurube.DarumaotoshiSpecial, Runner>();
     readonly List<Yurube.DarumaotoshiSpecial> m_dead = new List<Yurube.DarumaotoshiSpecial>();
     readonly List<Hit> m_hits = new List<Hit>();
+    // 突進のあとに地面に残る光の線（少しずつ消える）・突進の始まりと終わりの衝撃
+    class Burn { public LineRenderer glow, core; public float age; public Color color, coreColor; }
+    readonly List<Burn> m_burns = new List<Burn>();
     ParticleSystem m_sparks, m_streaks, m_flames;
     Material m_bodyMat, m_glowMat, m_coreMat;
     MaterialPropertyBlock m_block;
@@ -90,6 +96,63 @@ public class DarumaotoshiDashVfx : MonoBehaviour
 
         for (int i = m_hits.Count - 1; i >= 0; i--)
             if (!StepHit(m_hits[i])) { DestroyHit(m_hits[i]); m_hits.RemoveAt(i); }
+        for (int i = m_burns.Count - 1; i >= 0; i--)
+        {
+            var b = m_burns[i];
+            b.age += Dt;
+            float k = b.age / 1.3f;
+            if (k >= 1f || b.glow == null) { if (b.glow != null) Destroy(b.glow.gameObject); if (b.core != null) Destroy(b.core.gameObject); m_burns.RemoveAt(i); continue; }
+            float flick = 0.85f + 0.15f * Mathf.Sin(b.age * 40f);
+            b.glow.widthMultiplier = 1.6f * (1f - k * 0.5f) * flick;
+            b.core.widthMultiplier = 0.35f * (1f - k * 0.5f);
+            SetColor(b.glow, b.color, 0.8f * (1f - k));
+            SetColor(b.core, b.coreColor, 1f - k);
+        }
+    }
+
+    // 突進の始まり・終わりの衝撃（足元の閃光・広がる輪・火花・カメラの揺れ）
+    void DashBurst(Runner r, Vector3 feet, float power)
+    {
+        var h = new Hit { at = feet + Vector3.up * 0.4f, color = r.color, core = r.core };
+        h.flash = FlatQuad("DarumaotoshiDashFlash", VfxKit.SoftDot, 3f, out h.flashMat);
+        h.ring = FlatQuad("DarumaotoshiDashRing", VfxKit.Ring, 2.8f, out h.ringMat);
+        m_hits.Add(h);
+        int n = Mathf.RoundToInt(80 * power);
+        for (int i = 0; i < n; i++)
+        {
+            var d = new Vector3(Random.Range(-1f, 1f), 0f, Random.Range(-1f, 1f)).normalized;
+            VfxKit.Emit(m_sparks, feet + Vector3.up * 0.1f, d * Random.Range(4f, 12f) + Vector3.up * Random.Range(1f, 5f), Random.Range(0.06f, 0.13f), Random.Range(0.2f, 0.45f),
+                Random.value < 0.5f ? r.color : r.core);
+        }
+        Shake(0.3f * power, 0.18f);
+    }
+
+    void StartBurn(Runner r)
+    {
+        EndBurn(r);
+        r.burnPts.Clear();
+        r.burnGlow = Line("DarumaotoshiBurn", m_glowMat, 2, true);
+        r.burnCore = Line("DarumaotoshiBurnCore", m_coreMat, 2, true);
+        r.burnGlow.widthMultiplier = 1.6f; r.burnCore.widthMultiplier = 0.35f;
+        SetColor(r.burnGlow, r.color, 0.8f);
+        SetColor(r.burnCore, r.core, 1f);
+    }
+
+    // 焼きつけ終わった線は、少しずつ消える線として残す
+    void EndBurn(Runner r)
+    {
+        if (r.burnGlow == null) return;
+        if (r.burnPts.Count >= 2) m_burns.Add(new Burn { glow = r.burnGlow, core = r.burnCore, color = r.color, coreColor = r.core });
+        else { Destroy(r.burnGlow.gameObject); Destroy(r.burnCore.gameObject); }
+        r.burnGlow = r.burnCore = null;
+        r.burnPts.Clear();
+    }
+
+    static void Shake(float amount, float time)
+    {
+        var cam = Camera.main;
+        var shaker = cam != null ? cam.GetComponent<Nakagawa.CameraShake>() : null;
+        if (shaker != null) shaker.Shake(new Nakagawa.CameraShake.ShakeSettings(amount, time));
     }
 
     void EnsureParts()
@@ -118,6 +181,8 @@ public class DarumaotoshiDashVfx : MonoBehaviour
         r.core = Color.Lerp(r.color, Color.white, 0.6f);
         r.age = 0f;
         r.ring = FlatQuad("DarumaotoshiRing", VfxKit.Ring, 2.8f, out r.ringMat);
+        r.ring2 = FlatQuad("DarumaotoshiRing2", VfxKit.Ring, 2.4f, out r.ring2Mat);
+        r.pillar = FlatQuad("DarumaotoshiPillar", VfxKit.Pillar, 2.4f, out r.pillarMat);
         r.endRing = FlatQuad("DarumaotoshiAimEnd", VfxKit.Ring, 3f, out r.endMat);
         r.startGlow = FlatQuad("DarumaotoshiAimStart", VfxKit.SoftDot, 2.4f, out r.startMat);
         r.bolts = new LineRenderer[Bolts];
@@ -165,15 +230,32 @@ public class DarumaotoshiDashVfx : MonoBehaviour
 
         // ---- オーラ：体の形の光（内側・外側の2重、ゆらゆら） ----
         float wob = 1f + 0.04f * Mathf.Sin(r.age * 29f) + 0.03f * Mathf.Sin(r.age * 47f);
-        DrawBody(r, center, 1.1f * wob, new Color(r.color.r, r.color.g, r.color.b, 0.32f * appear));
-        DrawBody(r, center, 1.28f * wob, new Color(r.color.r, r.color.g, r.color.b, 0.14f * appear * (0.8f + 0.2f * Mathf.Sin(r.age * 61f))));
+        DrawBody(r, center, 1.15f * wob, new Color(r.color.r, r.color.g, r.color.b, 0.55f * appear));
+        DrawBody(r, center, 1.45f * wob, new Color(r.color.r, r.color.g, r.color.b, 0.3f * appear * (0.8f + 0.2f * Mathf.Sin(r.age * 61f))));
+        DrawBody(r, center, 1.9f * wob, new Color(r.color.r, r.color.g, r.color.b, 0.15f * appear * (0.7f + 0.3f * Mathf.Sin(r.age * 37f))));
+
+        // 体を包む光の柱（下から上へ、ゆらゆら）
+        var cam = Camera.main;
+        float ph = height * 4.5f;
+        r.pillar.position = feet + Vector3.up * ph * 0.45f;
+        if (cam != null)
+        {
+            Vector3 to = cam.transform.position - r.pillar.position; to.y = 0f;
+            if (to.sqrMagnitude > 1e-4f) r.pillar.rotation = Quaternion.LookRotation(-to.normalized, Vector3.up);
+        }
+        r.pillar.localScale = new Vector3(3.2f * (0.9f + 0.1f * Mathf.Sin(r.age * 33f)), ph, 1f) * appear;
+        r.pillarMat.color = new Color(r.color.r, r.color.g, r.color.b, (dashing ? 0.55f : 0.85f) * (0.85f + 0.15f * Mathf.Sin(r.age * 47f)));
 
         // 足元の光の輪
         float pulse = 1f + 0.08f * Mathf.Sin(r.age * (aiming ? 22f : 12f));
         r.ring.position = feet + Vector3.up * 0.06f;
         r.ring.rotation = Quaternion.Euler(90f, r.age * (dashing ? 600f : 200f), 0f);
-        r.ring.localScale = Vector3.one * (aiming ? 2.6f : 2.1f) * pulse * appear;
-        r.ringMat.color = new Color(r.color.r, r.color.g, r.color.b, 0.8f);
+        r.ring.localScale = Vector3.one * (aiming ? 5f : 4f) * pulse * appear;
+        r.ringMat.color = new Color(r.color.r, r.color.g, r.color.b, 0.9f);
+        r.ring2.position = feet + Vector3.up * 0.07f;
+        r.ring2.rotation = Quaternion.Euler(90f, -r.age * (dashing ? 800f : 320f), 0f);
+        r.ring2.localScale = Vector3.one * (aiming ? 3.2f : 2.6f) * (2f - pulse) * appear;
+        r.ring2Mat.color = new Color(r.core.r, r.core.g, r.core.b, 0.85f);
 
         // 体のまわりの稲妻
         r.boltTimer -= dt;
@@ -214,25 +296,41 @@ public class DarumaotoshiDashVfx : MonoBehaviour
         }
         if (!aimShown) HideAim(r);
 
+        // ---- 突進の始まり・終わり：衝撃の輪・火花・カメラの揺れ。突進中は地面に光の線を焼きつける ----
+        if (dashing && !r.wasDashing) { DashBurst(r, feet, 1f); StartBurn(r); }
+        if (!dashing && r.wasDashing) { DashBurst(r, feet, 0.7f); EndBurn(r); }
+        r.wasDashing = dashing;
+        if (dashing && r.burnGlow != null)
+        {
+            var gp = new Vector3(feet.x, feet.y + 0.05f, feet.z);
+            if (r.burnPts.Count == 0 || (r.burnPts[r.burnPts.Count - 1] - gp).sqrMagnitude > 0.09f) r.burnPts.Add(gp);
+            if (r.burnPts.Count >= 2)
+            {
+                r.burnGlow.positionCount = r.burnCore.positionCount = r.burnPts.Count;
+                for (int i = 0; i < r.burnPts.Count; i++) { r.burnGlow.SetPosition(i, r.burnPts[i]); r.burnCore.SetPosition(i, r.burnPts[i]); }
+                r.burnGlow.enabled = r.burnCore.enabled = true;
+            }
+        }
+
         // ---- 突進中：光の帯・体の形の残像 ----
         UpdateTrail(r, center + Vector3.up * -height * 0.1f, dashing, dt);
         UpdateSnapshots(r, center, dashing, dt);
 
         if (dt <= 0f) return;
         // 下から立ちのぼる炎のような光（走っている間は後ろへなびく）
-        r.flameAcc += dt * (dashing ? 170f : 110f);
+        r.flameAcc += dt * (dashing ? 300f : 220f);
         Vector3 back = dashing ? -fwd * 7f : Vector3.zero;
         while (r.flameAcc >= 1f)
         {
             r.flameAcc -= 1f;
             var dir = new Vector3(Random.Range(-1f, 1f), 0f, Random.Range(-1f, 1f)).normalized;
-            VfxKit.Emit(m_flames, feet + dir * Random.Range(0.3f, 0.65f) + Vector3.up * Random.Range(0f, height * 0.8f),
-                Vector3.up * Random.Range(3f, 6.5f) + back + dir * 0.4f, Random.Range(0.08f, 0.16f), Random.Range(0.18f, 0.34f),
+            VfxKit.Emit(m_flames, feet + dir * Random.Range(0.3f, 0.9f) + Vector3.up * Random.Range(0f, height * 0.8f),
+                Vector3.up * Random.Range(5f, 11f) + back + dir * 0.8f, Random.Range(0.16f, 0.32f), Random.Range(0.22f, 0.45f),
                 Random.value < 0.6f ? r.color : r.core);
             if (dashing && Random.value < 0.6f)
             {
                 Vector3 side = Vector3.Cross(Vector3.up, fwd) * Random.Range(-0.8f, 0.8f);
-                VfxKit.Emit(m_streaks, feet + side + Vector3.up * Random.Range(0.1f, height), -fwd * Random.Range(18f, 30f), Random.Range(0.05f, 0.1f), Random.Range(0.1f, 0.18f),
+                VfxKit.Emit(m_streaks, feet + side * 1.4f + Vector3.up * Random.Range(0.1f, height * 1.3f), -fwd * Random.Range(22f, 38f), Random.Range(0.07f, 0.14f), Random.Range(0.12f, 0.22f),
                     Random.value < 0.5f ? r.color : r.core);
                 VfxKit.Emit(m_sparks, feet + side * 0.5f + Vector3.up * 0.05f, -fwd * Random.Range(2f, 5f) + Vector3.up * Random.Range(1f, 3f) + Random.insideUnitSphere,
                     Random.Range(0.04f, 0.08f), Random.Range(0.15f, 0.35f), Random.value < 0.5f ? r.color : r.core);
@@ -278,8 +376,8 @@ public class DarumaotoshiDashVfx : MonoBehaviour
             if (i > 0) length += Vector3.Distance(r.aimPts[i - 1], r.aimPts[i]);
         }
         r.aimGlow.enabled = r.aimCore.enabled = true;
-        r.aimGlow.widthMultiplier = 0.75f;
-        r.aimCore.widthMultiplier = 0.14f;
+        r.aimGlow.widthMultiplier = 1.3f * (0.9f + 0.1f * Mathf.Sin(r.age * 30f));
+        r.aimCore.widthMultiplier = 0.26f;
         r.aimGlow.startColor = new Color(c.r, c.g, c.b, 0.75f * blink);
         r.aimGlow.endColor = new Color(c.r, c.g, c.b, 0.2f * blink);
         r.aimCore.startColor = new Color(core.r, core.g, core.b, 1f * blink);
@@ -297,7 +395,7 @@ public class DarumaotoshiDashVfx : MonoBehaviour
             PointOnPath(r.aimPts, n, f * length, out var pos, out var dir);
             q.position = pos + Vector3.up * 0.06f;
             q.rotation = Quaternion.Euler(90f, Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg, 0f);
-            q.localScale = Vector3.one * 0.85f;
+            q.localScale = Vector3.one * 1.4f;
             float fade = Mathf.Sin(f * Mathf.PI);
             r.chevronMats[i].color = new Color(core.r, core.g, core.b, 0.95f * fade * blink);
         }
@@ -307,7 +405,7 @@ public class DarumaotoshiDashVfx : MonoBehaviour
         r.endRing.gameObject.SetActive(true);
         r.endRing.position = end + Vector3.up * 0.07f;
         r.endRing.rotation = Quaternion.Euler(90f, -r.age * 240f, 0f);
-        r.endRing.localScale = Vector3.one * (1.5f + 0.25f * Mathf.Sin(r.age * 14f));
+        r.endRing.localScale = Vector3.one * (2.4f + 0.4f * Mathf.Sin(r.age * 14f));
         r.endMat.color = new Color(c.r, c.g, c.b, 0.9f * blink);
         r.startGlow.gameObject.SetActive(true);
         r.startGlow.position = r.aimPts[0] + Vector3.up * 0.05f;
@@ -362,8 +460,8 @@ public class DarumaotoshiDashVfx : MonoBehaviour
             r.trailGlow.SetPosition(i, p);
             r.trailCore.SetPosition(i, p);
         }
-        r.trailGlow.widthMultiplier = 1.2f;
-        r.trailCore.widthMultiplier = 0.3f;
+        r.trailGlow.widthMultiplier = 2.6f;
+        r.trailCore.widthMultiplier = 0.6f;
         var c = r.color; c.a = 0f; var c2 = r.color; c2.a = 0.8f;
         r.trailGlow.startColor = c; r.trailGlow.endColor = c2;
         var w = r.core; w.a = 0f; var w2 = r.core; w2.a = 1f;
@@ -409,6 +507,10 @@ public class DarumaotoshiDashVfx : MonoBehaviour
         if (!r.built) return;
         r.built = false;
         Destroy(r.ring.gameObject); Destroy(r.ringMat);
+        Destroy(r.ring2.gameObject); Destroy(r.ring2Mat);
+        Destroy(r.pillar.gameObject); Destroy(r.pillarMat);
+        EndBurn(r);
+        r.wasDashing = false;
         Destroy(r.endRing.gameObject); Destroy(r.endMat);
         Destroy(r.startGlow.gameObject); Destroy(r.startMat);
         foreach (var lr in r.bolts) if (lr != null) Destroy(lr.gameObject);
@@ -436,9 +538,10 @@ public class DarumaotoshiDashVfx : MonoBehaviour
             h.ring = FlatQuad("DarumaotoshiHitRing", VfxKit.Ring, 2.8f, out h.ringMat);
             m_hits.Add(h);
             EnsureParts();
-            for (int i = 0; i < 60; i++)
-                VfxKit.Emit(m_sparks, h.at, Random.onUnitSphere * Random.Range(3f, 10f) + Vector3.up * 2f, Random.Range(0.05f, 0.12f), Random.Range(0.2f, 0.45f),
+            for (int i = 0; i < 140; i++)
+                VfxKit.Emit(m_sparks, h.at, Random.onUnitSphere * Random.Range(4f, 14f) + Vector3.up * 2f, Random.Range(0.07f, 0.16f), Random.Range(0.25f, 0.55f),
                     Random.value < 0.5f ? h.color : h.core);
+            Shake(0.5f, 0.25f);
             return;
         }
     }
@@ -452,12 +555,12 @@ public class DarumaotoshiDashVfx : MonoBehaviour
         float f = Mathf.Clamp01(1f - h.age / 0.2f);
         h.flash.position = h.at + Vector3.up * 0.2f;
         if (cam != null) h.flash.rotation = cam.transform.rotation;
-        h.flash.localScale = Vector3.one * Mathf.Lerp(1.2f, 3f, 1f - f);
+        h.flash.localScale = Vector3.one * Mathf.Lerp(2f, 5.5f, 1f - f);
         h.flashMat.color = new Color(h.core.r, h.core.g, h.core.b, 0.95f * f);
         float ease = 1f - (1f - t) * (1f - t);
         h.ring.position = new Vector3(h.at.x, h.at.y - 0.15f, h.at.z);
         h.ring.rotation = Quaternion.Euler(90f, 0f, 0f);
-        h.ring.localScale = Vector3.one * Mathf.Lerp(0.5f, 4.5f, ease);
+        h.ring.localScale = Vector3.one * Mathf.Lerp(0.5f, 8f, ease);
         h.ringMat.color = new Color(h.color.r, h.color.g, h.color.b, 0.95f * (1f - t));
         return true;
     }
