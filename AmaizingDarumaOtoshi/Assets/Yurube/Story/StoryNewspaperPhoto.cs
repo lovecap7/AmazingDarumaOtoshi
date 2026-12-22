@@ -401,44 +401,45 @@ namespace Yurube.Story
             floor.GetComponent<Renderer>().sharedMaterial = bgMat;
 
             // 手前中央やや左寄り（+X側）：静かに前を見据えるあつだる（真顔テクスチャ適用）
-            SpawnVisualCharacter("akadaru", root, new Vector3(0.32f, 0f, 0.14f), -10f, 3,
+            SpawnVisualCharacter("akadaru", root, new Vector3(0.20f, 0f, 0.22f), -8f, 3,
                 Nakahira.TumikiColor.Red, new Color(0.85f, 0.22f, 0.18f), owned, out var akaHead);
             ApplySeriousAkadaruTexture(akaHead, owned);
-            if (akaHead != null) akaHead.localRotation = Quaternion.Euler(2f, 4f, 0f);
+            if (akaHead != null) akaHead.localRotation = Quaternion.Euler(0f, 3f, 0f);
 
-            // 背後（奥側）：同校対決を戦い抜いた仲間3人（あつだると顔が重ならない左右バランス）
-            SpawnVisualCharacter("aodaru", root, new Vector3(-0.48f, 0f, -0.98f), 10f, 3,
+            // 背後（奥側）：同校対決を戦い抜いた仲間3人（左右見切れなし・顔が重ならない均等な構図）
+            SpawnVisualCharacter("aodaru", root, new Vector3(-0.56f, 0f, -0.94f), 10f, 3,
                 Nakahira.TumikiColor.Blue, new Color(0.20f, 0.42f, 0.85f), owned, out var aoHead);
-            if (aoHead != null) aoHead.localRotation = Quaternion.Euler(2f, -4f, 0f);
+            if (aoHead != null) aoHead.localRotation = Quaternion.Euler(1f, -4f, 0f);
 
-            SpawnVisualCharacter("midaru", root, new Vector3(-1.32f, 0f, -0.68f), 18f, 2,
+            SpawnVisualCharacter("midaru", root, new Vector3(-1.34f, 0f, -0.58f), 16f, 2,
                 Nakahira.TumikiColor.Green, new Color(0.28f, 0.62f, 0.32f), owned, out var miHead);
-            if (miHead != null) miHead.localRotation = Quaternion.Euler(2f, -8f, 0f);
+            if (miHead != null) miHead.localRotation = Quaternion.Euler(1f, -6f, 0f);
 
-            SpawnVisualCharacter("kidaru", root, new Vector3(1.42f, 0f, -0.78f), -18f, 2,
+            SpawnVisualCharacter("kidaru", root, new Vector3(1.18f, 0f, -0.74f), -15f, 2,
                 Nakahira.TumikiColor.Yellow, new Color(0.95f, 0.78f, 0.18f), owned, out var kiHead);
-            if (kiHead != null) kiHead.localRotation = Quaternion.Euler(2f, 8f, 0f);
+            if (kiHead != null) kiHead.localRotation = Quaternion.Euler(1f, 6f, 0f);
 
-            // 手前下部に控えめなハンマー（ちえだるの顔に被らない低い位置）
+            // 手前下部に控えめなハンマー（誰の顔にも被らない低い位置）
             var akaData = FindCharacterData("akadaru");
             GameObject hammerSrc = akaData != null ? (akaData.HammerFor(DarumaColor.Wood) ?? GameModelSettings.HammerModel) : GameModelSettings.HammerModel;
             Transform hammer = hammerSrc != null ? ToyKit.CreateHammerModel("HammerModelHead", hammerSrc) : null;
             if (hammer != null)
             {
                 hammer.SetParent(root, false);
-                hammer.localPosition = new Vector3(-0.22f, 0.32f, 0.56f);
+                hammer.localPosition = new Vector3(-0.24f, 0.30f, 0.60f);
                 hammer.localRotation = Quaternion.Euler(-46f, -22f, 16f);
-                hammer.localScale = Vector3.one * (0.98f / ToyKit.HammerLength);
+                hammer.localScale = Vector3.one * (0.94f / ToyKit.HammerLength);
             }
 
-            AddStudioPointLight(root, "AkaKeyLight", new Vector3(1.20f, 2.95f, 2.25f), new Color(1f, 0.96f, 0.88f), 12.5f, 6.6f);
-            AddStudioPointLight(root, "AkaRimLight", new Vector3(0.95f, 2.95f, -1.10f), new Color(1f, 0.95f, 0.88f), 8.5f, 4.6f);
-            AddStudioPointLight(root, "TeamFillLight", new Vector3(-1.55f, 2.75f, 1.55f), new Color(0.92f, 0.94f, 1.0f), 10.5f, 6.5f);
-            AddStudioPointLight(root, "TeamRimLight", new Vector3(-0.45f, 3.00f, -2.35f), new Color(0.96f, 0.95f, 0.92f), 11.0f, 5.6f);
+            // 白飛びと暗部偏りを抑え、手前のあつだると背後3人全員の表情がくっきり出る報道写真ライティング
+            AddStudioPointLight(root, "AkaKeyLight", new Vector3(1.45f, 2.95f, 2.35f), new Color(1f, 0.96f, 0.88f), 11.0f, 7.2f);
+            AddStudioPointLight(root, "AkaRimLight", new Vector3(1.25f, 2.95f, -1.35f), new Color(1f, 0.95f, 0.88f), 8.5f, 5.2f);
+            AddStudioPointLight(root, "TeamFillLight", new Vector3(-1.55f, 2.75f, 1.75f), new Color(0.92f, 0.94f, 1.0f), 8.5f, 6.8f);
+            AddStudioPointLight(root, "TeamRimLight", new Vector3(-0.45f, 3.00f, -2.35f), new Color(0.96f, 0.95f, 0.92f), 9.0f, 5.8f);
 
-            camPos = new Vector3(0.05f, 2.04f, 3.25f);
-            lookPos = new Vector3(0.05f, 1.64f, -0.30f);
-            focusPos = new Vector3(0.32f, 1.95f, 0.14f);
+            camPos = new Vector3(0.00f, 2.02f, 3.55f);
+            lookPos = new Vector3(0.00f, 1.66f, -0.35f);
+            focusPos = new Vector3(0.20f, 1.95f, 0.22f);
         }
 
         // 第4章：「全国大会 決勝・悲願の全国優勝」七転高校だるま落とし部4人の記念ショット
@@ -489,13 +490,13 @@ namespace Yurube.Story
             }
 
             // 白飛びを抑えて4人の表情と陰影がくっきり出る報道写真ライティング
-            AddStudioPointLight(root, "MainKey", new Vector3(0.95f, 3.35f, 2.75f), new Color(1f, 0.96f, 0.88f), 12.5f, 8.2f);
-            AddStudioPointLight(root, "SubFill", new Vector3(-1.65f, 2.75f, 2.55f), new Color(0.95f, 0.96f, 1.0f), 9.5f, 7.8f);
-            AddStudioPointLight(root, "BackRimL", new Vector3(1.55f, 3.25f, -1.85f), new Color(1f, 0.95f, 0.86f), 11.5f, 6.2f);
-            AddStudioPointLight(root, "BackRimR", new Vector3(-1.55f, 3.20f, -1.75f), new Color(1f, 0.95f, 0.88f), 11.0f, 6.2f);
+            AddStudioPointLight(root, "MainKey", new Vector3(1.10f, 3.35f, 2.85f), new Color(1f, 0.96f, 0.88f), 10.5f, 8.2f);
+            AddStudioPointLight(root, "SubFill", new Vector3(-1.65f, 2.75f, 2.55f), new Color(0.95f, 0.96f, 1.0f), 8.0f, 7.8f);
+            AddStudioPointLight(root, "BackRimL", new Vector3(1.55f, 3.25f, -1.85f), new Color(1f, 0.95f, 0.86f), 10.0f, 6.2f);
+            AddStudioPointLight(root, "BackRimR", new Vector3(-1.55f, 3.20f, -1.75f), new Color(1f, 0.95f, 0.88f), 9.5f, 6.2f);
 
-            camPos = new Vector3(0.14f, 2.08f, 3.55f);
-            lookPos = new Vector3(0.14f, 1.72f, -0.15f);
+            camPos = new Vector3(0.06f, 2.06f, 3.65f);
+            lookPos = new Vector3(0.06f, 1.70f, -0.15f);
             focusPos = new Vector3(-0.08f, 1.95f, 0.22f);
         }
 

@@ -1630,7 +1630,11 @@ namespace Yurube.Story
                 lines.AddRange(m_chapter.lastTwoLines);
             }
 
-            if (matchedEntry != null && matchedEntry.climaxZoom)
+            bool isLastCpuOut = CountRemainingAliveCpus() == 0;
+            bool shouldClimax = matchedEntry != null && matchedEntry.climaxZoom
+                && (!matchedEntry.climaxOnlyOnLastOut || isLastCpuOut);
+
+            if (shouldClimax)
             {
                 // MatchPlayer.SetOut で player.Character はすでに null 化されるため、AnyEliminated／毎フレーム追跡した実座標を使う
                 Vector3 rawPos;
@@ -1653,6 +1657,15 @@ namespace Yurube.Story
                     rawPos = Vector3.zero;
                 }
                 Vector3 focus = rawPos + Vector3.up * 0.8f;
+                // 決着の瞬間は消滅した空の床だけにならないよう、勝者（プレイヤー）側へフォーカスを寄せて決着の姿を収める
+                if (matchedEntry.climaxOnlyOnLastOut && m_player != null && m_player.Character != null)
+                {
+                    Vector3 winnerPos = m_player.Character.transform.position + Vector3.up * 1.0f;
+                    Vector3 toElim = focus - winnerPos;
+                    toElim.y = 0f;
+                    if (toElim.magnitude > 7.0f) toElim = toElim.normalized * 7.0f;
+                    focus = winnerPos + toElim * 0.35f;
+                }
                 StartCoroutine(PlayCpuOutClimax(matchedEntry, focus, lines));
                 return;
             }
@@ -1749,6 +1762,60 @@ namespace Yurube.Story
             if (m_climaxPlaying && m_climaxCam != null && m_climaxCamWeight > 0.001f)
             {
                 m_climaxCam.SetOverride(m_climaxCamPos, m_climaxCamFov, m_climaxCamWeight);
+            }
+        }
+
+        // まだ脱落していない CPU の人数を返す（OnPlayerOut 時点で対象 CPU はすでに Out 済み）
+        int CountRemainingAliveCpus()
+        {
+            if (m_match == null || m_match.Players == null) return 0;
+            int alive = 0;
+            foreach (var p in m_match.Players)
+            {
+                if (p == null || !p.IsCpu) continue;
+                if (p.State != MatchPlayer.PlayerState.Out) alive++;
+            }
+            return alive;
+        }
+
+        // 試合終了後の会話・新聞へ移る前に、裏のステージギミック（せり上がり壁のゴトゴト音等）を止めて音漏れを防ぐ
+        void SilenceStageGimmicksAfterMatch()
+        {
+            bool disabledAnyWall = false;
+            foreach (var wall in UnityEngine.Object.FindObjectsByType<RisingWallGimmick>())
+            {
+                if (wall != null && wall.gameObject.activeSelf)
+                {
+                    // 試合後会話（第4章・最終章などの実ステージ会話）にせり上がった壁が映り込まないよう、
+                    // 音停止（OnDisable）とあわせてオブジェクトごと非表示にする
+                    wall.gameObject.SetActive(false);
+                    disabledAnyWall = true;
+                }
+            }
+            if (disabledAnyWall)
+            {
+                // RisingWallGimmick.OnDisable で UnregisterMoving した直後に床インデックスを即再構築し、
+                // FloorSeamFilter.OnContactModify の範囲外アクセスを防ぐ
+                FloorSeamFilter.MarkDirty();
+                FloorSeamFilter.UpdateFloors();
+            }
+            foreach (var cannon in UnityEngine.Object.FindObjectsByType<TumikiCannon>())
+            {
+                if (cannon != null) cannon.enabled = false;
+            }
+            foreach (var shooter in UnityEngine.Object.FindObjectsByType<ShooterLaneGimmick>())
+            {
+                if (shooter != null) shooter.enabled = false;
+            }
+            foreach (var src in UnityEngine.Object.FindObjectsByType<AudioSource>())
+            {
+                if (src == null) continue;
+                string n = src.gameObject.name;
+                if (n == "GimmickLoopSound" || n == "GimmickSound")
+                {
+                    src.Stop();
+                    src.volume = 0f;
+                }
             }
         }
 
@@ -1855,6 +1922,8 @@ namespace Yurube.Story
             }
 
             // 会話（後）：部室（第1章以降はステージ）のムービーを背景に（実績進捗は会話後にまとめて出す）
+            // 試合終了後に裏で動き続けるステージギミック（せり上がり壁の予兆音など）を確実に止めて会話への音漏れを防ぐ
+            SilenceStageGimmicksAfterMatch();
             // LevelHud.Suppress は true のまま維持し、頭上 Lv 表示の映り込みを防ぐ（OnDestroy で必ず解除）
             m_dialogue.SetDimAlpha(0.3f);
             m_movie.SetBlack();
@@ -2024,6 +2093,7 @@ namespace Yurube.Story
 
         IEnumerator Defeat()
         {
+            SilenceStageGimmicksAfterMatch();
             // 最後のストックを落としたときも、ひと目で分かるように赤い閃光を出す
             yield return m_dialogue.PlayKoFlash("やられた…", "");
 

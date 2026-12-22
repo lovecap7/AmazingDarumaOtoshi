@@ -375,6 +375,7 @@ namespace Yurube.Story
         public string character;    // 脱落したキャラID（例：iwadaru）
         public bool triggerAlways;  // リトライ後も毎回出すか（第2章へびだる決着演出など）
         public bool climaxZoom;     // 脱落時にカメラ寄り＋スロー演出を行うか
+        public bool climaxOnlyOnLastOut; // true なら最後のCPU脱落（決着の瞬間）のみクライマックス演出を出す
         public float climaxSlowScale = 0.3f;
         public float climaxSlowSeconds = 1.25f;
         public float climaxZoomDistance = 7.5f;

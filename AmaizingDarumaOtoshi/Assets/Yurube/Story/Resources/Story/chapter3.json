@@ -37,25 +37,25 @@
     ]
   },
   "before": [
-    { "speaker": "", "direction": true, "shot": "S_OLD_HAMMER_PAN", "cue": "place_old_hammer", "se": "heavy_hammer", "lookTarget": "old_hammer", "faces": [{ "characterId": "akadaru", "expression": "serious" }], "text": "準決勝前夜の部室。あつだるが、父の古い槌を机に置く。" },
-    { "speaker": "akadaru", "shot": "S_AKA", "expression": "serious", "lookTarget": "old_hammer", "cameraZoom": 1.8, "text": "……オレがこの大会に出た本当の理由を、話す" },
+    { "speaker": "", "direction": true, "shot": "S_CH3_NIGHT_HAMMER", "cue": "place_old_hammer", "se": "heavy_hammer", "lookTarget": "old_hammer", "faces": [{ "characterId": "akadaru", "expression": "serious" }], "text": "準決勝前夜の部室。あつだるが、父の古い槌を机に置く。" },
+    { "speaker": "akadaru", "shot": "S_CH3_NIGHT_AKA", "expression": "serious", "motion": "none", "lookTarget": "old_hammer", "cameraZoom": 1.8, "text": "……オレがこの大会に出た本当の理由を、話す" },
     { "speaker": "", "direction": true, "cue": "blackout", "autoAdvanceSeconds": 0.75, "text": "" },
-    { "speaker": "akadaru", "cue": "keep_blackout", "expression": "serious", "text": "父さんは、事故でいなくなったことになってる。違う。" },
+    { "speaker": "akadaru", "cue": "keep_blackout", "expression": "serious", "se": "tension_drone", "text": "父さんは、事故でいなくなったことになってる。違う。" },
     { "speaker": "akadaru", "cue": "keep_blackout", "expression": "serious", "text": "あいつが……だるきんぐが、負けそうになって、父さんを舞台から消したんだ" },
-    { "speaker": "kidaru", "shot": "S_NIGHT_WINDOW", "cue": "lights_on", "expression": "surprise", "motion": "react", "lookTarget": "akadaru", "text": "……え" },
-    { "speaker": "aodaru", "shot": "S_OLD_HAMMER_PAN", "expression": "serious", "lookTarget": "akadaru", "text": "……やはり" },
-    { "speaker": "midaru", "shot": "S_NIGHT_WINDOW", "expression": "serious", "lookTarget": "akadaru", "text": "やはり、ですか。私もデータの欠損から推測していました。" },
-    { "speaker": "midaru", "shot": "S_OLD_HAMMER_PAN", "expression": "serious", "lookTarget": "akadaru", "text": "8年前の記録は不自然に薄く、だるきんぐ一族の記録は、ある夜を境にすべて途絶えています" },
-    { "speaker": "akadaru", "shot": "S_AKA", "expression": "surprise", "motion": "react", "lookTarget": "midaru", "text": "一族が、途絶えてる……？" },
-    { "speaker": "midaru", "shot": "S_OLD_HAMMER_PAN", "expression": "serious", "lookTarget": "akadaru", "text": "負けそうになったから、相手を舞台から消す。あの男は、王座を守るためなら何でもする人間です。" },
-    { "speaker": "midaru", "shot": "S_AKA_BACK", "expression": "serious", "lookTarget": "akadaru", "text": "……あなたが復讐に行けば、同じ目に遭います" },
-    { "speaker": "akadaru", "shot": "S_AKA", "expression": "serious", "lookTarget": "old_hammer", "cameraZoom": 1.8, "text": "それでも、行く。そのために、お前たちを巻き込んだ。……すまない" },
-    { "speaker": "aodaru", "shot": "S_AKA_BACK", "expression": "serious", "lookTarget": "akadaru", "text": "……謝るな" },
-    { "speaker": "kidaru", "shot": "S_KIDARU", "expression": "serious", "motion": "appeal", "lookTarget": "akadaru", "text": "あつせんぱいは、ぼくに、だるま落としを教えてくれました。道具なんかじゃないです！" },
-    { "speaker": "aodaru", "shot": "S_AO", "expression": "serious", "lookTarget": "akadaru", "text": "……明日、全力で行く。お前を、止める" },
-    { "speaker": "midaru", "shot": "S_MI", "expression": "serious", "lookTarget": "akadaru", "text": "同感です。準決勝の組み合わせは、同校対決。確率0.4%。偶然ではありません。" },
-    { "speaker": "midaru", "shot": "S_ROOM_WIDE", "expression": "serious", "lookTarget": "akadaru", "text": "……ならば、私たちが全力で壁になります" },
-    { "speaker": "akadaru", "shot": "S_AKA", "expression": "serious", "lookTarget": "aodaru", "cameraZoom": 2.0, "text": "……オレは、負けないぞ" }
+    { "speaker": "kidaru", "shot": "S_CH3_NIGHT_KIDARU", "cue": "lights_on", "expression": "surprise", "motion": "react", "lookTarget": "akadaru", "text": "……え" },
+    { "speaker": "aodaru", "shot": "S_CH3_NIGHT_AO", "expression": "serious", "motion": "none", "lookTarget": "akadaru", "text": "……やはり" },
+    { "speaker": "midaru", "shot": "S_CH3_NIGHT_MI", "expression": "serious", "motion": "none", "lookTarget": "akadaru", "text": "やはり、ですか。私もデータの欠損から推測していました。" },
+    { "speaker": "midaru", "shot": "S_CH3_NIGHT_HAMMER", "expression": "serious", "motion": "none", "lookTarget": "old_hammer", "text": "8年前の記録は不自然に薄く、だるきんぐ一族の記録は、ある夜を境にすべて途絶えています" },
+    { "speaker": "akadaru", "shot": "S_CH3_NIGHT_AKA", "expression": "surprise", "motion": "react", "lookTarget": "midaru", "text": "一族が、途絶えてる……？" },
+    { "speaker": "midaru", "shot": "S_CH3_NIGHT_MI", "expression": "serious", "motion": "none", "lookTarget": "akadaru", "text": "負けそうになったから、相手を舞台から消す。あの男は、王座を守るためなら何でもする人間です。" },
+    { "speaker": "midaru", "shot": "S_CH3_NIGHT_AKA_BACK", "expression": "serious", "motion": "none", "lookTarget": "akadaru", "cameraZoom": 1.4, "text": "……あなたが復讐に行けば、同じ目に遭います" },
+    { "speaker": "akadaru", "shot": "S_CH3_NIGHT_AKA", "expression": "serious", "motion": "none", "lookTarget": "old_hammer", "cameraZoom": 1.8, "text": "それでも、行く。そのために、お前たちを巻き込んだ。……すまない" },
+    { "speaker": "aodaru", "shot": "S_CH3_NIGHT_AO", "expression": "serious", "motion": "none", "lookTarget": "akadaru", "text": "……謝るな" },
+    { "speaker": "kidaru", "shot": "S_CH3_NIGHT_KIDARU", "expression": "serious", "motion": "appeal", "lookTarget": "akadaru", "text": "あつせんぱいは、ぼくに、だるま落としを教えてくれました。道具なんかじゃないです！" },
+    { "speaker": "aodaru", "shot": "S_CH3_NIGHT_AO", "expression": "serious", "motion": "nod", "lookTarget": "akadaru", "cameraZoom": 1.8, "text": "……明日、全力で行く。お前を、止める" },
+    { "speaker": "midaru", "shot": "S_CH3_NIGHT_MI", "expression": "serious", "motion": "nod", "lookTarget": "akadaru", "text": "同感です。準決勝の組み合わせは、同校対決。確率0.4%。偶然ではありません。" },
+    { "speaker": "midaru", "shot": "S_CH3_NIGHT_TEAM3", "expression": "serious", "motion": "none", "lookTarget": "akadaru", "cameraZoom": 1.6, "text": "……ならば、私たちが全力で壁になります" },
+    { "speaker": "akadaru", "shot": "S_CH3_NIGHT_AKA", "expression": "serious", "motion": "nod", "lookTarget": "aodaru", "cameraZoom": 2.2, "text": "……オレは、負けないぞ" }
   ],
   "tutorial": [],
   "matchStart": [],
@@ -73,12 +73,26 @@
   "outLines": [
     {
       "character": "kidaru",
+      "triggerAlways": true,
+      "climaxZoom": true,
+      "climaxOnlyOnLastOut": true,
+      "climaxSlowScale": 0.3,
+      "climaxSlowSeconds": 1.15,
+      "climaxZoomDistance": 12.0,
+      "climaxZoomFov": 32.0,
       "lines": [
         { "speaker": "kidaru", "text": "うわぁっ！ ……あつせんぱい、やっぱり強いです……！" }
       ]
     },
     {
       "character": "midaru",
+      "triggerAlways": true,
+      "climaxZoom": true,
+      "climaxOnlyOnLastOut": true,
+      "climaxSlowScale": 0.3,
+      "climaxSlowSeconds": 1.15,
+      "climaxZoomDistance": 12.0,
+      "climaxZoomFov": 32.0,
       "lines": [
         { "speaker": "midaru", "text": "……っ！ 私の計算を、超えましたね……" }
       ]
@@ -87,10 +101,11 @@
       "character": "aodaru",
       "triggerAlways": true,
       "climaxZoom": true,
+      "climaxOnlyOnLastOut": true,
       "climaxSlowScale": 0.3,
       "climaxSlowSeconds": 1.15,
-      "climaxZoomDistance": 7.5,
-      "climaxZoomFov": 26.0,
+      "climaxZoomDistance": 12.0,
+      "climaxZoomFov": 32.0,
       "lines": [
         { "speaker": "aodaru", "text": "……くっ、止まりきれないか……！" }
       ]
@@ -116,11 +131,11 @@
   ],
   "after": [
     { "speaker": "", "direction": true, "shot": "S_CH3_AFTER_GROUP", "cue": "ch3_after_exhausted", "faces": [{ "characterId": "akadaru", "expression": "serious" }], "text": "あつだるが勝利する。3人が息を切らして立ち尽くす。" },
-    { "speaker": "aodaru", "shot": "S_CH3_AFTER_AODARU", "expression": "serious", "lookTarget": "akadaru", "text": "……それは、走ってるんじゃない。逃げてる" },
-    { "speaker": "aodaru", "shot": "S_CH3_AFTER_AODARU", "expression": "serious", "lookTarget": "akadaru", "text": "俺は1年のとき、暴投で部室の窓を割ってから、毎朝走ってる。償いだ。" },
-    { "speaker": "aodaru", "shot": "S_CH3_AFTER_AODARU", "expression": "serious", "lookTarget": "akadaru", "cameraZoom": 1.6, "text": "……でも、お前の走り方は、何かを落とすためだけの走りだ" },
-    { "speaker": "midaru", "shot": "S_CH3_AFTER_MIDARU", "expression": "serious", "lookTarget": "akadaru", "text": "復讐を止めるデータは、ありません。ですから、私の言葉で言います。" },
-    { "speaker": "midaru", "shot": "S_CH3_AFTER_MIDARU", "expression": "serious", "lookTarget": "akadaru", "cameraZoom": 1.6, "text": "あなたに、優勝してほしい。けれど、取り返しのつかない選択を、してほしくありません" },
+    { "speaker": "aodaru", "shot": "S_CH3_AFTER_AODARU", "expression": "serious", "motion": "none", "lookTarget": "akadaru", "text": "……それは、走ってるんじゃない。逃げてる" },
+    { "speaker": "aodaru", "shot": "S_CH3_AFTER_AODARU", "expression": "serious", "motion": "none", "lookTarget": "akadaru", "text": "俺は1年のとき、暴投で部室の窓を割ってから、毎朝走ってる。償いだ。" },
+    { "speaker": "aodaru", "shot": "S_CH3_AFTER_AODARU", "expression": "serious", "motion": "none", "lookTarget": "akadaru", "cameraZoom": 1.6, "text": "……でも、お前の走り方は、何かを落とすためだけの走りだ" },
+    { "speaker": "midaru", "shot": "S_CH3_AFTER_MIDARU", "expression": "serious", "motion": "none", "lookTarget": "akadaru", "text": "復讐を止めるデータは、ありません。ですから、私の言葉で言います。" },
+    { "speaker": "midaru", "shot": "S_CH3_AFTER_MIDARU", "expression": "serious", "motion": "none", "lookTarget": "akadaru", "cameraZoom": 1.6, "text": "あなたに、優勝してほしい。けれど、取り返しのつかない選択を、してほしくありません" },
     { "speaker": "kidaru", "shot": "S_CH3_AFTER_KIDARU", "cue": "ch3_onigiri_show", "expression": "normal", "motion": "appeal", "lookTarget": "akadaru", "text": "あつせんぱい、おにぎりです。みんなで、食べましょう" },
     { "speaker": "", "direction": true, "shot": "S_CH3_AFTER_ONIGIRI", "cue": "ch3_onigiri_eat", "lookTarget": "onigiri", "faces": [{ "characterId": "akadaru", "expression": "serious" }], "text": "あつだるが一口かじる。かつて父と食べた、おにぎりの味を思い出す。" },
     {
@@ -135,14 +150,14 @@
             "text": "……うまいな。ああ、見ててくれ、みんな",
             "branchId": "watch_me",
             "reaction": [
-              { "speaker": "aodaru", "shot": "S_CH3_AFTER_AODARU", "expression": "serious", "lookTarget": "akadaru", "text": "……見届ける。お前がどう決着をつけるのかを" }
+              { "speaker": "aodaru", "shot": "S_CH3_AFTER_AODARU", "expression": "serious", "motion": "nod", "lookTarget": "akadaru", "faces": [{ "characterId": "akadaru", "expression": "normal" }], "text": "……見届ける。お前がどう決着をつけるのかを" }
             ]
           },
           {
             "text": "……うまいな。でも、オレは止まれない",
             "branchId": "cannot_stop",
             "reaction": [
-              { "speaker": "midaru", "shot": "S_CH3_AFTER_MIDARU", "expression": "serious", "lookTarget": "akadaru", "text": "……分かりました。ですが、私たちが隣にいることだけは忘れないでください" }
+              { "speaker": "midaru", "shot": "S_CH3_AFTER_MIDARU", "expression": "serious", "motion": "none", "lookTarget": "akadaru", "faces": [{ "characterId": "akadaru", "expression": "serious" }], "text": "……分かりました。ですが、私たちが隣にいることだけは忘れないでください" }
             ]
           }
         ]

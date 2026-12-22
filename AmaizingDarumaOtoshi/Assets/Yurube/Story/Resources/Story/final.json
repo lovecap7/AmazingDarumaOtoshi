@@ -35,20 +35,20 @@
     {
       "id": "akadaru",
       "hasPose": true,
-      "position": { "x": -1.70, "y": 0.0, "z": 0.25 },
-      "yaw": 124.0,
+      "position": { "x": -1.75, "y": 0.0, "z": 0.25 },
+      "yaw": 102.0,
       "hasCamera": true,
-      "camPos": { "x": 0.45, "y": 2.15, "z": -2.05 },
+      "camPos": { "x": 0.55, "y": 2.15, "z": -0.75 },
       "camLookOffset": { "x": 0.0, "y": 1.65, "z": 0.0 },
       "fov": 35.0
     },
     {
       "id": "daruking",
       "hasPose": true,
-      "position": { "x": 1.70, "y": 0.0, "z": 0.25 },
-      "yaw": -124.0,
+      "position": { "x": 1.75, "y": 0.0, "z": 0.25 },
+      "yaw": -102.0,
       "hasCamera": true,
-      "camPos": { "x": -0.45, "y": 2.02, "z": -2.05 },
+      "camPos": { "x": -0.55, "y": 2.02, "z": -0.75 },
       "camLookOffset": { "x": 0.0, "y": 1.38, "z": 0.0 },
       "fov": 35.0
     }
@@ -63,17 +63,17 @@
     ]
   },
   "before": [
-    { "speaker": "", "direction": true, "shot": "S_FINAL_FACEOFF", "text": "決勝戦の熱気が残る舞台の上。優勝者あつだると、大会主催者にして絶対王者だるきんぐが1対1で向かい合う。" },
-    { "speaker": "daruking", "lookTarget": "akadaru", "text": "騒がしい。余の前であるぞ" },
-    { "speaker": "akadaru", "lookTarget": "daruking", "text": "……お前が、だるきんぐ" },
-    { "speaker": "daruking", "lookTarget": "akadaru", "text": "ほう。その古い槌、見覚えがある" },
-    { "speaker": "akadaru", "lookTarget": "daruking", "text": "！" },
-    { "speaker": "daruking", "lookTarget": "akadaru", "text": "8年前、客席にいた少年であるな。顔を見て、すぐに気づいた。……だが、何も知らぬふりをした。そのほうが、貴様を観察できる" },
-    { "speaker": "akadaru", "lookTarget": "daruking", "text": "……ふざけるな。父さんを舞台から消しておいて、よくそんな口が利けるな！" },
-    { "speaker": "kidaru", "shot": "S_AUDIENCE_KIDARU", "text": "あつせんぱーい！ ぼくたち、ここにいますー！" },
-    { "speaker": "aodaru", "shot": "S_AUDIENCE_AO", "text": "……一人じゃないぞ、あつだる" },
-    { "speaker": "akadaru", "shot": "S_FINAL_FACEOFF", "lookTarget": "daruking", "text": "……みんな" },
-    { "speaker": "daruking", "lookTarget": "akadaru", "text": "群れる弱者どもめ。王冠は二つあれば足りる。余には、それ以上は要らぬ。……さあ、参れ" }
+    { "speaker": "", "direction": true, "shot": "S_FINAL_FACEOFF", "faces": [{ "characterId": "akadaru", "expression": "serious" }], "text": "決勝戦の熱気が残る舞台の上。優勝者あつだると、大会主催者にして絶対王者だるきんぐが1対1で向かい合う。" },
+    { "speaker": "daruking", "motion": "none", "lookTarget": "akadaru", "text": "騒がしい。余の前であるぞ" },
+    { "speaker": "akadaru", "expression": "serious", "motion": "none", "lookTarget": "daruking", "text": "……お前が、だるきんぐ" },
+    { "speaker": "daruking", "motion": "none", "lookTarget": "akadaru", "text": "ほう。その古い槌、見覚えがある" },
+    { "speaker": "akadaru", "expression": "surprise", "motion": "react", "lookTarget": "daruking", "text": "！" },
+    { "speaker": "daruking", "motion": "none", "lookTarget": "akadaru", "cameraZoom": 1.5, "se": "tension_drone", "text": "8年前、客席にいた少年であるな。顔を見て、すぐに気づいた。……だが、何も知らぬふりをした。そのほうが、貴様を観察できる" },
+    { "speaker": "akadaru", "expression": "angry", "motion": "react", "lookTarget": "daruking", "cameraZoom": 1.8, "text": "……ふざけるな。父さんを舞台から消しておいて、よくそんな口が利けるな！" },
+    { "speaker": "kidaru", "shot": "S_AUDIENCE_KIDARU", "motion": "appeal", "text": "あつせんぱーい！ ぼくたち、ここにいますー！" },
+    { "speaker": "aodaru", "shot": "S_AUDIENCE_AO", "motion": "nod", "text": "……一人じゃないぞ、あつだる" },
+    { "speaker": "akadaru", "shot": "S_FINAL_FACEOFF", "expression": "normal", "motion": "nod", "lookTarget": "daruking", "text": "……みんな" },
+    { "speaker": "daruking", "motion": "none", "lookTarget": "akadaru", "cameraZoom": 1.8, "se": "tension_drone", "text": "群れる弱者どもめ。王冠は二つあれば足りる。余には、それ以上は要らぬ。……さあ、参れ" }
   ],
   "tutorial": [],
   "matchStart": [],
@@ -90,10 +90,11 @@
       "character": "daruking",
       "triggerAlways": true,
       "climaxZoom": true,
+      "climaxOnlyOnLastOut": true,
       "climaxSlowScale": 0.28,
       "climaxSlowSeconds": 1.35,
-      "climaxZoomDistance": 7.2,
-      "climaxZoomFov": 24.0,
+      "climaxZoomDistance": 12.0,
+      "climaxZoomFov": 32.0,
       "lines": [
         { "speaker": "daruking", "text": "……馬鹿な……余が……！" }
       ]
@@ -121,13 +122,15 @@
     { "speaker": "akadaru", "text": "……まだだ。みんなが積んでくれたんだ、もう一度！" }
   ],
   "after": [
-    { "speaker": "daruking", "shot": "S_FINAL_FACEOFF", "text": "……見事。王に勝った者には、望むものを与える。それが、この大会の規則である" },
-    { "speaker": "daruking", "text": "何を望む。金か、地位か、それとも、余の座か" },
-    { "speaker": "", "direction": true, "text": "（あつだるの手が、父の槌を握ったまま震えている）" },
+    { "speaker": "daruking", "shot": "S_FINAL_FACEOFF", "motion": "none", "faces": [{ "characterId": "akadaru", "expression": "serious" }], "text": "……見事。王に勝った者には、望むものを与える。それが、この大会の規則である" },
+    { "speaker": "daruking", "motion": "none", "cameraZoom": 1.4, "text": "何を望む。金か、地位か、それとも、余の座か" },
+    { "speaker": "", "direction": true, "faces": [{ "characterId": "akadaru", "expression": "serious" }], "text": "（あつだるの手が、父の槌を握ったまま震えている）" },
     {
       "choice": {
         "id": "final_ending_choice",
         "speaker": "akadaru",
+        "expression": "serious",
+        "lookTarget": "daruking",
         "options": [
           {
             "text": "欲しいものは、もう手に入れた",
@@ -145,50 +148,102 @@
     {
       "id": "true_end",
       "lines": [
-        { "speaker": "akadaru", "shot": "S_FINAL_FACEOFF", "text": "……いらない。オレは、もう、欲しいものを持ってる" },
+        { "speaker": "akadaru", "shot": "S_FINAL_FACEOFF", "expression": "serious", "motion": "none", "lookTarget": "daruking", "text": "……いらない。オレは、もう、欲しいものを持ってる" },
         { "speaker": "", "direction": true, "shot": "S_AUDIENCE_TRIO", "cue": "audience_stand", "text": "客席で、だるげんき・だるクール・ちえだるが立ち上がる。" },
-        { "speaker": "daruking", "shot": "S_FINAL_FACEOFF", "text": "何だと。……余に、情けをかけるというのか" },
-        { "speaker": "akadaru", "text": "情けじゃない。……オレは、仲間と戦って、この競技がまた好きになっちまったんだ。望むのは一つだけ――8年前の父さんの試合の記録を元に戻し、正々堂々たる大会にすることだ！" },
-        { "speaker": "daruking", "text": "ふざけるな！ 余が、貴様ごときに……！ 余は絶対の王者だ！ 誰にも負けぬ！！" },
-        { "speaker": "", "direction": true, "shot": "S_FINAL_PARRY", "cue": "king_sword_throw", "text": "誇りを傷つけられただるきんぐが逆上し、王座の剣を抜き放ち、あつだるへ向けて全力で投擲する。" },
-        { "speaker": "midaru", "shot": "S_AUDIENCE_MIDARU", "text": "危ないっ、あつだる先輩！！" },
-        { "speaker": "akadaru", "shot": "S_FINAL_PARRY", "text": "……父さん。一撃入魂！！" },
-        { "speaker": "", "direction": true, "shot": "S_FINAL_PARRY", "cue": "parry_shatter", "se": "parry", "text": "あつだるが父の槌を振り抜き、飛来した王の剣を見事に打ち返す［パリィ］！ 弾き返された衝撃がだるきんぐの王座と盾を砕き、王は自らの技に弾かれて崩れ落ちる。" },
-        { "speaker": "daruking", "shot": "S_FINAL_KING_EXIT", "text": "……なぜ、貴様は、崩れぬ……" },
+        { "speaker": "daruking", "shot": "S_FINAL_FACEOFF", "motion": "none", "text": "何だと。……余に、情けをかけるというのか" },
+        { "speaker": "akadaru", "expression": "normal", "motion": "nod", "lookTarget": "daruking", "cameraZoom": 1.6, "text": "情けじゃない。……オレは、仲間と戦って、この競技がまた好きになっちまったんだ。望むのは一つだけ――8年前の父さんの試合の記録を元に戻し、正々堂々たる大会にすることだ！" },
+        { "speaker": "daruking", "motion": "react", "cameraZoom": 1.8, "se": "tension_drone", "text": "ふざけるな！ 余が、貴様ごときに……！ 余は絶対の王者だ！ 誰にも負けぬ！！" },
+        {
+          "speaker": "",
+          "direction": true,
+          "shot": "S_FINAL_PARRY",
+          "cue": "king_sword_throw",
+          "se": "whoosh",
+          "faces": [{ "characterId": "akadaru", "expression": "serious" }],
+          "vfxCues": [
+            { "action": "play", "key": "fx_sword_trail", "anchor": "parry_point", "scale": 1.0 }
+          ],
+          "text": "誇りを傷つけられただるきんぐが逆上し、王座の剣を抜き放ち、あつだるへ向けて全力で投擲する。"
+        },
+        { "speaker": "midaru", "shot": "S_AUDIENCE_MIDARU", "motion": "react", "text": "危ないっ、あつだる先輩！！" },
+        { "speaker": "akadaru", "shot": "S_FINAL_PARRY", "expression": "angry", "cameraZoom": 1.8, "text": "……父さん。一撃入魂！！" },
+        { "speaker": "", "direction": true, "shot": "S_FINAL_PARRY", "cue": "parry_shatter", "se": "parry", "vfxCues": [{ "action": "stop", "key": "fx_sword_trail" }], "text": "あつだるが父の槌を振り抜き、飛来した王の剣を見事に打ち返す［パリィ］！ 弾き返された衝撃がだるきんぐの王座と盾を砕き、王は自らの技に弾かれて崩れ落ちる。" },
+        { "speaker": "daruking", "shot": "S_FINAL_KING_EXIT", "motion": "none", "text": "……なぜ、貴様は、崩れぬ……" },
         { "speaker": "", "direction": true, "shot": "S_FINAL_KING_EXIT", "cue": "king_exit", "text": "王は静かに目を閉じ、表舞台から完全に退場する。" },
-        { "speaker": "", "direction": true, "shot": "S_FINAL_PARRY", "text": "あつだるは、一度も自分の意思で手を下すことなく、自らの誇りを守り抜いた。" },
-        { "speaker": "akadaru", "text": "……終わったよ、父さん" },
-        { "speaker": "", "direction": true, "shot": "S_ROOM_TRUE_WIDE", "cue": "switch_to_room_true", "text": "数日後――七転高校・部室。絶対的な主催者だっただるきんぐが表舞台を去ったことで、大会運営組織に巨大な空白が生じていた。" },
-        { "speaker": "midaru", "shot": "S_MI", "text": "データ上、だるきんぐ一派が退いたことで運営委員会に巨大な空白が生じています。このままでは来年の王冠大会が開催できない確率が89%です（眼鏡をクイッ）" },
-        { "speaker": "kidaru", "shot": "S_KIDARU", "text": "ええっ、そんなの寂しすぎます！ せっかくみんなと仲良くなれたのに……！" },
-        { "speaker": "akadaru", "shot": "S_AKA", "text": "……心配すんな。だるきんぐがいなくなって空いたその穴は――オレたちが埋める！" },
-        { "speaker": "aodaru", "shot": "S_AO", "text": "……あつだる、お前が？" },
-        { "speaker": "akadaru", "shot": "S_AKA", "text": "ああ！ 父さんが愛した『アメイジングだるまおとし』を、ここで終わらせるわけにはいかねえ。オレたちが新しい運営の柱になって、誰でも笑って積み上げられる最高の大会に作り変えてやる！" },
-        { "speaker": "midaru", "shot": "S_MI", "text": "……ふふ、非論理的ですが、最高に熱い決断です。私が運営参謀として、だるきんぐ一族と父上の公式記録の復元・管理を引き受けましょう" },
-        { "speaker": "aodaru", "shot": "S_AO", "text": "……俺も走る。新しい大会の審判と秩序を守るためにな" },
-        { "speaker": "kidaru", "shot": "S_KIDARU", "text": "じゃあぼくは、会場の名物おにぎり担当をやりますっ！ みんなで積んで、また遊びましょう！" },
-        { "speaker": "iwadaru", "shot": "S_ROOM_TRUE_IWA", "text": "ガハハ！ 面白い、巌高校も手伝ってやるぞ！" },
-        { "speaker": "hebidaru", "shot": "S_ROOM_TRUE_HEBI", "text": "やれやれ、仕方ないな。ボクも少しだけ手を貸してあげるよ" },
-        { "speaker": "akadaru", "shot": "S_ROOM_TRUE_WIDE", "text": "おうっ！ 任せておけ――新生『アメイジングだるまおとし』の開幕だ！！" },
-        { "speaker": "", "direction": true, "shot": "S_ROOM_TRUE_WALL", "cue": "unlock_daruking", "text": "部室の壁には父の槌が大切に飾られ、その横に「新生王冠大会 開幕！」の横断幕が掲げられている。" }
+        { "speaker": "", "direction": true, "shot": "S_FINAL_PARRY", "faces": [{ "characterId": "akadaru", "expression": "normal" }], "text": "あつだるは、一度も自分の意思で手を下すことなく、自らの誇りを守り抜いた。" },
+        { "speaker": "akadaru", "expression": "normal", "text": "……終わったよ、父さん" },
+        { "speaker": "", "direction": true, "shot": "S_ROOM_TRUE_WIDE", "cue": "switch_to_room_true", "faces": [{ "characterId": "akadaru", "expression": "normal" }], "text": "数日後――七転高校・部室。絶対的な主催者だっただるきんぐが表舞台を去ったことで、大会運営組織に巨大な空白が生じていた。" },
+        { "speaker": "midaru", "shot": "S_MI", "motion": "nod", "text": "データ上、だるきんぐ一派が退いたことで運営委員会に巨大な空白が生じています。このままでは来年の王冠大会が開催できない確率が89%です（眼鏡をクイッ）" },
+        { "speaker": "kidaru", "shot": "S_KIDARU", "motion": "react", "text": "ええっ、そんなの寂しすぎます！ せっかくみんなと仲良くなれたのに……！" },
+        { "speaker": "akadaru", "shot": "S_AKA", "expression": "normal", "motion": "appeal", "text": "……心配すんな。だるきんぐがいなくなって空いたその穴は――オレたちが埋める！" },
+        { "speaker": "aodaru", "shot": "S_AO", "motion": "react", "text": "……あつだる、お前が？" },
+        { "speaker": "akadaru", "shot": "S_AKA", "expression": "normal", "motion": "nod", "cameraZoom": 1.4, "text": "ああ！ 父さんが愛した『アメイジングだるまおとし』を、ここで終わらせるわけにはいかねえ。オレたちが新しい運営の柱になって、誰でも笑って積み上げられる最高の大会に作り変えてやる！" },
+        { "speaker": "midaru", "shot": "S_MI", "motion": "nod", "text": "……ふふ、非論理的ですが、最高に熱い決断です。私が運営参謀として、だるきんぐ一族と父上の公式記録の復元・管理を引き受けましょう" },
+        { "speaker": "aodaru", "shot": "S_AO", "motion": "nod", "text": "……俺も走る。新しい大会の審判と秩序を守るためにな" },
+        { "speaker": "kidaru", "shot": "S_KIDARU", "motion": "appeal", "text": "じゃあぼくは、会場の名物おにぎり担当をやりますっ！ みんなで積んで、また遊びましょう！" },
+        { "speaker": "iwadaru", "shot": "S_ROOM_TRUE_IWA", "motion": "appeal", "text": "ガハハ！ 面白い、巌高校も手伝ってやるぞ！" },
+        { "speaker": "hebidaru", "shot": "S_ROOM_TRUE_HEBI", "motion": "nod", "text": "やれやれ、仕方ないな。ボクも少しだけ手を貸してあげるよ" },
+        {
+          "speaker": "akadaru",
+          "shot": "S_ROOM_TRUE_WIDE",
+          "expression": "normal",
+          "motion": "appeal",
+          "vfxCues": [
+            { "action": "play", "key": "fx_confetti", "useScreenPos": true, "screenX": 0.5, "screenY": 0.88, "screenDepth": 5.0, "scale": 1.0 }
+          ],
+          "text": "おうっ！ 任せておけ――新生『アメイジングだるまおとし』の開幕だ！！"
+        },
+        {
+          "speaker": "",
+          "direction": true,
+          "shot": "S_ROOM_TRUE_WALL",
+          "cue": "unlock_daruking",
+          "vfxCues": [
+            { "action": "play", "key": "fx_sparkle_burst", "scale": 1.0 }
+          ],
+          "text": "部室の壁には父の槌が大切に飾られ、その横に「新生王冠大会 開幕！」の横断幕が掲げられている。"
+        }
       ]
     },
     {
       "id": "bad_end",
       "lines": [
-        { "speaker": "akadaru", "shot": "S_FINAL_FACEOFF", "lookTarget": "daruking", "text": "……お前を、ここで落とす" },
-        { "speaker": "kidaru", "shot": "S_AUDIENCE_KIDARU", "text": "あつせんぱい、だめです！" },
-        { "speaker": "aodaru", "shot": "S_AUDIENCE_AO", "text": "……止まれ、あつだる！" },
-        { "speaker": "midaru", "shot": "S_AUDIENCE_MIDARU", "text": "想定外です……やめてください、あつだる先輩！" },
-        { "speaker": "iwadaru", "shot": "S_FINAL_WIDE", "text": "……オレ様が、煽りすぎたか" },
-        { "speaker": "hebidaru", "shot": "S_FINAL_WIDE", "text": "……ほら、曲がっちゃったね" },
+        { "speaker": "akadaru", "shot": "S_FINAL_FACEOFF", "expression": "serious", "motion": "none", "lookTarget": "daruking", "cameraZoom": 2.0, "se": "tension_drone", "text": "……お前を、ここで落とす" },
+        { "speaker": "kidaru", "shot": "S_AUDIENCE_KIDARU", "motion": "react", "text": "あつせんぱい、だめです！" },
+        { "speaker": "aodaru", "shot": "S_AUDIENCE_AO", "motion": "react", "text": "……止まれ、あつだる！" },
+        { "speaker": "midaru", "shot": "S_AUDIENCE_MIDARU", "motion": "react", "text": "想定外です……やめてください、あつだる先輩！" },
+        { "speaker": "iwadaru", "shot": "S_FINAL_WIDE", "motion": "none", "text": "……オレ様が、煽りすぎたか" },
+        { "speaker": "hebidaru", "shot": "S_FINAL_WIDE", "motion": "none", "text": "……ほら、曲がっちゃったね" },
         { "speaker": "", "direction": true, "cue": "bad_strike_blackout", "se": "heavy_hammer", "portrait": "none", "text": "あつだるの槌が振り下ろされる。重い槌音だけが響き、画面が暗転する。" },
-        { "speaker": "", "direction": true, "shot": "S_BAD_CORRUPT", "cue": "bad_corrupt_start", "portrait": "none", "text": "暗闇の中、あつだるの赤い頭が黒ずんでいき、積み木の欠片が全身にまとわりつく。" },
+        {
+          "speaker": "",
+          "direction": true,
+          "shot": "S_BAD_CORRUPT",
+          "cue": "bad_corrupt_start",
+          "portrait": "none",
+          "vfxCues": [
+            { "action": "play", "key": "fx_darkness_aura", "anchor": "bad_corrupt", "scale": 1.1 },
+            { "action": "play", "key": "fx_shard_swirl", "anchor": "bad_corrupt", "scale": 1.0 }
+          ],
+          "text": "暗闇の中、あつだるの赤い頭が黒ずんでいき、積み木の欠片が全身にまとわりつく。"
+        },
         { "speaker": "darumaotoshi", "shot": "S_BAD_CORRUPT", "portrait": "none", "text": "……積んだら、落とす" },
-        { "speaker": "darumaotoshi", "shot": "S_BAD_CORRUPT", "portrait": "none", "text": "だるまおとしは、すべてを、落とす" },
-        { "speaker": "", "direction": true, "shot": "S_BAD_COLLAPSE", "cue": "bad_arena_collapse", "se": "collapse", "portrait": "none", "text": "闘技場の積み木が次々と崩れていく。仲間の呼びかける声が、一つずつ遠のいていく。" },
+        { "speaker": "darumaotoshi", "shot": "S_BAD_CORRUPT", "portrait": "none", "cameraZoom": 1.8, "text": "だるまおとしは、すべてを、落とす" },
+        {
+          "speaker": "",
+          "direction": true,
+          "shot": "S_BAD_COLLAPSE",
+          "cue": "bad_arena_collapse",
+          "se": "collapse",
+          "portrait": "none",
+          "vfxCues": [
+            { "action": "stop_all" },
+            { "action": "play", "key": "fx_arena_collapse", "anchor": "bad_collapse", "scale": 1.1 }
+          ],
+          "text": "闘技場の積み木が次々と崩れていく。仲間の呼びかける声が、一つずつ遠のいていく。"
+        },
         { "speaker": "kidaru", "shot": "S_BAD_COLLAPSE", "portrait": "none", "text": "……あつ、せん……ぱい……" },
-        { "speaker": "", "direction": true, "shot": "S_BAD_SHADOW_PILE", "cue": "bad_shadow_pile", "se": "silence", "portrait": "none", "text": "静寂。崩れた積み木の山の上に、一人立つ黒い影。空いた穴を埋める者はどこにもいない。" },
+        { "speaker": "", "direction": true, "shot": "S_BAD_SHADOW_PILE", "cue": "bad_shadow_pile", "se": "silence", "portrait": "none", "vfxCues": [{ "action": "stop_all" }], "text": "静寂。崩れた積み木の山の上に、一人立つ黒い影。空いた穴を埋める者はどこにもいない。" },
         { "speaker": "darumaotoshi", "cue": "bad_ending_card", "portrait": "none", "text": "……まだ、積み上がってる奴がいるな。全部、落としてやる" }
       ]
     }

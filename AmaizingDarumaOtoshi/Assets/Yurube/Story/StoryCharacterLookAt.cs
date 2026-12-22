@@ -351,10 +351,11 @@ namespace Yurube.Story
                 ? m_idleTiltAngle * Mathf.Sin(timelineTime * 0.55f + m_phase)
                 : 0f;
 
-            // 疲労時（試合直後）：体をわずかに前傾させ、速く深い荒い呼吸モーションを重ねる
+            // 疲労時（試合直後）：体をわずかに前傾させ、速く深い荒い呼吸モーションとハンマーの脱力を重ねる
             float breathWave = m_exhaustedBlend > 0.001f ? Mathf.Sin(timelineTime * 4.8f + m_phase) : 0f;
-            float exhaustedLeanPitch = (11.5f + 2.6f * breathWave) * m_exhaustedBlend;
-            float exhaustedBounce = (-0.035f + 0.022f * breathWave) * m_exhaustedBlend;
+            float exhaustedLeanPitch = (14.5f + 3.2f * breathWave) * m_exhaustedBlend;
+            float exhaustedBounce = (-0.040f + 0.030f * breathWave) * m_exhaustedBlend;
+            float exhaustedHammerPitch = 28f * m_exhaustedBlend;
 
             Transform root = m_bodyRoot != null ? m_bodyRoot : transform;
             if (root != null)
@@ -378,7 +379,7 @@ namespace Yurube.Story
 
             if (m_hammerPivot != null)
             {
-                m_hammerPivot.localRotation = m_hammerBaseRot * Quaternion.Euler(hammerPitch, 0f, 0f);
+                m_hammerPivot.localRotation = m_hammerBaseRot * Quaternion.Euler(hammerPitch + exhaustedHammerPitch, 0f, 0f);
             }
         }
     }

@@ -60,30 +60,30 @@
     {
       "id": "akadaru",
       "hasPose": true,
-      "position": { "x": -1.75, "y": 0.0, "z": 0.15 },
-      "yaw": 122.0,
+      "position": { "x": -1.85, "y": 0.0, "z": 0.15 },
+      "yaw": 100.0,
       "hasCamera": true,
-      "camPos": { "x": 0.35, "y": 2.18, "z": -2.15 },
+      "camPos": { "x": 0.60, "y": 2.18, "z": -0.75 },
       "camLookOffset": { "x": 0.0, "y": 1.65, "z": 0.0 },
       "fov": 35.0
     },
     {
       "id": "iwadaru",
       "hasPose": true,
-      "position": { "x": 1.45, "y": 0.0, "z": 1.15 },
-      "yaw": -132.0,
+      "position": { "x": 1.55, "y": 0.0, "z": 1.20 },
+      "yaw": -118.0,
       "hasCamera": true,
-      "camPos": { "x": -0.25, "y": 2.20, "z": -1.65 },
+      "camPos": { "x": -0.55, "y": 2.20, "z": -0.45 },
       "camLookOffset": { "x": 0.0, "y": 1.65, "z": 0.0 },
       "fov": 35.0
     },
     {
       "id": "hebidaru",
       "hasPose": true,
-      "position": { "x": 2.05, "y": 0.0, "z": -0.85 },
-      "yaw": -118.0,
+      "position": { "x": 2.15, "y": 0.0, "z": -0.95 },
+      "yaw": -100.0,
       "hasCamera": true,
-      "camPos": { "x": -0.10, "y": 2.18, "z": -2.85 },
+      "camPos": { "x": -0.25, "y": 2.18, "z": -1.95 },
       "camLookOffset": { "x": 0.0, "y": 1.65, "z": 0.0 },
       "fov": 35.0
     }
@@ -99,12 +99,12 @@
     ]
   },
   "before": [
-    { "speaker": "", "direction": true, "shot": "S_FINAL_WIDE", "text": "全国大会決勝の舞台。観客席にはだるげんき・だるクール・ちえだる。最上段の貴賓席には主催者だるきんぐが座っている。" },
-    { "speaker": "iwadaru", "lookTarget": "akadaru", "text": "ガハハ！ 約束通り、敗者復活から這い上がったぞ、七転の主将！" },
-    { "speaker": "hebidaru", "lookTarget": "akadaru", "text": "ボクもいるよ。……この決勝を制した者だけが、貴賓席の『王』と一騎打ちする権利を得る" },
-    { "speaker": "akadaru", "lookTarget": "iwadaru", "text": "ああ。お前たちを倒して優勝し、必ずあの男の目の前に立つ！" },
-    { "speaker": "daruking", "shot": "S_DARUKING_VIP", "text": "ほう……勝ち上がって見せよ、若き挑戦者どもよ" },
-    { "speaker": "midaru", "shot": "S_AUDIENCE_MIDARU", "text": "いわだるの突進とへびだるの曲がる弾の同時対処です。落ち着いて打ち返しと連鎖を使いましょう！" }
+    { "speaker": "", "direction": true, "shot": "S_FINAL_WIDE", "faces": [{ "characterId": "akadaru", "expression": "serious" }], "text": "全国大会決勝の舞台。観客席にはだるげんき・だるクール・ちえだる。最上段の貴賓席には主催者だるきんぐが座っている。" },
+    { "speaker": "iwadaru", "motion": "appeal", "lookTarget": "akadaru", "text": "ガハハ！ 約束通り、敗者復活から這い上がったぞ、七転の主将！" },
+    { "speaker": "hebidaru", "motion": "nod", "lookTarget": "akadaru", "text": "ボクもいるよ。……この決勝を制した者だけが、貴賓席の『王』と一騎打ちする権利を得る" },
+    { "speaker": "akadaru", "expression": "serious", "motion": "nod", "lookTarget": "iwadaru", "cameraZoom": 1.8, "text": "ああ。お前たちを倒して優勝し、必ずあの男の目の前に立つ！" },
+    { "speaker": "daruking", "shot": "S_DARUKING_VIP", "motion": "none", "cameraZoom": 1.6, "se": "tension_drone", "text": "ほう……勝ち上がって見せよ、若き挑戦者どもよ" },
+    { "speaker": "midaru", "shot": "S_AUDIENCE_MIDARU", "motion": "nod", "text": "いわだるの突進とへびだるの曲がる弾の同時対処です。落ち着いて打ち返しと連鎖を使いましょう！" }
   ],
   "tutorial": [],
   "matchStart": [],
@@ -118,10 +118,11 @@
       "character": "iwadaru",
       "triggerAlways": true,
       "climaxZoom": true,
+      "climaxOnlyOnLastOut": true,
       "climaxSlowScale": 0.3,
       "climaxSlowSeconds": 1.15,
-      "climaxZoomDistance": 7.5,
-      "climaxZoomFov": 25.0,
+      "climaxZoomDistance": 12.0,
+      "climaxZoomFov": 32.0,
       "lines": [
         { "speaker": "iwadaru", "text": "ぐぬぅっ……！ 壁を越えたか！" }
       ]
@@ -130,10 +131,11 @@
       "character": "hebidaru",
       "triggerAlways": true,
       "climaxZoom": true,
+      "climaxOnlyOnLastOut": true,
       "climaxSlowScale": 0.3,
       "climaxSlowSeconds": 1.15,
-      "climaxZoomDistance": 7.5,
-      "climaxZoomFov": 25.0,
+      "climaxZoomDistance": 12.0,
+      "climaxZoomFov": 32.0,
       "lines": [
         { "speaker": "hebidaru", "text": "……まっすぐすぎるよ、あつだる" }
       ]
@@ -160,13 +162,40 @@
   ],
   "afterMood": "bright",
   "after": [
-    { "speaker": "iwadaru", "lookTarget": "akadaru", "text": "ぐぬぅ……また壁を越えたか！ ……オレ様の煽りはここまでだ。あとはお前が決めろ！" },
-    { "speaker": "hebidaru", "lookTarget": "akadaru", "text": "……見事だよ、あつだる。ボクは客席で見届けるよ。キミが何を選ぶのかをね" },
-    { "speaker": "", "direction": true, "shot": "S_FINAL_WIDE", "se": "cheer", "text": "あつだるが決勝戦を制し、全国優勝が決定！ 会場に大歓声が響き渡る。" },
-    { "speaker": "kidaru", "shot": "S_AUDIENCE_KIDARU", "text": "やったーー！！ あつせんぱい、全国制覇ですーー！！" },
-    { "speaker": "", "direction": true, "shot": "S_DARUKING_DESCEND", "cue": "daruking_descend", "se": "cheer_fade", "text": "歓声の中、貴賓席の扉が開き、主催者だるきんぐが静かに階段を降りて舞台へ立つ。会場の空気が一変する。" },
-    { "speaker": "daruking", "shot": "S_DARUKING_STAGE", "text": "見事だ、七転高校主将あつだる。全国優勝の栄誉と、余への挑戦権を認めよう" },
-    { "speaker": "akadaru", "lookTarget": "camera", "text": "……やっと、ここまで来たぞ、だるきんぐ……！" }
+    { "speaker": "iwadaru", "motion": "nod", "lookTarget": "akadaru", "text": "ぐぬぅ……また壁を越えたか！ ……オレ様の煽りはここまでだ。あとはお前が決めろ！" },
+    { "speaker": "hebidaru", "motion": "none", "lookTarget": "akadaru", "text": "……見事だよ、あつだる。ボクは客席で見届けるよ。キミが何を選ぶのかをね" },
+    {
+      "speaker": "",
+      "direction": true,
+      "shot": "S_FINAL_WIDE",
+      "se": "cheer",
+      "vfxCues": [
+        { "action": "play", "key": "fx_confetti", "useScreenPos": true, "screenX": 0.5, "screenY": 0.88, "screenDepth": 5.5, "scale": 1.1 }
+      ],
+      "text": "あつだるが決勝戦を制し、全国優勝が決定！ 会場に大歓声が響き渡る。"
+    },
+    {
+      "speaker": "kidaru",
+      "shot": "S_AUDIENCE_TRIO",
+      "motion": "appeal",
+      "vfxCues": [
+        { "action": "play", "key": "fx_confetti", "useScreenPos": true, "screenX": 0.5, "screenY": 0.88, "screenDepth": 4.5, "scale": 1.0 }
+      ],
+      "text": "やったーー！！ あつせんぱい、全国制覇ですーー！！"
+    },
+    {
+      "speaker": "",
+      "direction": true,
+      "shot": "S_DARUKING_DESCEND",
+      "cue": "daruking_descend",
+      "se": "cheer_fade,heavy_hammer",
+      "vfxCues": [
+        { "action": "stop_all" }
+      ],
+      "text": "歓声の中、貴賓席の扉が開き、主催者だるきんぐが静かに階段を降りて舞台へ立つ。会場の空気が一変する。"
+    },
+    { "speaker": "daruking", "shot": "S_DARUKING_STAGE", "motion": "none", "cameraZoom": 1.6, "se": "tension_drone", "text": "見事だ、七転高校主将あつだる。全国優勝の栄誉と、余への挑戦権を認めよう" },
+    { "speaker": "akadaru", "expression": "serious", "motion": "none", "lookTarget": "camera", "cameraZoom": 2.2, "text": "……やっと、ここまで来たぞ、だるきんぐ……！" }
   ],
   "newspaper": {
     "header": "だるま新聞",
