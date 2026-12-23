@@ -47,6 +47,23 @@ namespace Yurube
         [Tooltip("回る速さ(度/秒)。全部のハンマーが等間隔のまま同じ向きに回る(衛星)。マイナスで反時計回り")]
         [SerializeField] float m_stormOrbitSpeed = 468.0f;
 
+        [Header("紅蓮乱舞の強化版(suehara 2026-12-23)。積み木を10段積んで発動すると出る")]
+        // 外側の輪を体から離して本数を増やし、空いた内側に外側と同じ大きさのハンマーの輪を作って逆向きに回す
+        // 外側の輪の半径は、内側のハンマーが届く所 + m_boostRingGap に自動で決める(内側と重ならないように)
+        [Tooltip("外側のハンマーの本数。通常版は 5")]
+        [SerializeField] int m_boostOuterCount = 7;
+        [Tooltip("内側のハンマーの本数(大きさは外側と同じ)")]
+        [SerializeField] int m_boostInnerCount = 5;
+        [Tooltip("内側のハンマーの支点が回る半径(m)")]
+        [SerializeField] float m_boostInnerRadius = 0.55f;
+        [Tooltip("内側のハンマーが届く所から、外側のハンマーの支点までの隙間(m)")]
+        [SerializeField] float m_boostRingGap = 0.1f;
+        [Tooltip("内側のハンマーの回る速さ(外側に対する倍率)。外側とは逆向きに回る")]
+        [SerializeField] float m_boostInnerSpeedRatio = 1.0f;
+
+        // 強化版の外側の輪の半径(内側のハンマーが届く所の外)
+        float BoostOuterRadius => AkadaruHammerStorm.ReachFor(m_character, m_stormHammerScale, m_boostInnerRadius) + m_boostRingGap;
+
         DarumaCharacter m_character;
         SpecialGauge m_gauge;
         Material m_effectMaterial;
@@ -57,7 +74,10 @@ namespace Yurube
         public float Speed => m_speed;
         // CPU 用(suehara): ハンマーの嵐を使うか / 回るハンマーが届く距離
         public bool UsesHammerStorm => m_useHammerStorm;
-        public float StormReach => AkadaruHammerStorm.ReachFor(m_character, m_stormHammerScale);
+        // (suehara 2026-12-23) 今発動すると強化版になるなら、強化版の外側の輪で届く距離
+        public float StormReach => UltBoost.IsBoosted(m_character)
+            ? AkadaruHammerStorm.ReachFor(m_character, m_stormHammerScale, BoostOuterRadius)
+            : AkadaruHammerStorm.ReachFor(m_character, m_stormHammerScale);
         // ラボ表示用: 紅蓮乱舞の残り時間・ハンマー倍率・インスタンス
         public float StormHammerScale => m_stormHammerScale;
         public float StormDuration => m_stormDuration;
@@ -168,20 +188,36 @@ namespace Yurube
             if (m_storm != null) return false;   // 発動中は重ねられない
             if (m_character.Hammer != null && m_character.Hammer.IsBusy) return false;
 
+            // 積み木を10段積んでいたら強化版(suehara 2026-12-23)
+            bool boosted = UltBoost.IsBoosted(m_character);
             m_gauge.Consume();
-            // ネット対戦用(suehara): クライアントでも同じ見た目を出す(当たり判定はホストだけ)
-            SpecialNet.Send(m_character, this, kNetStorm, new[] { 0.0f });
-            PlayStorm();
+            // ネット対戦用(suehara): クライアントでも同じ見た目を出す(当たり判定はホストだけ)。v[0] = 強化版なら 1
+            SpecialNet.Send(m_character, this, kNetStorm, new[] { boosted ? 1.0f : 0.0f });
+            PlayStorm(boosted);
 
-            if (m_logSpecial) Debug.Log($"[あかだる] 必殺技『{m_stormName}』発動", this);
+            if (m_logSpecial) Debug.Log($"[あかだる] 必殺技『{m_stormName}』発動{(boosted ? "（強化版）" : "")}", this);
             return true;
         }
 
-        void PlayStorm()
+        void PlayStorm(bool boosted)
         {
             var root = new GameObject("AkadaruHammerStorm");
             m_storm = root.AddComponent<AkadaruHammerStorm>();
-            m_storm.Initialize(m_character, m_stormDuration, m_stormHitInterval, m_stormKnockSpeed, m_stormHammerScale, m_stormOrbitSpeed);
+            if (boosted)
+            {
+                // 強化版(suehara 2026-12-23): 外側の輪を離して本数を増やし、空いた内側に同じ大きさの逆回りの輪を作る。同じ敵を殴る間隔はなし
+                var rings = new[]
+                {
+                    new AkadaruHammerStorm.Ring { count = m_boostOuterCount, orbitRadius = BoostOuterRadius, scale = m_stormHammerScale, orbitSpeed = m_stormOrbitSpeed },
+                    new AkadaruHammerStorm.Ring { count = m_boostInnerCount, orbitRadius = m_boostInnerRadius, scale = m_stormHammerScale,
+                        orbitSpeed = -m_stormOrbitSpeed * m_boostInnerSpeedRatio, phase = 180.0f / Mathf.Max(1, m_boostInnerCount) },
+                };
+                m_storm.Initialize(m_character, m_stormDuration, 0.0f, m_stormKnockSpeed, rings, true);
+            }
+            else
+            {
+                m_storm.Initialize(m_character, m_stormDuration, m_stormHitInterval, m_stormKnockSpeed, m_stormHammerScale, m_stormOrbitSpeed);
+            }
             m_stormActiveUntil = Time.time + 0.25f + Mathf.Max(0.1f, m_stormDuration);
             SpecialCutIn.Show(m_stormName, m_cutInColor, m_effectMaterial, m_character, null, m_character.Stack != null ? m_character.Stack.Count : 0);
         }
@@ -202,7 +238,7 @@ namespace Yurube
         {
             if (ev == kNetStorm)
             {
-                if (m_storm == null) PlayStorm();
+                if (m_storm == null) PlayStorm(v.Length > 0 && v[0] > 0.5f);
                 return;
             }
             if (ev != kNetActivate || v.Length < 6 || blocks.Length < 1 || blocks[0] == null) return;

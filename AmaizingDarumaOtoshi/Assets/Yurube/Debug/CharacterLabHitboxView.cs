@@ -136,8 +136,10 @@ namespace Yurube.Lab
                     if (pivot == null || !pivot.name.StartsWith("StormHammer")) continue;
 
                     float appear = Mathf.Max(0.01f, pivot.localScale.x);
-                    float size = scale * appear;
-                    float arm = armLength * appear;
+                    // 強化版は輪ごとにハンマーの大きさが違うので、1本ずつの大きさを使う(suehara 2026-12-23)
+                    float pivotScale = int.TryParse(pivot.name.Substring("StormHammer".Length), out int h) ? storm.ScaleOf(h) : scale;
+                    float size = pivotScale * appear;
+                    float arm = baseArm * pivotScale * appear;
                     Vector3 pivotPos = pivot.position;
                     Vector3 dir = pivot.rotation * Vector3.forward;
                     Vector3 headAxis = pivot.rotation * Vector3.up;
