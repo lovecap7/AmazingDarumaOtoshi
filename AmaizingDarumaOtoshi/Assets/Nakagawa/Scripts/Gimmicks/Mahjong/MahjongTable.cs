@@ -515,7 +515,8 @@ namespace Nakagawa
             {
                 if (g.Visual == null) continue;
                 // 吸い込まれずに卓に残っていた牌は、煙を出して消す
-                if (!g.Gone && g.Visual.gameObject.activeSelf && g.Visual.position.y > Center.y - 1.0f) GimmickBurst.Play(m_refillEffect, g.Visual.position, 3.0f);
+                // シーンを閉じる途中は出さない(エフェクトが片付けられずに残り、エラーになる。Fujihara)
+                if (gameObject.scene.isLoaded && !g.Gone && g.Visual.gameObject.activeSelf && g.Visual.position.y > Center.y - 1.0f) GimmickBurst.Play(m_refillEffect, g.Visual.position, 3.0f);
                 Destroy(g.Visual.gameObject);
             }
             m_giants.Clear();

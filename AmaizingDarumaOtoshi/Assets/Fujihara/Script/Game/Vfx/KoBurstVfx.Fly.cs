@@ -71,6 +71,7 @@ public partial class KoBurstVfx
         {
             if (!r.enabled || !r.gameObject.activeInHierarchy) continue;
             if (!(r is MeshRenderer) && !(r is SkinnedMeshRenderer)) continue;
+            if (IsEffect(r)) continue;
             if (r is MeshRenderer && (r.GetComponent<MeshFilter>() == null || r.GetComponent<MeshFilter>().sharedMesh == null)) continue;
             if (!has) { bounds = r.bounds; has = true; }
             else bounds.Encapsulate(r.bounds);
@@ -84,7 +85,7 @@ public partial class KoBurstVfx
         var block = new MaterialPropertyBlock();
         foreach (var r in renderers)
         {
-            if (!r.enabled || !r.gameObject.activeInHierarchy) continue;
+            if (!r.enabled || !r.gameObject.activeInHierarchy || IsEffect(r)) continue;
             Mesh mesh;
             Vector3 scale;
             if (r is SkinnedMeshRenderer skinned)
@@ -120,6 +121,13 @@ public partial class KoBurstVfx
             pr.shadowCastingMode = ShadowCastingMode.Off;
         }
         return root;
+    }
+
+    // 体に付いている演出用の板（毒の輪・泡など）か。元のキャラと一緒にマテリアルが消えてピンクになるので、写し取らない
+    static bool IsEffect(Renderer r)
+    {
+        var m = r.sharedMaterial;
+        return m == null || m.renderQueue >= (int)RenderQueue.Transparent;
     }
 
     void CleanupFlyer(GameObject body, List<Mesh> baked)
@@ -166,6 +174,7 @@ public partial class KoBurstVfx
             yield break;
         }
 
+        bodySize *= s.koFlyScale;   // ここから先の bodySize はエフェクトの大きさにだけ使う（飛ぶ体はそのまま）
         Vector3 start = body.transform.position;
         Color hot = s.koBurstBoltColor;
         Color outline = s.koBurstOutlineColor;
@@ -214,7 +223,7 @@ public partial class KoBurstVfx
         }
 
         // 止めている間は、その場でブルブル震え、色がチカチカ変わる白い光が明滅する
-        for (float t = 0f; t < freeze; t += Time.unscaledDeltaTime)
+        for (float t = 0f; t < freeze && cam != null; t += Time.unscaledDeltaTime)
         {
             body.transform.position = start + Random.insideUnitSphere * 0.12f * bodySize;
             hitTime += Time.unscaledDeltaTime;
@@ -266,6 +275,7 @@ public partial class KoBurstVfx
         float flyTime = 0f;
         for (float t = 0f; t < s.koFlyMaxTime; t += Time.unscaledDeltaTime)
         {
+            if (cam == null) break;   // 途中でシーンが切り替わって、カメラが無くなった
             float dt = Time.unscaledDeltaTime;
             flyTime += dt;
             body.transform.position += vel * dt;
@@ -323,6 +333,15 @@ public partial class KoBurstVfx
         }
         if (hitBurst != null) { Kill(hitBurst); Kill(flash); Kill(focus); Kill(dim); }
         if (boom != null) { Kill(boomDark); Kill(boom); }
+
+        // シーンが切り替わっていたら、続き（光の柱）は出さずに片付けて終わる
+        if (cam == null)
+        {
+            CleanupFlyer(body, baked);
+            if (trailMat != null) Destroy(trailMat);
+            foreach (var lr in new[] { inkOuter, inkMid, inkCore }) { Destroy(lr.sharedMaterial); Destroy(lr.gameObject); }
+            yield break;
+        }
 
         // 3. 画面の端から光の柱
         Vector3 pos = body.transform.position;
@@ -398,7 +417,7 @@ public partial class KoBurstVfx
 
     IEnumerator Blast(Camera cam, Vector2 edgeVp, float depth, Vector2 screenDir, Color pc, MatchVfxSettings s, float seed)
     {
-        float h = 2f * depth * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);   // その奥行きでの画面の高さ（m）
+        float h = 2f * depth * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * s.koFlyScale;   // その奥行きでの画面の高さ（m）× 大きさの倍率
         Vector3 right = cam.transform.right, up = cam.transform.up;
         Vector3 edge = cam.ViewportToWorldPoint(new Vector3(edgeVp.x, edgeVp.y, depth));
         Vector3 inward = -(right * screenDir.x + up * screenDir.y).normalized;   // 吹っ飛んだ向きの反対 = ステージのほう
@@ -448,7 +467,7 @@ public partial class KoBurstVfx
         float interval = Mathf.Max(0.01f, s.koBurstBoltFlickerInterval);
         float reshape = 0f;
 
-        for (float t = 0f; t < time; t += Time.unscaledDeltaTime)
+        for (float t = 0f; t < time && cam != null; t += Time.unscaledDeltaTime)
         {
             float u = t / time;
             float alpha = u < 0.55f ? 1f : 1f - (u - 0.55f) / 0.45f;

@@ -207,14 +207,18 @@ namespace Yurube
             if (spriteShader == null) spriteShader = Shader.Find("Universal Render Pipeline/Unlit");
             if (spriteShader == null) spriteShader = Shader.Find("Unlit/Texture");
 
+            // 沼の面・ふち・波紋は、床のある所にだけ描く(台や壁の外へはみ出さない。無ければ今までのシェーダー。Fujihara)
+            Shader groundShader = Shader.Find("Fujihara/SwampGroundClip");
+            if (groundShader == null) groundShader = spriteShader;
+
             if (spriteShader != null)
             {
-                m_discMaterial = new Material(spriteShader);
+                m_discMaterial = new Material(groundShader);
                 m_discMaterial.mainTexture = GetSwampTexture();
                 if (m_discMaterial.HasProperty("_Color"))
                     m_discMaterial.SetColor("_Color", new Color(1.0f, 1.0f, 1.0f, 1.0f));
 
-                m_boundaryMaterial = new Material(spriteShader);
+                m_boundaryMaterial = new Material(groundShader);
                 m_boundaryMaterial.mainTexture = GetRingTexture();
                 if (m_boundaryMaterial.HasProperty("_Color"))
                     m_boundaryMaterial.SetColor("_Color", new Color(0.55f, 1.0f, 0.35f, 0.85f));
@@ -224,7 +228,7 @@ namespace Yurube
                 if (m_bubbleMaterial.HasProperty("_Color"))
                     m_bubbleMaterial.SetColor("_Color", new Color(0.55f, 1.0f, 0.45f, 0.8f));
 
-                m_rippleMaterial = new Material(spriteShader);
+                m_rippleMaterial = new Material(groundShader);
                 m_rippleMaterial.mainTexture = GetRingTexture();
                 if (m_rippleMaterial.HasProperty("_Color"))
                     m_rippleMaterial.SetColor("_Color", new Color(0.7f, 0.45f, 1.0f, 0.55f));
@@ -258,7 +262,8 @@ namespace Yurube
             m_boundaryLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             m_boundaryLine.receiveShadows = false;
 
-            Shader shader = Shader.Find("Sprites/Default");
+            Shader shader = Shader.Find("Fujihara/SwampGroundClip");   // 床のある所にだけ描く(Fujihara)
+            if (shader == null) shader = Shader.Find("Sprites/Default");
             if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
             if (shader == null) shader = Shader.Find("Unlit/Color");
             if (shader != null)

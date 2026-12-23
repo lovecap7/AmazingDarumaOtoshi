@@ -234,6 +234,8 @@ public class MatchVfxSettings : ScriptableObject
     public bool koInkImpactFrames = true;
 
     [Header("11-2. 吹っ飛び（見た目が「吹っ飛び」のとき）")]
+    [Tooltip("吹っ飛びのエフェクト全体の大きさの倍率（はじける光・軌跡・煙・光の柱をまとめて変える。1 で元の大きさ。飛んでいくキャラの大きさは変わらない）")]
+    [Range(0.2f, 1.5f)] public float koFlyScale = 0.6f;
     [Tooltip("吹っ飛ぶ前に、画面全体をピタッと止める時間（実時間・秒）。ふつうのヒットストップより長くして「決まった！」感を出す。0 でふつうのヒットストップだけ")]
     [Min(0f)] public float koFlyFreezeTime = 0.2f;
     [Tooltip("止めている間、やられた所のまわりを暗くする濃さ（0 で暗くしない）")]

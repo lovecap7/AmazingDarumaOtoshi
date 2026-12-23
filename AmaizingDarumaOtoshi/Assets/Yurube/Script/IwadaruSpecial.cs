@@ -567,6 +567,8 @@ namespace Yurube
                 // 相手の積み木も必ず消えるよう、死亡前に段を落とす
                 DestroyStack(character);
                 character.Eliminate(EliminationCause.Other, Vector3.up, character.transform.position);
+                // 出した人の撃墜として数える(Fujihara)
+                if (character.IsEliminated) m_character.OnDealtDamage();
             }
 
             if (cinematics != null)

@@ -774,6 +774,8 @@ namespace Yurube
                 if (offset.sqrMagnitude > halfWidth * halfWidth) continue;
 
                 character.Eliminate(EliminationCause.Other, Vector3.up, character.transform.position);
+                // 出した人の撃墜として数える(Fujihara)
+                if (character.IsEliminated && m_character != null) m_character.OnDealtDamage();
             }
         }
 

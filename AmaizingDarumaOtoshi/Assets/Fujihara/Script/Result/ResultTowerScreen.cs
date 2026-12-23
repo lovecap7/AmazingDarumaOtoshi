@@ -322,11 +322,7 @@ public class ResultTowerScreen : MonoBehaviour
             var t = MakeTower(tops[i], new Vector3(x, 0f, 0f));
             t.face.root.localPosition = new Vector3(WaitSide, HeadR, 0f);   // 積み終わるまで横で待つ
             AddBlocks(t, tops[i].blockColors);   // 試合の最後に持っていた積み木（同じ色）
-            if (!isDraw)
-            {
-                t.crown = MakeCrown(t.root);
-                t.crown.gameObject.SetActive(false);
-            }
+            if (!isDraw) MakeHeadCrown(t);   // 王冠のモデル（表彰台と同じ）
             towers.Add(t);
         }
 

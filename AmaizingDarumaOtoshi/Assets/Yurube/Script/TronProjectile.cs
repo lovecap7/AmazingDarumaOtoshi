@@ -252,6 +252,8 @@ namespace Yurube
             {
                 if (m_log) Debug.Log("[あかだる] トロン命中 → 積み木なしで即死", this);
                 target.Eliminate(EliminationCause.Projectile);
+                // 出した人の撃墜として数える(Fujihara)
+                if (target.IsEliminated && m_owner != null) m_owner.OnDealtDamage();
                 return;
             }
 

@@ -169,6 +169,8 @@ namespace Yurube
                 if (m_owner != null && DarumaMatch.AreFriends(m_owner, c)) continue;   // チーム戦: 味方は除く
                 if (!IsInside(c.transform.position)) continue;
                 c.Eliminate(EliminationCause.Other, Vector3.up, c.transform.position);
+                // 出した人の撃墜として数える(Fujihara)
+                if (c.IsEliminated && m_owner != null) m_owner.OnDealtDamage();
                 KilledCount++;
             }
         }

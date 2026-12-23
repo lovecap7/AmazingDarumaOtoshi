@@ -274,6 +274,7 @@ public abstract class HeroCutInBase : MonoBehaviour
     void Update()
     {
         if (!m_active) return;
+        if (m_stage == null) { End(); return; }   // 途中でシーンが切り替わって、舞台が無くなった（時間を止めたままにしない）
         // 時間は1フレームずつ（最大 1/20 秒）進める。始めの準備で時間がかかっても、演出が飛ばないように
         bool frozen = FreezeAt >= 0f;
         float dt = frozen ? 1f / 60f : Mathf.Min(Time.unscaledDeltaTime, 0.05f);
