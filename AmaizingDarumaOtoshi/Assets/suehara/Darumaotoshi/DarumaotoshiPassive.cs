@@ -143,11 +143,13 @@ namespace Yurube
         // ハンマーの直撃(打ち返し・積み木への命中は除く)
         void OnHammerHit(HammerHitInfo info)
         {
-            if (m_applying || !Working || UltActive) return;   // 必殺技の突進も同じ知らせで来るので、必殺技の間は数えない
+            // 必殺技の突進の命中も同じ知らせで来る。突進の命中もスタックに数える(2026-12-23)
+            if (m_applying || !Working) return;
             if (!ReferenceEquals(info.Owner, m_character)) return;
             if (!info.Damaged || info.ReturnCount > 0) return;
             if (!(info.Target is DarumaCharacter victim) || victim == m_character) return;
-            AddStack(victim, victim.transform.position - m_character.transform.position, "ハンマー");
+            if (UltActive) AddStack(victim, m_character.transform.forward, "必殺技の突進", true);
+            else AddStack(victim, victim.transform.position - m_character.transform.position, "ハンマー");
         }
 
         // 自分が飛ばした積み木が、敵に当たった(まだ段は落ちていない。直後の OnDealtDamage で確かめる)
@@ -182,7 +184,9 @@ namespace Yurube
             AddStack(victim, dir, "弾");
         }
 
-        void AddStack(DarumaCharacter victim, Vector3 dir, string how)
+        // fromUlt: 必殺技の突進の命中。8段積みの「いつも2段抜き」は使わず、ふつうにスタックをためる
+        // (突進は6秒で何十回も当たるので、毎回2段抜きにすると強すぎる)
+        void AddStack(DarumaCharacter victim, Vector3 dir, string how, bool fromUlt = false)
         {
             var match = DarumaMatch.Current;
             if (match != null && match.IsFriendly(m_character, victim)) return;
@@ -190,7 +194,7 @@ namespace Yurube
             int need = NeededFor(level);
             if (need <= 0) return;
 
-            if (AlwaysDouble)
+            if (AlwaysDouble && !fromUlt)
             {
                 // たくさん積んでいる間は、スタックを使わずに毎回2段抜き(スタックはそのまま)
                 ScheduleSecondKnock(victim, dir);
@@ -331,10 +335,21 @@ namespace Yurube
 
         // スタックの丸を、頭の上の名札(「1P」「CPU1」)のさらに上に並べる
         // (「Lv」の文字は名札の下で頭に重なるので、その下には置かない。Lv の表示と同じく、LevelParams の showLevel がオフなら出さない)
+        // どれかのキャラの必殺技カットインが出ているか(イナイレ風のカットインは SpecialCutIn などの IsPlaying に入っている)
+        static bool IsCutInPlaying()
+        {
+            return SpecialCutIn.IsPlaying || IwadaruCutIn.IsPlaying
+                || HebidaruCutIn.IsPlaying || DaruKingCutIn.IsPlaying
+                || AodaruCutIn.IsPlaying || MidaruCutIn.IsPlaying
+                || KidaruCutIn.IsPlaying;
+        }
+
         void OnGUI()
         {
             if (Event.current.type != EventType.Repaint) return;
             if (!Working || LevelHud.Suppress || !LevelParams.Instance.showLevel) return;
+            // OnGUI はどの画面よりも手前に描かれるので、必殺技のカットイン中は出さない(2026-12-23)
+            if (IsCutInPlaying()) return;
             if (Time.unscaledTime - m_levelUpTime < kLevelUpPopTime) return;
             int need = NeededFor(Level());
             if (need <= 0) return;

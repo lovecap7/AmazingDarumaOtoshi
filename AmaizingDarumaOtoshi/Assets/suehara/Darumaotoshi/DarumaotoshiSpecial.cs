@@ -9,7 +9,8 @@ namespace Yurube
     //  2. 端で止まり、スティックで向きを狙ってハンマー(または必殺技)ボタンで発射。反対側のステージ端まで高速で突っ切る
     //  3. 突っ切っている間に触れた敵は、ハンマーで殴られたときと同じく最下段を1段落とされる(首だけなら脱落)。1回の突進で同じ敵には1回だけ
     //  4. 効果時間のあいだは、端から何度でも突進できる。効果時間中は無敵(体を物理から外して動かす)
-    // ステージ端 = その向きで、同じ高さの足場がある一番遠い所。移動・突進は地形(壁・段差・穴)をすべて貫通して一直線に進む(2026-12-17)
+    // ステージ端 = その向きで、同じ高さの足場がある一番遠い所。移動・突進は壁・段差・穴があっても止まらず一直線に進む(2026-12-17)
+    // 進む先に障害物があるときは、すり抜けずにその上を乗り越えて進む。穴の上は高さを保って飛び越える(2026-12-23。狙いの線も同じ道筋)
     // CPU は端に着いたら一番近い敵の方へ自動で撃つ
     // 動きと当たり判定はホストだけ(ネット対戦のクライアントはカットインと線だけ)
     [RequireComponent(typeof(DarumaCharacter))]
@@ -21,11 +22,11 @@ namespace Yurube
         [Tooltip("効果時間(秒)。この間、端から何度でも突進できる")]
         [SerializeField] float m_duration = 6.0f;
         [Tooltip("最初に一番近い端へ移動する速さ(m/秒)")]
-        [SerializeField] float m_toEdgeSpeed = 50.0f;   // 2026-12-17 25 → 50(2倍)
+        [SerializeField] float m_toEdgeSpeed = 75.0f;   // 2026-12-17 25 → 50(2倍)、12-23 50 → 75
         [Tooltip("突進の速さ(m/秒)")]
-        [SerializeField] float m_dashSpeed = 60.0f;     // 2026-12-17 30 → 60(2倍)
+        [SerializeField] float m_dashSpeed = 90.0f;     // 2026-12-17 30 → 60(2倍)、12-23 60 → 90
         [Tooltip("突進の当たり判定の半径(m。体の中心から)")]
-        [SerializeField] float m_hitRadius = 1.8f;      // 2026-12-17 1.0 → 1.8
+        [SerializeField] float m_hitRadius = 2.2f;      // 2026-12-17 1.0 → 1.8、12-23 1.8 → 2.2
         [Tooltip("足場の端から残す幅(m)")]
         [SerializeField] float m_edgeMargin = 0.6f;
         [Tooltip("CPU: 端に着いてから撃つまでの時間(秒)")]
@@ -158,6 +159,7 @@ namespace Yurube
             // 足場の上にいないと撃てない(空中なら真下の足場を探す)
             if (!FindGround(m_character.transform.position, 8.0f, out Vector3 ground)) return false;
             if (!FindNearestEdge(ground, m_path)) return false;
+            OverObstacles(m_path);
 
             m_gauge.Consume();
             SpecialNet.Send(m_character, this, kNetActivate, new[] { m_duration });
@@ -171,7 +173,7 @@ namespace Yurube
             m_fireBuffered = false;
             m_state = State.ToEdge;
             Vector3 last = m_path[m_path.Count - 1];
-            Vector3 inward = ground - last;
+            Vector3 inward = ground - last;   // (道筋を障害物の上に上げても、最後の点は端のまま)
             inward.y = 0.0f;
             m_inward = inward.sqrMagnitude > 0.01f ? inward.normalized : -m_character.transform.forward;
 
@@ -250,6 +252,7 @@ namespace Yurube
             Vector3 start = m_character.transform.position;
             TraceToEdge(start, dir, m_aimPath);
             float length = PathLength(m_aimPath);
+            if (length >= kMinDash) OverObstacles(m_aimPath);
             DrawAim(m_aimPath, length >= kMinDash);
             FaceTo(dir);
 
@@ -261,6 +264,7 @@ namespace Yurube
                 if (!cpu) return;
                 TraceToEdge(start, m_inward, m_aimPath);
                 if (PathLength(m_aimPath) < kMinDash) return;
+                OverObstacles(m_aimPath);
                 dir = m_inward;
             }
             BeginDash(dir);
@@ -518,6 +522,92 @@ namespace Yurube
                 if (!IsIgnored(s_overlaps[i])) return false;
             return true;
         }
+
+        //========================================
+        // 障害物の上を通る道筋(2026-12-23)
+        //========================================
+
+        const float kMaxClimb = 6.0f;   // これより高い障害物は乗り越えない(すり抜ける)(m)
+        const float kRampSlope = 1.2f;  // 上り下りの傾き(横に1m進むあいだに上がる高さ。m)
+        const float kClearance = 0.05f; // 障害物の上面から浮かせる高さ(m)
+        const float kObstacleMin = 0.15f; // 足場からこれより高い面を障害物とみなす(m)
+        static float[] s_heights = new float[512];
+        static readonly List<Vector3> s_surface = new List<Vector3>();
+
+        // path(start → 行き先の2点)を、間にある障害物の上を通る道筋に置き換える
+        // 障害物の手前から坂のように上り、上面を通って、向こう側で下りる。穴の上は高さを保つ
+        void OverObstacles(List<Vector3> path)
+        {
+            if (path.Count != 2) return;
+            Vector3 a = path[0], b = path[1];
+            Vector3 flat = b - a;
+            flat.y = 0.0f;
+            float dist = flat.magnitude;
+            int n = Mathf.Max(1, Mathf.CeilToInt(dist / kStep));
+            if (s_heights.Length < n + 1) s_heights = new float[Mathf.NextPowerOfTwo(n + 1)];
+            float step = dist / n;
+
+            // 1. 各点の真下の上面の高さ(体の太さぶんの球で調べる。下の足場より低くはしない)
+            bool any = false;
+            for (int i = 0; i <= n; i++)
+            {
+                float t = (float)i / n;
+                Vector3 p = Vector3.Lerp(a, b, t);
+                float h = TopSurface(p, p.y);
+                s_heights[i] = h;
+                if (h > p.y + 0.02f) any = true;
+            }
+            if (!any) return;   // 障害物なし: 一直線のまま
+
+            // 2. 障害物の手前・向こうを坂にする(前から・後ろからの2回で、各点を「近くの高い所 − 距離×傾き」以上にする)
+            float drop = step * kRampSlope;
+            for (int i = 1; i <= n; i++) s_heights[i] = Mathf.Max(s_heights[i], s_heights[i - 1] - drop);
+            for (int i = n - 1; i >= 0; i--) s_heights[i] = Mathf.Max(s_heights[i], s_heights[i + 1] - drop);
+            // 始まりと行き先は、今の足元の高さのまま(坂は2点目から)
+            s_heights[0] = a.y;
+            s_heights[n] = b.y;
+
+            // 3. 点にして、傾きが変わる所だけ残す
+            s_surface.Clear();
+            for (int i = 0; i <= n; i++)
+            {
+                Vector3 p = Vector3.Lerp(a, b, (float)i / n);
+                p.y = s_heights[i];
+                if (i > 0 && i < n)
+                {
+                    float before = s_heights[i] - s_heights[i - 1];
+                    float after = s_heights[i + 1] - s_heights[i];
+                    if (Mathf.Abs(after - before) < 0.005f) continue;
+                }
+                s_surface.Add(p);
+            }
+            path.Clear();
+            path.AddRange(s_surface);
+        }
+
+        // pos の真上から見た、一番上の面の高さ(baseY より上、baseY + kMaxClimb まで。なければ baseY)
+        float TopSurface(Vector3 pos, float baseY)
+        {
+            float r = DarumaCharacter.kBodyRadius * 0.8f;
+            Vector3 origin = new Vector3(pos.x, baseY + kMaxClimb + r, pos.z);
+            int count = Physics.SphereCastNonAlloc(origin, r, Vector3.down, s_hits, kMaxClimb + r, ~0, QueryTriggerInteraction.Ignore);
+            float best = baseY;
+            for (int i = 0; i < count; i++)
+            {
+                var col = s_hits[i].collider;
+                // キャラ・積み木と見えない壁のほかは、壊せる物・動く物も乗り越える
+                if (col == null || IsInvisibleWall(col)) continue;
+                if (col.GetComponentInParent<DarumaCharacter>() != null || col.GetComponentInParent<TumikiBlock>() != null) continue;
+                if (s_hits[i].distance <= 0.0f) continue;   // 球が始めから重なっている(kMaxClimb より高い物)
+                if (s_hits[i].point.y < baseY + kObstacleMin) continue;   // 足場そのもの・小さな段差
+                float y = s_hits[i].point.y + kClearance;
+                if (y > best) best = y;
+            }
+            return best;
+        }
+
+        // ステージの外側を囲む見えない壁(乗り越えない)
+        static bool IsInvisibleWall(Collider col) => col.name.Contains("InvWall");
 
         static float PathLength(List<Vector3> path)
         {

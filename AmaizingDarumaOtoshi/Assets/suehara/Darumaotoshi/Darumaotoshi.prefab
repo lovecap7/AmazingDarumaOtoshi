@@ -749,9 +749,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Yurube.DarumaotoshiSpecial
   m_specialName: "\u3060\u308B\u307E\u75BE\u8D70"
   m_duration: 6
-  m_toEdgeSpeed: 50
-  m_dashSpeed: 60
-  m_hitRadius: 1.8
+  m_toEdgeSpeed: 75
+  m_dashSpeed: 90
+  m_hitRadius: 2.2
   m_edgeMargin: 0.6
   m_cpuAimDelay: 0.1
   m_color: {r: 0.97, g: 0.82, b: 0.24, a: 1}
