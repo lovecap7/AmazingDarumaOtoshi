@@ -3,7 +3,8 @@ using Nakahira;
 using TMPro;
 using UnityEngine;
 
-// 試合中のレベル（Yurube.DarumaLevel）の表示。だるまの頭の上（名札の下）に「Lv2」を出し、上がったときは大きく「LEVEL UP!」と跳ねる。
+// 試合中のレベル（Yurube.DarumaLevel）の表示。だるまの頭の上（名札の下）で、上がったときに大きく「LEVEL UP!」と跳ねる。
+// ふだんの「Lv2」は MatchSettings の showHeadLevel がオンのときだけ出す（レベルは画面下のカードにも出ている）。
 // 試合が始まると自動で1つ作られる（LevelParams の showLevel がオフなら出さない）。読むだけで、試合には影響しない
 public class LevelHud : MonoBehaviour
 {
@@ -107,6 +108,9 @@ public class LevelHud : MonoBehaviour
         int level = Yurube.DarumaLevel.LevelOf(p);
         float age = Time.unscaledTime - l.popTime;
         bool popping = age < 1.4f;
+        // ふだんは出さない設定なら、上がった瞬間だけ見せる
+        var settings = MatchSettings.Instance;
+        l.text.enabled = popping || settings == null || settings.showHeadLevel;
         // 跳ね終わったときも書き直す（前は跳ねている間しか書き直さず、「LEVEL UP!」が残り続けていた。2026-12-11 suehara）
         if (level != l.shownLevel || popping != l.shownPopping)
         {

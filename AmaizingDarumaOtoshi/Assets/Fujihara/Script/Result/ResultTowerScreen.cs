@@ -53,6 +53,15 @@ public class ResultTowerScreen : MonoBehaviour
     [Tooltip("表彰台のときの、上の文字")]
     [SerializeField] string podiumTitle = "けっかはっぴょう！";
 
+    [Header("背景（試合で使ったステージ）")]
+    [Tooltip("オン：その試合で使ったステージを背景にする。オフ（またはこのシーンだけを再生したとき）は、いつもの淡い部屋")]
+    [SerializeField] bool useMatchStage = true;
+    [Tooltip("表彰台を置く高さと奥行き（ステージの真ん中が 0。奥行きはマイナスほど手前）")]
+    [SerializeField] float stageHeight = 4f;
+    [SerializeField] float stageDepth = -14f;
+    [Tooltip("引いて全体を見せるとき、カメラをどれだけ高くして見下ろすか（大きいほどステージの床がよく見える）")]
+    [SerializeField] float stageLookDown = 2.5f;
+
     [Header("文字")]
     [SerializeField] string winText = "のかち！";
     [SerializeField] string drawText = "ひきわけ！";
@@ -115,6 +124,8 @@ public class ResultTowerScreen : MonoBehaviour
     string CountUnit => mode == MatchSetup.MatchMode.Time ? "てん" : "こ";
 
     // ---- 舞台 ----
+    bool onStage;        // 試合のステージを背景にしているか
+    Vector3 origin;      // 表彰台の場所（試合のステージを背景にするときだけ、ステージの手前の高い所へずらす）
     Camera cam;
     DepthOfField dof;
     Mesh blockMesh;
@@ -154,6 +165,7 @@ public class ResultTowerScreen : MonoBehaviour
         LoadResult();
         BuildStage();
         BuildTowers();
+        BuildStand();
         BuildUI();
         // 解除した実績があるときだけ、勝敗表示のあとにカードで見せる
         m_achievements = AchievementResultPresenter.Create(uiRoot, font);
@@ -230,7 +242,7 @@ public class ResultTowerScreen : MonoBehaviour
         cam = ToyKit.CreateCamera();
         ToyKit.CreateLights();
         dof = ToyKit.CreatePostProcess(0.35f).dof;
-        ToyKit.CreateEnvironment(blockMesh);
+        BuildBackground();
 
         var fx = ToyKit.CreateFx();
         confetti = fx.confetti; puff = fx.puff; sparkle = fx.sparkle;
@@ -241,6 +253,50 @@ public class ResultTowerScreen : MonoBehaviour
             audioSources[i] = gameObject.AddComponent<AudioSource>();
             audioSources[i].playOnAwake = false;
         }
+    }
+
+    // 背景：試合で使ったステージ。無ければいつもの淡い部屋
+    void BuildBackground()
+    {
+        var stage = useMatchStage ? ResultStage.Show() : null;
+        ResultStage.Discard();
+        if (stage == null) { ToyKit.CreateEnvironment(blockMesh); return; }
+
+        onStage = true;
+        origin = new Vector3(0f, stageHeight, stageDepth);
+        cam.farClipPlane = 1200f;   // ステージのまわりの部屋まで映す
+        RenderSettings.fog = false;
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = new Color(0.72f, 0.78f, 0.9f);
+        RenderSettings.ambientEquatorColor = new Color(0.8f, 0.76f, 0.74f);
+        RenderSettings.ambientGroundColor = new Color(0.62f, 0.52f, 0.5f);
+    }
+
+    // 表彰台の足元の丸い台（赤い床に金のふち）。ステージの手前の高い所に浮かせるので、床の代わりになる
+    void BuildStand()
+    {
+        if (!onStage) return;
+        float min = float.MaxValue, max = float.MinValue;
+        foreach (var list in new[] { towers, others })
+            foreach (var t in list)
+            {
+                min = Mathf.Min(min, t.root.position.x);
+                max = Mathf.Max(max, t.root.position.x);
+            }
+        if (min > max) return;
+        var center = origin + Vector3.right * (min + max) * 0.5f;
+        float w = max - min + 3.6f, d = 4.4f;
+        AddDisc(center + Vector3.down * 0.06f, new Vector3(w, 0.06f, d), ToyKit.Lit(new Color(0.72f, 0.1f, 0.12f), 0.3f));
+        AddDisc(center + Vector3.down * 0.3f, new Vector3(w + 0.5f, 0.2f, d + 0.5f), ToyKit.Lit(Gold, 0.8f));
+        AddDisc(center + Vector3.down * 4.5f, new Vector3(w - 0.3f, 4f, d - 0.3f), ToyKit.Lit(new Color(0.97f, 0.92f, 0.82f), 0.2f));
+    }
+
+    static void AddDisc(Vector3 at, Vector3 scale, Material mat)
+    {
+        var t = ToyKit.Primitive(PrimitiveType.Cylinder, "Stand", null);
+        t.position = at;
+        t.localScale = scale;
+        t.GetComponent<Renderer>().sharedMaterial = mat;
     }
 
     // ---- 表彰台 ----
@@ -405,7 +461,7 @@ public class ResultTowerScreen : MonoBehaviour
     {
         var t = new Tower { entry = e };
         t.root = new GameObject("Tower_" + e.label).transform;
-        t.root.position = at;
+        t.root.position = at + origin;
         t.face = ToyKit.CreateHead();
         t.face.root.SetParent(t.root, false);
         t.face.root.localPosition = new Vector3(0f, HeadR, 0f);
@@ -489,6 +545,7 @@ public class ResultTowerScreen : MonoBehaviour
         ToyKit.Anchor(countRoot, new Vector2(1f, 0.5f), new Vector2(-260f, 0f), new Vector2(400f, 300f));
         countGroup = countRoot.gameObject.AddComponent<CanvasGroup>();
         countGroup.alpha = 0f;
+        AddPlate(countRoot, new Vector2(0f, 20f), new Vector2(430f, 270f));
         var label = ToyKit.UIText("Label", countRoot, font, mode == MatchSetup.MatchMode.Time ? "ポイント" : "たかさ", 52f, ToyKit.Ink);
         ToyKit.Anchor(label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 90f), new Vector2(400f, 70f));
         countText = ToyKit.UIText("Number", countRoot, font, "0" + CountUnit, 140f, Palette[2]);
@@ -502,6 +559,7 @@ public class ResultTowerScreen : MonoBehaviour
         resultGroup = res.gameObject.AddComponent<CanvasGroup>();
         resultGroup.alpha = 0f;
         var winner = towers.Count > 0 ? towers[0].entry : null;
+        AddPlate(res, new Vector2(0f, 5f), new Vector2(isDraw ? 700f : 1060f, 210f));
         resultText = ToyKit.UIText("Text", res, font,
         isDraw ? drawText : teamName != null ? teamName + " " + winText : winner != null ? winner.label + " " + winText : "",
         100f, Palette[0]);
@@ -527,8 +585,22 @@ public class ResultTowerScreen : MonoBehaviour
         ToyKit.Anchor(hint.rectTransform, new Vector2(1f, 0f), new Vector2(-70f, 40f), new Vector2(500f, 50f));
         hint.rectTransform.pivot = new Vector2(1f, 0f);
         hint.alignment = TextAlignmentOptions.Right;
+        AddPlate(hint.rectTransform, new Vector2(150f, 0f), new Vector2(240f, 62f), behind: true);
         hintGroup = hint.gameObject.AddComponent<CanvasGroup>();
         hintGroup.alpha = 0f;
+    }
+
+    // 試合のステージを背景にしたときは、文字がまぎれないように淡い板を敷く
+    void AddPlate(RectTransform parent, Vector2 pos, Vector2 size, bool behind = false)
+    {
+        if (!onStage) return;
+        var plate = ToyKit.UIRounded("Plate", parent, new Color(1f, 0.96f, 0.88f, 0.88f), 28f);
+        ToyKit.Anchor(plate, new Vector2(0.5f, 0.5f), pos, size);
+        if (!behind) return;
+        // 文字そのものの子は文字より手前に描かれるので、文字より後ろに描く入れ物を挟む
+        var canvas = plate.gameObject.AddComponent<Canvas>();
+        canvas.overrideSorting = true;
+        canvas.sortingOrder = 9;
     }
 
     // ================= 演出の流れ =================
@@ -674,13 +746,13 @@ public class ResultTowerScreen : MonoBehaviour
         dist = Mathf.Max(dist, width * 1.75f);
         // 下に文字を出すので、タワーは画面の少し上寄りに
         float lookY = height * 0.5f - 0.6f;
-        SetCam(new Vector3(0f, lookY + 0.7f, -dist), new Vector3(0f, lookY, 0f), 42f, false);
+        SetCam(new Vector3(0f, lookY + 0.7f + (onStage ? stageLookDown : 0f), -dist), new Vector3(0f, lookY, 0f), 42f, false);
         dofAperture = 10f;
         happy = true;
         foreach (var t in towers) t.face.SetHappy(true);
 
-        ToyKit.Emit(confetti, new Vector3(-5f, 0.3f, 0.5f), Quaternion.LookRotation(new Vector3(0.45f, 1f, 0f)), 120);
-        ToyKit.Emit(confetti, new Vector3(5f, 0.3f, 0.5f), Quaternion.LookRotation(new Vector3(-0.45f, 1f, 0f)), 120);
+        ToyKit.Emit(confetti, origin + new Vector3(-5f, 0.3f, 0.5f), Quaternion.LookRotation(new Vector3(0.45f, 1f, 0f)), 120);
+        ToyKit.Emit(confetti, origin + new Vector3(5f, 0.3f, 0.5f), Quaternion.LookRotation(new Vector3(-0.45f, 1f, 0f)), 120);
         StartCoroutine(ConfettiRain(3f, height));
         Play(SoundSynth.ScoreUp, 0.6f, 1f);
 
@@ -844,7 +916,7 @@ public class ResultTowerScreen : MonoBehaviour
     {
         for (float t = 0f; t < time; t += 0.2f)
         {
-            var at = new Vector3(UnityEngine.Random.Range(-5f, 5f), height + 3f, UnityEngine.Random.Range(-1f, 2f));
+            var at = origin + new Vector3(UnityEngine.Random.Range(-5f, 5f), height + 3f, UnityEngine.Random.Range(-1f, 2f));
             ToyKit.Emit(confetti, at, Quaternion.Euler(90f, 0f, 0f), 18);
             yield return Wait(0.2f);
         }
@@ -867,6 +939,7 @@ public class ResultTowerScreen : MonoBehaviour
 
     void SetCam(Vector3 pos, Vector3 look, float fov, bool snap)
     {
+        pos += origin; look += origin;
         camPos = pos; camLook = look; camFov = fov;
         if (snap) { curPos = pos; curLook = look; curFov = fov; }
     }

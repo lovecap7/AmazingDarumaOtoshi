@@ -14,6 +14,16 @@ public class MatchSettings : ScriptableObject
     [Tooltip("ゲームパッドで操作する人の入力（PlayerInput + DarumaInputHandler）")]
     public GameObject gamepadInputPrefab;
 
+    [Header("試合中の表示")]
+    [Tooltip("画面下の表示を、見やすいプレイヤーカード（MatchHudCards：顔・積み木の数・ストック・必殺技ゲージ）にする。オフなら前の表示")]
+    public bool useHudCards = true;
+    [Tooltip("プレイヤーカードの大きさ（1 で前の表示と同じ大きさ。4人で画面の横幅に収まるのは 1.5 くらいまで）")]
+    [Range(0.8f, 1.6f)] public float hudCardScale = 1.4f;
+    [Tooltip("画面の下のふちからカードまでのすき間（1920x1080 基準）")]
+    [Min(0f)] public float hudCardBottom = 16f;
+    [Tooltip("頭の上の名札（1P など）の下に、いつも「Lv1」を出す。オフでも、上がった瞬間の「LEVEL UP!」は出る")]
+    public bool showHeadLevel = false;
+
     [Header("CPU")]
     [Tooltip("CPU（DarumaCpu）の考え方・腕前。強さ 1（よわい）・2（ふつう）・3（つよい）の順。足りない強さは一番近いものを使う。空なら仮の CPU（CpuDarumaInput）")]
     public CpuParams[] cpuParams;
