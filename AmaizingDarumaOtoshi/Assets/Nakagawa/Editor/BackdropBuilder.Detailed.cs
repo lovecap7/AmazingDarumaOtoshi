@@ -466,9 +466,9 @@ namespace Nakagawa.EditorTools
             }
 
             // つなぎ目の出ないテクスチャ(u, v は 0〜1)を PNG に保存して読み込む
-            public Texture2D Tex(string name, int size, Func<float, float, Color> pixel, bool repeat = true, bool mirror = false)
+            public Texture2D Tex(string name, int size, Func<float, float, Color> pixel, bool repeat = true, bool mirror = false, bool cutout = false)
             {
-                var tex = new Texture2D(size, size, TextureFormat.RGB24, false);
+                var tex = new Texture2D(size, size, cutout ? TextureFormat.RGBA32 : TextureFormat.RGB24, false);
                 var px = new Color[size * size];
                 for (int y = 0; y < size; y++)
                     for (int x = 0; x < size; x++)
@@ -484,6 +484,10 @@ namespace Nakagawa.EditorTools
                 importer.mipmapEnabled = true;
                 importer.sRGBTexture = true;
                 importer.anisoLevel = 4;
+                // 切り抜き(葉など): 遠くでも葉がやせて消えないように、縮小した絵でも不透明の割合を保つ
+                importer.alphaIsTransparency = cutout;
+                importer.mipMapsPreserveCoverage = cutout;
+                if (cutout) importer.alphaTestReferenceValue = 0.45f;
                 importer.SaveAndReimport();
                 return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
             }

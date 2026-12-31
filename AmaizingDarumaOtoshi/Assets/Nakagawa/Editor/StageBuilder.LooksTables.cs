@@ -59,6 +59,10 @@ namespace Nakagawa.EditorTools
             RoundMeshes("Stage20", f => f.transform.IsChildOf(hall) && !f.transform.IsChildOf(hall.Find("BetLayout")) && !f.name.StartsWith("TableTop"), root);
         }
 
+        // 雀卓の地のラシャの絵を作り直して、マテリアルに貼る(シーンは変えない)
+        [MenuItem("Nakagawa/Stages/見た目を作り直した背景に差し替える/Stage22 雀卓の地")]
+        public static void LookStage22() => BackdropBuilder.ApplyMahjongFelt(Load<Material>($"{kMaterialDir}/MahjongFelt.mat"), true);
+
         // root の下で使っているマテリアル(名前で選ぶ)を、模様と凹凸の付くシェーダーに替える。色はそのまま
         static void DetailMaterials(Transform root, string backdropId, Dictionary<string, BackdropBuilder.Detailing> settings)
         {

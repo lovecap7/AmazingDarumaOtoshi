@@ -154,6 +154,7 @@
 Stage18・19・20・23・24、DebugStage21・22 の背景と、台・ギミックの見た目が変わったので、NetStages を AllStages から作り直した。ネット用のスクリプトとプレハブは変えていない。
 - ホスト1人で接続し、Stage18・Stage24・DebugStage21 への切り替えまでエラーなし。
 - クライアント側の見た目と動きは未確認。
+- 同じ日に、Stage22・23 と DebugStage22 の見た目の手直しを入れて、もう一度作り直した。このあとの接続の確認はしていない。
 
 ### Assets/suehara/（テスト用）
 - `NetStages.unity`: AllStages の複製（2026-12-31 に作り直し。ステージ98個）。Match（DarumaMatch）は非表示で置いておき、接続したら NetMatch が表示する。

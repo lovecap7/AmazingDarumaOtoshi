@@ -108,31 +108,18 @@ namespace Nakagawa.EditorTools
                 });
                 var led = GlowMat(c, "Led", new Color(0.92f, 0.92f, 0.95f), ledTex, new Vector2(1, 9.6f / 2.0f));
                 d.Obj(g, "Led", d.Custom("LedBand", () => BuildArcStep(kRx - 0.12f, kRz - 0.12f, 0.1f, T + 0.7f, T + 2.7f, kFrom, kTo, 96, 9.6f)), Vector3.zero, Quaternion.identity, Vector3.one, led);
-
-                // 応援の横断幕
-                var cloth = c.Mat("Cloth", new Color(0.93f, 0.91f, 0.85f), 0.1f);
-                foreach (var (text, deg, width) in new[] { ("全国大会 決勝戦", 90f, 17f), ("一撃入魂", 143f, 10f), ("目指せ優勝", 37f, 11f) })
-                {
-                    float a = deg * Mathf.Deg2Rad;
-                    var p = new Vector3(Mathf.Cos(a) * (kRx - 1.7f), T + 2.3f, Mathf.Sin(a) * (kRz - 1.7f));
-                    var rot = Quaternion.LookRotation(new Vector3(Mathf.Cos(a) / kRx, 0, Mathf.Sin(a) / kRz).normalized);
-                    d.Obj(g, "Cheer", d.RoundedBox("Cheer", new Vector3(width, 2.9f, 0.1f), 0.04f, 1), p, rot, Vector3.one, cloth);
-                    Label(c, g, "CheerText", text, p + rot * new Vector3(0, 0, -0.1f), rot, new Vector2(width - 1, 2.5f), 26, new Color(0.62f, 0.07f, 0.07f));
-                }
             }
 
             // 観客(だるま)。4組に分けて、少しずつずらして跳ねさせる
             {
                 var g = c.Group("Crowd");
-                var bodyColors = new[] { new Color(0.62f, 0.13f, 0.12f), new Color(0.7f, 0.55f, 0.18f), new Color(0.16f, 0.28f, 0.55f), new Color(0.2f, 0.42f, 0.27f), new Color(0.75f, 0.73f, 0.7f), new Color(0.4f, 0.24f, 0.5f) };
-                var palette = PaletteTex(d, "CrowdPalette", bodyColors[0], bodyColors[1], bodyColors[2], bodyColors[3], bodyColors[4], bodyColors[5],
-                    new Color(0.93f, 0.86f, 0.76f), new Color(0.07f, 0.06f, 0.06f));
-                const int kFace = 6, kBlack = 7;
-                var crowdMat = d.TexMat("Crowd", palette, Vector2.one, 0.3f, new Color(0.5f, 0.5f, 0.56f));
+                var crowdTex = CrowdTex(d);
+                var crowdMat = d.TexMat("Crowd", crowdTex, Vector2.one, 0.4f, new Color(0.54f, 0.54f, 0.6f));
                 var glow = new[] { GlowMat(c, "PenlightA", new Color(0.95f, 0.5f, 0.5f)), GlowMat(c, "PenlightB", new Color(0.5f, 0.75f, 0.95f)) };
 
-                var body = BuildLathe(new[] { new Vector2(0, 0), new Vector2(0.62f, 0), new Vector2(0.86f, 0.3f), new Vector2(0.95f, 0.72f), new Vector2(0.88f, 1.2f), new Vector2(0.68f, 1.62f), new Vector2(0.36f, 1.88f), new Vector2(0, 1.96f) }, 12);
-                var ball = BuildBall(8, 5);
+                var body = BuildLathe(kCrowdProfile, 16);
+                // 回転体の UV の真ん中(-X)を、顔の向き(+Z)に合わせる
+                var turn = Matrix4x4.Rotate(Quaternion.Euler(0, 90, 0));
                 const int kGroups = 4;
                 var mergers = new Merger[kGroups];
                 var sticks = new[] { new Merger[kGroups], new Merger[kGroups] };
@@ -156,10 +143,7 @@ namespace Nakagawa.EditorTools
                         var m = Matrix4x4.TRS(p, rot, Vector3.one * s);
                         // 赤いだるまを多めに
                         int color = rng.NextDouble() < 0.4 ? 0 : rng.Next(1, 6);
-                        mergers[k].Add(body, m, color);
-                        mergers[k].Add(ball, m * Matrix4x4.TRS(new Vector3(0, 1.22f, 0.5f), Quaternion.Euler(-14, 0, 0), new Vector3(0.56f, 0.46f, 0.36f)), kFace);
-                        foreach (float ex in new[] { -0.22f, 0.22f })
-                            mergers[k].Add(ball, m * Matrix4x4.TRS(new Vector3(ex, 1.3f, 0.82f), Quaternion.identity, new Vector3(0.1f, 0.12f, 0.06f)), kBlack);
+                        mergers[k].Add(body, m * turn, CrowdCell(color));
                         if (rng.NextDouble() < 0.42)
                         {
                             Vector3 hand = m.MultiplyPoint3x4(new Vector3(0.95f, 1.2f, 0.25f));
@@ -276,6 +260,52 @@ namespace Nakagawa.EditorTools
             d.Save();
         }
 
+        // 観客のだるま。プレイヤーのだるま(Fujihara/Model/Daruma)と同じ、筒の上が丸い形(半径 1)を粗くしたもの
+        static readonly Vector2[] kCrowdProfile =
+        {
+            new Vector2(0.96f, 0), new Vector2(1, 0.06f), new Vector2(1, 1.14f), new Vector2(0.975f, 1.34f), new Vector2(0.93f, 1.5f),
+            new Vector2(0.85f, 1.66f), new Vector2(0.7f, 1.79f), new Vector2(0.42f, 1.86f), new Vector2(0, 1.88f),
+        };
+
+        const int kCrowdColumns = 3, kCrowdRows = 2;
+
+        // 絵の升(色ごと)。となりの色がにじまないように少し内側を使う
+        static Rect CrowdCell(int color) => new Rect((color % kCrowdColumns + 0.01f) / kCrowdColumns, (color / kCrowdColumns + 0.01f) / kCrowdRows, 0.98f / kCrowdColumns, 0.98f / kCrowdRows);
+
+        // 6色のだるまの絵(体の色と、金の縁の付いた白い顔。目と眉は描かない)
+        static Texture2D CrowdTex(Detail d)
+        {
+            var colors = new[] { new Color(0.62f, 0.1f, 0.09f), new Color(0.72f, 0.55f, 0.16f), new Color(0.13f, 0.22f, 0.52f), new Color(0.17f, 0.4f, 0.24f), new Color(0.78f, 0.77f, 0.75f), new Color(0.63f, 0.5f, 0.35f) };
+            Color gold = new Color(0.8f, 0.58f, 0.24f), face = new Color(0.9f, 0.85f, 0.76f);
+            var length = new float[kCrowdProfile.Length];
+            for (int i = 1; i < length.Length; i++) length[i] = length[i - 1] + Vector2.Distance(kCrowdProfile[i], kCrowdProfile[i - 1]);
+            // 絵の縦の位置 → 高さ(m)
+            float Height(float v)
+            {
+                float s = v * length[length.Length - 1];
+                for (int i = 1; i < length.Length; i++)
+                    if (s <= length[i]) return Mathf.Lerp(kCrowdProfile[i - 1].y, kCrowdProfile[i].y, (s - length[i - 1]) / (length[i] - length[i - 1]));
+                return kCrowdProfile[length.Length - 1].y;
+            }
+            return d.Tex("Crowd", 1024, (u, v) =>
+            {
+                int column = Mathf.Min(kCrowdColumns - 1, (int)(u * kCrowdColumns)), row = Mathf.Min(kCrowdRows - 1, (int)(v * kCrowdRows));
+                float cu = u * kCrowdColumns - column, cv = v * kCrowdRows - row;
+                Color k = colors[row * kCrowdColumns + column] * (0.94f + Fbm(u * 24, v * 24, 24, 531) * 0.12f);
+                float angle = (cu - 0.5f) * Mathf.PI * 2;
+                if (Mathf.Abs(angle) < 1.4f)
+                {
+                    // 正面から見た角の丸い四角(中心の高さ 1.04m)
+                    float x = Mathf.Sin(angle), y = Height(cv) - 1.04f;
+                    float Rim(float w, float h) => Mathf.Pow(Mathf.Pow(Mathf.Abs(x) / w, 3.4f) + Mathf.Pow(Mathf.Abs(y) / h, 3.4f), 1 / 3.4f);
+                    if (Rim(0.6f, 0.53f) < 1) k = face;
+                    else if (Rim(0.69f, 0.61f) < 1) k = gold;
+                }
+                k.a = 1;
+                return k;
+            }, false);
+        }
+
         //========================================
         // 運動会の校庭(DebugStage22)
         //========================================
@@ -328,21 +358,31 @@ namespace Nakagawa.EditorTools
             // 植え込みと木
             {
                 var g = c.Group("Trees");
-                var palette = PaletteTex(d, "TreePalette", new Color(0.33f, 0.24f, 0.16f), new Color(0.17f, 0.32f, 0.14f), new Color(0.29f, 0.46f, 0.2f), new Color(0.22f, 0.38f, 0.16f));
-                var mat = d.TexMat("Trees", palette, Vector2.one, 0.12f, Color.white);
-                var hedge = new Merger();
+                var dark = new Color(0.13f, 0.25f, 0.08f);
+                var leafTex = LeafTex(d, "Leaf", dark, new Color(0.38f, 0.54f, 0.2f), 72, 660);
+                var leafMat = CutoutMat(d, "Leaf", leafTex, 0.12f, Color.white);
+                var coreMat = c.Mat("LeafCore", new Color(0.09f, 0.17f, 0.06f), 0.02f);
+                var barkTex = d.Tex("Bark", 512, (u, v) => Color.Lerp(new Color(0.17f, 0.12f, 0.085f), new Color(0.43f, 0.34f, 0.26f), Bark(u, v)));
+                var barkMat = SurfaceMat(d, "Bark", barkTex, NormalTex(d, "BarkNormal", 512, (u, v) => Bark(u, v) * 0.1f, 4), 1.0f, Vector2.one, 0.08f, Color.white);
+
                 var rng = new System.Random(2201);
-                for (int i = 0; i < 46; i++)
+                float R(float a, float b) => Mathf.Lerp(a, b, (float)rng.NextDouble());
+                void Build(string name, Foliage f)
                 {
-                    float x = -68 + i * 3.0f;
-                    float s = 1.9f + (float)rng.NextDouble() * 0.5f;
-                    hedge.Add(BuildClump(620 + i % 7), new Vector3(x, T + 1.3f, 47 + (float)rng.NextDouble() * 0.8f), Quaternion.Euler(0, i * 77, 0), new Vector3(s, s * 0.85f, s), 1 + i % 3);
+                    d.Obj(g, name + "Leaf", d.Custom(name + "Leaf", () => f.Leaves.Build()), Vector3.zero, Quaternion.identity, Vector3.one, leafMat);
+                    NoShadow(d.Obj(g, name + "Core", d.Custom(name + "Core", () => f.Core.Build()), Vector3.zero, Quaternion.identity, Vector3.one, coreMat));
                 }
-                d.Obj(g, "Hedge", d.Custom("Hedge", () => hedge.Build()), Vector3.zero, Quaternion.identity, Vector3.one, mat);
-                var trees = new Merger();
-                for (int i = 0; i < 9; i++) AddTree(trees, new Vector3(-60 + i * 15 + (float)rng.NextDouble() * 4, T, 51 + (float)rng.NextDouble() * 2), 15 + (float)rng.NextDouble() * 4, 700 + i, 0, 1, 2);
-                foreach (var p in new[] { new Vector3(-46, T, 30), new Vector3(47, T, 32), new Vector3(-50, T, 14), new Vector3(51, T, 12) }) AddTree(trees, p, 16, 720 + (int)p.x, 0, 1, 2);
-                d.Obj(g, "Trees", d.Custom("Trees", () => trees.Build()), Vector3.zero, Quaternion.identity, Vector3.one, mat);
+                // 植え込み(刈り込んだ低木を並べる。葉は木より小さい)
+                var hedge = new Foliage();
+                for (int i = 0; i < 52; i++)
+                    AddLeafClump(hedge, new Vector3(-69 + i * 2.7f + R(-0.2f, 0.2f), T + 0.9f, 47 + R(0, 0.7f)), new Vector3(R(1.9f, 2.2f), R(1.75f, 2.1f), R(1.6f, 1.9f)), 0.95f, 2.3f, -0.45f, 5000 + i);
+                Build("Hedge", hedge);
+
+                var trees = new Foliage();
+                for (int i = 0; i < 9; i++) AddLeafTree(trees, new Vector3(-60 + i * 15 + R(0, 4), T, 51 + R(0, 2)), R(15, 19), 700 + i);
+                foreach (var p in new[] { new Vector3(-46, T, 30), new Vector3(47, T, 32), new Vector3(-50, T, 14), new Vector3(51, T, 12) }) AddLeafTree(trees, p, 16, 820 + (int)p.x);
+                Build("Tree", trees);
+                d.Obj(g, "TreeWood", d.Custom("TreeWood", () => trees.Wood.Build()), Vector3.zero, Quaternion.identity, Vector3.one, barkMat);
             }
 
             // 校舎(1階の窓と、腰壁)

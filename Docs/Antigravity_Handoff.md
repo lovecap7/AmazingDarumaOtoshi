@@ -356,6 +356,7 @@ $git = Get-ChildItem "$env:LOCALAPPDATA\GitHubDesktop\app-*\resources\app\git\cm
   - `Fujihara/Script/Title/TitleClubRoomDressing.cs` … `BuildRoomForBackdrop`（エディタ専用）。部室の素材を Stage24 の背景に使うため。
     この部室を直したら、`Nakagawa/Stages/見た目を作り直した背景に差し替える/Stage24 部室` を実行すると Stage24 にも入る。
   - `Fujihara/Script/Common/ToyKit.cs` … `Primitive` を、再生していないエディタからも呼べるようにした。
+- 同じ日に、DebugStage22 の木と植え込み、Stage22 の雀卓の地、Stage23 の客席（横断幕を外し、観客をプレイヤーと同じ形のだるまに変更）を手直しした。
 - `Fujihara/ステージ一覧を更新` と `Tools/ネット対戦/NetStages を AllStages から作り直す` も実行済み。
 
 ### 未対応・要確認

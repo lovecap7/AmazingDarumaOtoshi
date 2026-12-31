@@ -2954,7 +2954,8 @@ namespace Nakagawa.EditorTools
             // ふたの真ん中の island 四方は開かない島(中央の装飾)。ふたは正方形(lw = ld)として板を作る
             public void Mahjong(float cx, float cz, float w, float d, float lw, float ld, float island = 3.0f)
             {
-                var felt = LitMaterial("MahjongFelt", new Color(0.33f, 0.42f, 0.36f), 0.15f);
+                var felt = LitMaterial("MahjongFelt", new Color(0.2f, 0.36f, 0.27f), 0.04f);
+                BackdropBuilder.ApplyMahjongFelt(felt, false);
                 var floorBefore = FloorMaterial;
                 FloorMaterial = felt;
                 float xMin = cx - w * 0.5f - 1, xMax = cx + w * 0.5f + 1, zMin = cz - d * 0.5f - 1, zMax = cz + d * 0.5f + 1;

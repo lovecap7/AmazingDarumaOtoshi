@@ -19,6 +19,28 @@ namespace Nakagawa.EditorTools
             readonly List<Vector2> m_uvs = new List<Vector2>();
             readonly List<int> m_triangles = new List<int>();
 
+            // cell: 元の UV を収める範囲(1枚の絵を升に分けて使うとき)
+            public void Add(Mesh mesh, Matrix4x4 matrix, Rect cell)
+            {
+                int start = m_uvs.Count;
+                Add(mesh, matrix);
+                for (int i = start; i < m_uvs.Count; i++) m_uvs[i] = new Vector2(cell.x + m_uvs[i].x * cell.width, cell.y + m_uvs[i].y * cell.height);
+            }
+
+            // 四角い板1枚(葉など)。法線は面の向きと別に決められる
+            public void Card(Vector3 center, Vector3 width, Vector3 height, Vector3 normal, Rect uv)
+            {
+                int s = m_vertices.Count;
+                for (int i = 0; i < 4; i++)
+                {
+                    float x = i % 2, y = i / 2;
+                    m_vertices.Add(center + width * (x - 0.5f) + height * (y - 0.5f));
+                    m_normals.Add(normal);
+                    m_uvs.Add(new Vector2(uv.x + uv.width * x, uv.y + uv.height * y));
+                }
+                m_triangles.AddRange(new[] { s, s + 2, s + 1, s + 1, s + 2, s + 3 });
+            }
+
             public void Add(Mesh mesh, Matrix4x4 matrix, int swatch = -1)
             {
                 int start = m_vertices.Count;
@@ -208,21 +230,6 @@ namespace Nakagawa.EditorTools
             for (int i = 0; i < hard.Length; i++) hard[i] = (hard[i] * 0.5f + normals[i]).normalized;
             mesh.normals = hard;
             return mesh;
-        }
-
-        // 木1本(幹と、葉の塊)。swatch は 幹・葉(暗)・葉(明)
-        static void AddTree(Merger m, Vector3 pos, float height, int seed, int trunk, int leafDark, int leafLight)
-        {
-            var rng = new System.Random(seed);
-            m.Rod(pos, pos + new Vector3(0, height * 0.55f, 0), height * 0.065f, trunk);
-            for (int i = 0; i < 6; i++)
-            {
-                float a = i * 1.05f + (float)rng.NextDouble();
-                float r = i == 0 ? 0.0f : height * 0.17f;
-                float s = height * (0.2f + (float)rng.NextDouble() * 0.07f);
-                var p = pos + new Vector3(Mathf.Cos(a) * r, height * (i == 0 ? 0.8f : 0.55f + 0.18f * (float)rng.NextDouble()), Mathf.Sin(a) * r);
-                m.Add(BuildClump(seed * 7 + i), p, Quaternion.Euler(0, (float)rng.NextDouble() * 360, 0), new Vector3(s, s * 0.85f, s), i % 2 == 0 ? leafLight : leafDark);
-            }
         }
 
         // 打ちっぱなしのコンクリート(むら・細かい穴・雨だれのしみ)
