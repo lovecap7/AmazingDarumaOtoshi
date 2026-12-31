@@ -54,6 +54,9 @@ public class AodaruHeroCutIn : MonoBehaviour
 
     // ---------------- 状態 ----------------
     bool m_active;
+    CutInShort m_short;      // 短縮版（2回目以降）のときだけ入る。フル尺なら null
+    int m_part;              // 短縮版の、今の区間
+    bool m_skipping;         // 飛ばした所のきっかけを、音を出さずに済ませている間
     string m_name = "";
     string m_charaName = "";
     int m_lettersShown, m_swingCount, m_swingsDone;
@@ -112,6 +115,9 @@ public class AodaruHeroCutIn : MonoBehaviour
         m_color = player != null ? MatchVfx.ColorOf(player) : Sky;
         m_core = Color.Lerp(m_color, Color.white, 0.6f);
 
+        // 2回目以降は短縮版：構え → 最後の2振り → 決めの横なぎ
+        m_short = CutInShort.Next("疾風連撃") ? new CutInShort(0f, ShotB, 0.3f, SwingTime(m_swingCount - 2), Total, 0.95f) : null;
+        m_part = 0;
         Build(visual);
         m_audio.pitch = 1.2f;
         PlaySe(DaruKingHeroCutIn.Clip(null, ref s_whooshSe, DaruKingHeroCutIn.MakeWhoosh), 0.8f);
@@ -324,10 +330,13 @@ public class AodaruHeroCutIn : MonoBehaviour
         // 時間は1フレームずつ（最大 1/20 秒）進める。始めの準備で時間がかかっても、演出が飛ばないように
         float dt = DebugFreezeAt >= 0f ? 1f / 60f : Mathf.Min(Time.unscaledDeltaTime, 0.05f);
         if (DebugFreezeAt < 0f) m_age += dt;
-        float age = DebugFreezeAt >= 0f ? DebugFreezeAt : m_age;
-        if (age >= Total) { End(); return; }
+        float raw = DebugFreezeAt >= 0f ? DebugFreezeAt : m_age;
+        if (raw >= Duration) { End(); return; }
+        float age = ToScene(raw);
         m_shake = Mathf.MoveTowards(m_shake, 0f, dt * 2.4f);
 
+        if (m_short != null && m_short.PartAt(raw) != m_part) SkipTo(m_short.PartAt(raw));
+        LetterEvents(raw);
         Events(age);
         PoseAt(age, out var pos, out var rot, out var scale, out var hammer);
         m_hero.localPosition = pos;
@@ -414,6 +423,45 @@ public class AodaruHeroCutIn : MonoBehaviour
     float SwingTime(int i) => ShotC + i * SwingStep;
     int SwingIndex(float age) => Mathf.Clamp(Mathf.FloorToInt((age - ShotC) / SwingStep), 0, m_swingCount - 1);
 
+    // ---------------- 短縮版（2回目以降） ----------------
+    float Duration => m_short != null ? m_short.Duration : Total;
+    float ToScene(float raw) => m_short != null ? m_short.ToScene(raw) : raw;      // 流れた時間 → 元の演出の時刻
+    float NameStart => m_short != null ? CutInShort.LetterStart : LetterStart;
+    float NameInterval => m_short != null ? CutInShort.LetterInterval : Mathf.Max(0.03f, MatchVfxSettings.Current.cutInLetterInterval);
+
+    // 次の区間へ飛ぶ：間のきっかけは、音と火花を出さずに済ませておく
+    void SkipTo(int part)
+    {
+        m_part = part;
+        float shake = m_shake;
+        m_skipping = true;
+        Events(m_short.PartFrom(part) - 0.001f);
+        m_skipping = false;
+        CutInShort.ClearParticles(m_stage);
+        m_shake = Mathf.Max(shake, 0.4f);
+    }
+
+    void LetterEvents(float age)
+    {
+        var s = MatchVfxSettings.Current;
+        // 技名を1文字ずつ（効果音つき）
+        float interval = NameInterval;
+        int want = Mathf.Clamp(Mathf.FloorToInt((age - NameStart) / interval) + 1, 0, m_name.Length);
+        while (m_lettersShown < want)
+        {
+            m_lettersShown++;
+            if (char.IsWhiteSpace(m_name[m_lettersShown - 1])) continue;
+            DaruKingHeroCutIn.PlayLetter(m_letterAudio, DaruKingHeroCutIn.Clip(s.cutInLetterSe, ref s_letterSe, DaruKingHeroCutIn.MakeLetter));
+            m_shake = Mathf.Max(m_shake, 0.2f);
+        }
+        if (!m_nameSe && m_lettersShown >= m_name.Length && age >= NameStart + interval * m_name.Length)
+        {
+            m_nameSe = true;
+            m_audio.pitch = 1f;
+            PlaySe(DaruKingHeroCutIn.Clip(s.cutInNameSe, ref s_nameSe, DaruKingHeroCutIn.MakeName), 0.85f);
+        }
+    }
+
     void Events(float age)
     {
         var s = MatchVfxSettings.Current;
@@ -425,22 +473,6 @@ public class AodaruHeroCutIn : MonoBehaviour
             PlaySe(DaruKingHeroCutIn.Clip(s.cutInChargeSe, ref s_chargeSe, DaruKingHeroCutIn.MakeCharge), 0.6f);
         }
 
-        // 技名を1文字ずつ（効果音つき）
-        float interval = Mathf.Max(0.03f, s.cutInLetterInterval);
-        int want = Mathf.Clamp(Mathf.FloorToInt((age - LetterStart) / interval) + 1, 0, m_name.Length);
-        while (m_lettersShown < want)
-        {
-            m_lettersShown++;
-            if (char.IsWhiteSpace(m_name[m_lettersShown - 1])) continue;
-            DaruKingHeroCutIn.PlayLetter(m_letterAudio, DaruKingHeroCutIn.Clip(s.cutInLetterSe, ref s_letterSe, DaruKingHeroCutIn.MakeLetter));
-            m_shake = Mathf.Max(m_shake, 0.2f);
-        }
-        if (!m_nameSe && m_lettersShown >= m_name.Length && age >= LetterStart + interval * m_name.Length)
-        {
-            m_nameSe = true;
-            m_audio.pitch = 1f;
-            PlaySe(DaruKingHeroCutIn.Clip(s.cutInNameSe, ref s_nameSe, DaruKingHeroCutIn.MakeName), 0.85f);
-        }
 
         // 落雷：雷鳴（重い衝撃を低くして「ゴロゴロ…ドーン」）
         if (!m_struck && age >= LightningAt)
@@ -900,8 +932,9 @@ public class AodaruHeroCutIn : MonoBehaviour
     void OnGUI()
     {
         if (!m_active || Event.current.type != EventType.Repaint) return;
-        float age = DebugFreezeAt >= 0f ? DebugFreezeAt : m_age;
-        if (age >= Total) return;
+        float raw = DebugFreezeAt >= 0f ? DebugFreezeAt : m_age;
+        if (raw >= Duration) return;
+        float age = ToScene(raw);
         EnsureStyles();
         DaruKingHeroCutIn.RequestGlyphs(m_letterStyle, m_name, m_plateStyle, m_charaName);   // 文字が白く飛ばないように
 
@@ -951,7 +984,7 @@ public class AodaruHeroCutIn : MonoBehaviour
 
         // 決めの一閃（真上から真下へ、縦に）
 
-        DrawName(age, w, h);
+        DrawName(raw, age, w, h);
 
         // カットの切り替わり・落雷・決めの瞬間の光（落雷は青白く強く）
         float flash = Mathf.Max(Spike(age, 0f, 0.12f), Mathf.Max(Spike(age, ShotB, 0.08f), Mathf.Max(Spike(age, ShotC, 0.1f), Spike(age, ShotD, 0.08f))));
@@ -960,6 +993,7 @@ public class AodaruHeroCutIn : MonoBehaviour
         // 斬撃がカメラに当たった瞬間、白く飛んで試合へ
         float outro = Mathf.Clamp01((age - HitAt) / 0.05f) * (1f - Mathf.Clamp01((age - (Total - 0.06f)) / 0.06f));
         flash = Mathf.Max(flash, outro);
+        if (m_short != null) flash = Mathf.Max(flash, m_short.FlashAt(raw));
         if (bolt > 0.001f)
         {
             var c = Color.Lerp(m_core, Color.white, 0.5f);
@@ -995,10 +1029,10 @@ public class AodaruHeroCutIn : MonoBehaviour
 
     static float Spike(float age, float at, float len) => age >= at && age < at + len ? 1f - (age - at) / len : 0f;
 
-    void DrawName(float age, float w, float h)
+    void DrawName(float raw, float age, float w, float h)
     {
-        if (m_name.Length == 0 || age < LetterStart) return;
-        float interval = Mathf.Max(0.03f, MatchVfxSettings.Current.cutInLetterInterval);
+        if (m_name.Length == 0 || raw < NameStart) return;
+        float interval = NameInterval;
         float scale = GUI.matrix.m00;
 
         float total = 0f;
@@ -1017,7 +1051,7 @@ public class AodaruHeroCutIn : MonoBehaviour
         bool flashWhite = (age >= FinishAt && age < FinishAt + 0.12f) || (age >= LightningAt && age < LightningAt + 0.1f);
         for (int i = 0; i < m_name.Length; i++)
         {
-            float e = age - (LetterStart + i * interval - DaruKingHeroCutIn.LetterLand);   // 音より少し早く出はじめ、音の瞬間に着地する
+            float e = raw - (NameStart + i * interval - DaruKingHeroCutIn.LetterLand);   // 音より少し早く出はじめ、音の瞬間に着地する
             if (e < 0f) break;
             float pop = DaruKingHeroCutIn.LetterPop(e, 2.4f);
             float alpha = Mathf.Clamp01(e / 0.025f);
@@ -1052,7 +1086,7 @@ public class AodaruHeroCutIn : MonoBehaviour
 
     void PlaySe(AudioClip clip, float volume)
     {
-        if (clip == null || m_audio == null) return;
+        if (clip == null || m_audio == null || m_skipping) return;
         m_audio.PlayOneShot(clip, volume * GameSettings.SeVolume);
     }
 }

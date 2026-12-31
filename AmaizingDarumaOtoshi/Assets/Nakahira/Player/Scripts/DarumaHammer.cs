@@ -80,7 +80,8 @@ namespace Nakahira
     //                   すぐにはじき返し、ハンマーをその角度へ移してそこから振り抜く(幽霊のハンマーはオフ)
     //                   飛んできた積み木は、既定では向いている向きへ打ち返す(HammerParams.ReturnAimMode で
     //                   「先端で捉える(早振り)と左へ、根元で捉える(振り遅れ)と右へずれる」従来の打ち方に切り替えられる)
-    //                   相殺: 生存者同士が互いに届く距離で、互いを正面側に見て同時に薙ぎ払ったら、2人の振りを中断してノックバックする
+    //                   相殺: 生存者同士が互いに届く距離で、互いを正面に見てほぼ同時に薙ぎ払ったら、2人の振りを中断してノックバックする
+    //                   (同時とみなすずれ・角度・切り返しでも相殺するかは HammerParams の「相殺」)
     //  ・股抜きショット: 後ろから振り下ろし、自分の最下段を向いている方向へ打ち出す(生存キャラクターのみ)
     // 持ち主(IDarumaAttacker)は親から自動で取得する
     // 振る速さ・弾速は HammerParams(キャラクターごとのScriptableObject)から毎回読む
@@ -129,6 +130,8 @@ namespace Nakahira
         bool m_shotFired;
         bool m_reverse;                // 今の(最後の)薙ぎ払いが左から右への切り返しか
         bool m_comboQueued;            // 振っている間に次の横振りが押された
+        bool m_comboSwing;             // 今の薙ぎ払いが連打の切り返し(2振り目から)か。相殺の条件に使う(Fujihara)
+        float m_sweepStartTime;        // 今の薙ぎ払いを始めた時刻(ヒットストップで遅れない。相殺の条件に使う)(Fujihara)
         float m_returnTime;            // 待機の位置へ戻り始めてからの時間
         float m_restYaw;               // 振り終わった(相殺では かち合った)ハンマーの角度。待つ・戻る間の見た目に使う
         int m_sweepCount;
@@ -274,7 +277,7 @@ namespace Nakahira
                     m_comboQueued = true;
                     return true;
                 case Action.SweepHold:
-                    StartSweep(!m_reverse);
+                    StartSweep(!m_reverse, true);
                     return true;
                 default:
                     StartSweep(false);
@@ -282,8 +285,10 @@ namespace Nakahira
             }
         }
 
-        private void StartSweep(bool reverse)
+        private void StartSweep(bool reverse, bool combo = false)
         {
+            m_comboSwing = combo;
+            m_sweepStartTime = Time.fixedTime;
             m_action = Action.Sweep;
             m_time = 0.0f;
             m_reverse = reverse;
@@ -339,7 +344,7 @@ namespace Nakahira
             }
             else if (m_action == Action.SweepHold)
             {
-                if (m_comboQueued) StartSweep(!m_reverse);
+                if (m_comboQueued) StartSweep(!m_reverse, true);
                 else if (m_time > m_params.SweepComboWindow)
                 {
                     m_action = Action.SweepReturn;
@@ -545,7 +550,7 @@ namespace Nakahira
         // 相殺(薙ぎ払い同士のかち合い)
         //========================================
 
-        // 2人とも薙ぎ払いの最中で、互いに相手が届く所(距離・高さ・正面側)にいたら、先に当たる方を待たずにかち合う
+        // 2人がほぼ同時に薙ぎ払いを始めて、互いに相手が届く所(距離・高さ・正面)にいたら、先に当たる方を待たずにかち合う
         // 横や背後からの攻撃、幽霊、味方同士、必殺技の最中は対象外。かち合ったら true
         private bool TryClash()
         {
@@ -567,6 +572,9 @@ namespace Nakahira
         private bool CanClashWith(DarumaHammer other)
         {
             DarumaCharacter target = other.m_character;
+            // 連打の切り返し・振り始めがずれた振りは、かち合わない(Fujihara。0.001 は時刻の誤差の分)
+            if (m_comboSwing && !m_params.ClashOnCombo) return false;
+            if (Mathf.Abs(m_sweepStartTime - other.m_sweepStartTime) > m_params.ClashTimingWindow + 0.001f) return false;
             // この振りでもう当てた相手とは、かち合わない(当てた後の振り抜きで相手の反撃を消さない)
             if (m_hitThisSwing.Contains(target) || !CanHitCharacter(target)) return false;
             DarumaMatch match = DarumaMatch.Current;
@@ -576,6 +584,7 @@ namespace Nakahira
             if (Mathf.Abs(local.y) > m_hitHeightRange) return false;
             if (new Vector2(local.x, local.z).magnitude > CharacterHitDistance) return false;
             float bearing = Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg;
+            if (Mathf.Abs(bearing) > m_params.ClashMaxAngle) return false;
             return bearing >= Mathf.Min(m_sweepStartYaw, m_sweepEndYaw) && bearing <= Mathf.Max(m_sweepStartYaw, m_sweepEndYaw);
         }
 

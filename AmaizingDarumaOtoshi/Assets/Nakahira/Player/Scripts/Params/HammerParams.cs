@@ -78,6 +78,13 @@ namespace Nakahira
         [Min(0.0f)] public float TargetShake = 0.1f;
 
         [Header("相殺(薙ぎ払い同士のかち合い)")]
+        // 相殺を厳しくする条件(Fujihara)。連打しているだけで相殺が続くのをやめるため
+        [Tooltip("2人の振り始めのずれがこの時間(秒)以内のときだけ相殺する。小さいほど厳しい。\nこれより遅れて振ると相殺にならず、先に振った方が当たる。0.25(SweepDuration)以上なら以前と同じ")]
+        [Range(0.0f, 0.3f)] public float ClashTimingWindow = 0.05f;
+        [Tooltip("お互いが相手をこの角度(度。正面から左右)以内に向いているときだけ相殺する。小さいほど厳しい。110 以上なら以前と同じ")]
+        [Range(5.0f, 110.0f)] public float ClashMaxAngle = 45.0f;
+        [Tooltip("連打の切り返し(2振り目から)でも相殺するか。オフなら、2人とも最初の一振りのときだけ相殺する。オンなら以前と同じ")]
+        public bool ClashOnCombo = false;
         [Tooltip("かち合った瞬間に2人が止まる時間(秒)。このあとノックバックする")]
         [Min(0.0f)] public float ClashHitStop = 0.1f;
         [Tooltip("かち合ったあと、それぞれが下がる距離(m)。奈落・壁の手前で止まるので、短くなることがある")]

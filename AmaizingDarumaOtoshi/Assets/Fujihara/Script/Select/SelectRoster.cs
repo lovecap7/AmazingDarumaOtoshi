@@ -34,6 +34,8 @@ public class SelectRoster : ScriptableObject
         public Vector3 target;
         [Tooltip("カメラの距離と見下ろす角度（本編のカメラと同じ）")]
         public float distance = 30f, pitch = 55f;
+        [Tooltip("オンにすると、メニューでプレビューを作り直しても、上のカメラの値（見る点・距離・角度）をそのまま残す")]
+        public bool keepCamera;
     }
     public List<StagePreview> stagePreviews = new List<StagePreview>();
 

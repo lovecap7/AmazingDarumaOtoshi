@@ -48,6 +48,8 @@ public class DarumaotoshiHeroCutIn : HeroCutInBase
 
     protected override float Total => TotalTime;
     protected override float FreezeAt => DebugFreezeAt;
+    // 短縮版：構え → オーラが爆発 → カメラへ突っ込む
+    protected override float[] ShortParts => new[] { 0f, ShotB, 0.25f, PowerUpAt - 0.05f, ShotC, 0.4f, ShotD, TotalTime, 0.6f };
     protected override Vector3 StageOrigin => new Vector3(20000f, 20000f, 22000f);
 
     // ---------------- 舞台の中身 ----------------

@@ -120,7 +120,17 @@ public static class StageRosterSync
             if (entry == null) continue;
             string id = entry.Info != null && !string.IsNullOrEmpty(entry.Info.Id) ? entry.Info.Id : entry.name;
             if (!roster.stages.Exists(s => s != null && s.id == id)) continue;   // 一覧に並んでいるステージだけ
-            previews.Add(BakePreview(entry, id));
+            var preview = BakePreview(entry, id);
+            // カメラを手で決めたステージ（keepCamera）は、その値を引き継ぐ
+            var old = roster.stagePreviews.Find(p => p.id == id);
+            if (old != null && old.keepCamera)
+            {
+                preview.target = old.target;
+                preview.distance = old.distance;
+                preview.pitch = old.pitch;
+                preview.keepCamera = true;
+            }
+            previews.Add(preview);
         }
         if (!wasLoaded) EditorSceneManager.CloseScene(scene, true);
 

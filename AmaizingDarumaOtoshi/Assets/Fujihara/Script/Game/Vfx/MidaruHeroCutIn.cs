@@ -45,6 +45,8 @@ public class MidaruHeroCutIn : HeroCutInBase
 
     protected override float Total => TotalTime;
     protected override float FreezeAt => DebugFreezeAt;
+    // 短縮版：構え → 3人で振り下ろす
+    protected override float[] ShortParts => new[] { 0f, ShotB, 0.3f, ShotD, TotalTime, 0.95f };
     protected override Vector3 StageOrigin => new Vector3(20000f, 20000f, 20400f);
 
     // ---------------- 舞台の中身 ----------------

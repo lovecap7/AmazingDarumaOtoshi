@@ -25,6 +25,7 @@ public abstract class HeroCutInBase : MonoBehaviour
     protected abstract float FlashAt(float age);               // 画面全体の白い光（0〜1）
     protected abstract void Events(float age);
     protected virtual float SpeedLinesAt(float age) => 0.5f;
+    protected abstract float[] ShortParts { get; }            // 短縮版（2回目以降）で見せる区間。{始まり, 終わり, 長さの比} の並び
     // 舞台を置く遠くの場所（ほかのカットインの舞台と重ならないように、キャラごとにずらす）
     protected abstract Vector3 StageOrigin { get; }
     protected virtual bool LettersWhiteAt(float age) => false;
@@ -37,6 +38,9 @@ public abstract class HeroCutInBase : MonoBehaviour
     protected Color m_color = Color.white, m_core = Color.white;
     int m_lettersShown;
     bool m_nameSe;
+    CutInShort m_short;      // 短縮版のときだけ入る（フル尺なら null）
+    int m_part;              // 短縮版の、今の区間
+    bool m_skipping;         // 飛ばした所のきっかけを、音を出さずに済ませている間
 
     protected GameObject m_stage;
     protected Camera m_camera;
@@ -63,6 +67,8 @@ public abstract class HeroCutInBase : MonoBehaviour
 
         m_active = true;
         m_age = 0f;
+        m_short = CutInShort.Next(fallbackName) ? new CutInShort(ShortParts) : null;   // 2回目以降は短縮版
+        m_part = 0;
         m_name = string.IsNullOrEmpty(specialName) ? fallbackName : specialName;
         m_charaName = AkadaruHeroCutIn.CharacterName(character, fallbackChara);
         m_lettersShown = 0;
@@ -265,7 +271,7 @@ public abstract class HeroCutInBase : MonoBehaviour
 
     protected void PlaySe(AudioClip clip, float volume, float pitch)
     {
-        if (clip == null || m_audio == null) return;
+        if (clip == null || m_audio == null || m_skipping) return;
         m_audio.pitch = pitch;
         m_audio.PlayOneShot(clip, volume * GameSettings.SeVolume);
     }
@@ -279,11 +285,13 @@ public abstract class HeroCutInBase : MonoBehaviour
         bool frozen = FreezeAt >= 0f;
         float dt = frozen ? 1f / 60f : Mathf.Min(Time.unscaledDeltaTime, 0.05f);
         if (!frozen) m_age += dt;
-        float age = frozen ? FreezeAt : m_age;
-        if (age >= Total) { End(); return; }
+        float raw = frozen ? FreezeAt : m_age;
+        if (raw >= Duration) { End(); return; }
+        float age = ToScene(raw);
         m_shake = Mathf.MoveTowards(m_shake, 0f, dt * 2.4f);
 
-        LetterEvents(age);
+        if (m_short != null && m_short.PartAt(raw) != m_part) SkipTo(m_short.PartAt(raw));
+        LetterEvents(raw);
         Events(age);
         Animate(age, dt);
 
@@ -307,12 +315,30 @@ public abstract class HeroCutInBase : MonoBehaviour
         m_bgRays.localRotation = Quaternion.Euler(0f, 0f, age * spin);
     }
 
+    // ---------------- 短縮版（2回目以降） ----------------
+    float Duration => m_short != null ? m_short.Duration : Total;
+    float ToScene(float raw) => m_short != null ? m_short.ToScene(raw) : raw;      // 流れた時間 → 元の演出の時刻
+    float NameStart => m_short != null ? CutInShort.LetterStart : LetterStart;
+    float NameInterval => m_short != null ? CutInShort.LetterInterval : Mathf.Max(0.03f, MatchVfxSettings.Current.cutInLetterInterval);
+
+    // 次の区間へ飛ぶ：間のきっかけは、音と火花を出さずに済ませておく
+    void SkipTo(int part)
+    {
+        m_part = part;
+        float shake = m_shake;
+        m_skipping = true;
+        Events(m_short.PartFrom(part) - 0.001f);
+        m_skipping = false;
+        CutInShort.ClearParticles(m_stage);
+        m_shake = Mathf.Max(shake, 0.4f);
+    }
+
     // 技名を1文字ずつ（効果音つき）。そろったら「シャキーン」
     void LetterEvents(float age)
     {
         var s = MatchVfxSettings.Current;
-        float interval = Mathf.Max(0.03f, s.cutInLetterInterval);
-        int want = Mathf.Clamp(Mathf.FloorToInt((age - LetterStart) / interval) + 1, 0, m_name.Length);
+        float interval = NameInterval;
+        int want = Mathf.Clamp(Mathf.FloorToInt((age - NameStart) / interval) + 1, 0, m_name.Length);
         while (m_lettersShown < want)
         {
             m_lettersShown++;
@@ -320,7 +346,7 @@ public abstract class HeroCutInBase : MonoBehaviour
             DaruKingHeroCutIn.PlayLetter(m_letterAudio, DaruKingHeroCutIn.Clip(s.cutInLetterSe, ref s_letterSe, DaruKingHeroCutIn.MakeLetter));
             m_shake = Mathf.Max(m_shake, 0.2f);
         }
-        if (!m_nameSe && m_lettersShown >= m_name.Length && age >= LetterStart + interval * m_name.Length)
+        if (!m_nameSe && m_lettersShown >= m_name.Length && age >= NameStart + interval * m_name.Length)
         {
             m_nameSe = true;
             PlaySe(DaruKingHeroCutIn.Clip(s.cutInNameSe, ref s_nameSe, DaruKingHeroCutIn.MakeName), 0.85f, 1f);
@@ -334,8 +360,9 @@ public abstract class HeroCutInBase : MonoBehaviour
     void OnGUI()
     {
         if (!m_active || Event.current.type != EventType.Repaint) return;
-        float age = FreezeAt >= 0f ? FreezeAt : m_age;
-        if (age >= Total) return;
+        float raw = FreezeAt >= 0f ? FreezeAt : m_age;
+        if (raw >= Duration) return;
+        float age = ToScene(raw);
         EnsureStyles();
         DaruKingHeroCutIn.RequestGlyphs(m_letterStyle, m_name, m_plateStyle, m_charaName);   // 文字が白く飛ばないように
 
@@ -384,9 +411,10 @@ public abstract class HeroCutInBase : MonoBehaviour
         }
 
         DrawOverlay(age, w, h);
-        DrawName(age, w, h);
+        DrawName(raw, age, w, h);
 
         float flash = FlashAt(age);
+        if (m_short != null) flash = Mathf.Max(flash, m_short.FlashAt(raw));
         if (flash > 0.001f)
         {
             var c = Color.Lerp(m_core, Color.white, 0.7f);
@@ -398,10 +426,10 @@ public abstract class HeroCutInBase : MonoBehaviour
         GUI.color = oldColor;
     }
 
-    void DrawName(float age, float w, float h)
+    void DrawName(float raw, float age, float w, float h)
     {
-        if (m_name.Length == 0 || age < LetterStart) return;
-        float interval = Mathf.Max(0.03f, MatchVfxSettings.Current.cutInLetterInterval);
+        if (m_name.Length == 0 || raw < NameStart) return;
+        float interval = NameInterval;
         float scale = GUI.matrix.m00;
 
         float total = 0f;
@@ -422,7 +450,7 @@ public abstract class HeroCutInBase : MonoBehaviour
         GUIUtility.RotateAroundPivot(-6f, new Vector2(w * 0.5f, baseY + letterH * 0.5f) * scale);
         for (int i = 0; i < m_name.Length; i++)
         {
-            float e = age - (LetterStart + i * interval - DaruKingHeroCutIn.LetterLand);   // 音より少し早く出はじめ、音の瞬間に着地する
+            float e = raw - (NameStart + i * interval - DaruKingHeroCutIn.LetterLand);   // 音より少し早く出はじめ、音の瞬間に着地する
             if (e < 0f) break;
             float pop = DaruKingHeroCutIn.LetterPop(e, 2.5f);
             float alpha = Mathf.Clamp01(e / 0.025f);

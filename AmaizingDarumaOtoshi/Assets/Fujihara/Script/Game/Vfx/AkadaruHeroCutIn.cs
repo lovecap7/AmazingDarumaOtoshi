@@ -18,12 +18,10 @@ public class AkadaruHeroCutIn : MonoBehaviour
 {
     const int Layer = 30;
     const float Total = 3.5f;
-    const float ShortTotal = 1.25f;
-    const float ShortShotDAt = 0.30f;
     const float ShotB = 0.55f, ShotC = 1.75f, ShotD = 2.7f;
     const float LetterStart = 0.62f;
-    const float ShortLetterStart = 0.12f;
-    const float ShortLetterInterval = 0.055f;
+    const float ShortLetterStart = CutInShort.LetterStart;
+    const float ShortLetterInterval = CutInShort.LetterInterval;
     const int HammerCount = 5;                    // 熱血乱舞の本数（AkadaruHammerStorm と同じ）
     static readonly float[] HitTimes = { 2.84f, 2.98f, 3.12f };   // 乱舞の3連撃
     static readonly float[] HitAngles = { -12f, 14f, -3f };       // 横なぎの閃光の傾き
@@ -32,12 +30,9 @@ public class AkadaruHeroCutIn : MonoBehaviour
     public static float DebugFreezeAt = -1f;
 
     static AkadaruHeroCutIn s_instance;
-    // ストーリー用・対戦用(Yurube): 初回のみフル尺、2回目以降は短縮版にするための試合追跡
-    static Nakahira.DarumaMatch s_lastFullMatch;
-    static bool s_lastFullLab;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { s_instance = null; DebugFreezeAt = -1f; s_lastFullMatch = null; s_lastFullLab = false; }
+    static void ResetStatics() { s_instance = null; DebugFreezeAt = -1f; }
 
     internal static bool IsPlaying => s_instance != null && s_instance.m_active;
 
@@ -69,7 +64,8 @@ public class AkadaruHeroCutIn : MonoBehaviour
 
     // ---------------- 状態 ----------------
     bool m_active;
-    bool m_short;
+    bool m_short;          // 短縮版（2回目以降）。仕組みは CutInShort
+    CutInShort m_cut;
     string m_name = "";
     string m_charaName = "";
     int m_lettersShown, m_hitsDone, m_hammersShown;
@@ -149,14 +145,9 @@ public class AkadaruHeroCutIn : MonoBehaviour
         else Nakahira.TimeStop.Begin(this, 0f);
 
         m_active = true;
-        var match = Nakahira.DarumaMatch.Current;
-        bool alreadyFull = match != null ? ReferenceEquals(s_lastFullMatch, match) : s_lastFullLab;
-        m_short = MatchVfxSettings.Current.akadaruShortRepeat && alreadyFull;
-        if (!m_short)
-        {
-            if (match != null) s_lastFullMatch = match;
-            else s_lastFullLab = true;
-        }
+        // 初回のみフル尺、2回目以降は短縮版：構え → 乱舞
+        m_short = CutInShort.Next("熱血乱舞");
+        m_cut = m_short ? new CutInShort(0f, ShotB, 0.3f, ShotD, Total, 0.95f) : null;
         m_age = 0f;
         m_name = string.IsNullOrEmpty(specialName) ? "熱血乱舞" : specialName;
         m_charaName = CharacterName(character, "あつだる");
@@ -403,15 +394,9 @@ public class AkadaruHeroCutIn : MonoBehaviour
         return ps;
     }
 
-    float Duration => m_short ? ShortTotal : Total;
+    float Duration => m_short ? m_cut.Duration : Total;
 
-    float ToTimelineAge(float age)
-    {
-        if (!m_short) return age;
-        if (age < ShortShotDAt) return (age / ShortShotDAt) * ShotB;
-        float u = Mathf.Clamp01((age - ShortShotDAt) / Mathf.Max(0.01f, ShortTotal - ShortShotDAt));
-        return Mathf.Lerp(ShotD, Total, u);
-    }
+    float ToTimelineAge(float age) => m_short ? m_cut.ToScene(age) : age;
 
     // ---------------- 毎フレーム ----------------
     void Update()

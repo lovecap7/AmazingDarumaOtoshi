@@ -63,7 +63,7 @@ public static class AssetPreloader
         Keep(MenuSounds.Instance);
         Keep(MatchSettings.Instance);
         foreach (var name in new[] { "LevelParams", "DashParams", "AchievementSettings", "AchievementBodyFont", "TronScorch",
-                                     "NakagawaOutline", "NakagawaOutlineMask", "SwampGroundClip" })
+                                     "NakagawaOutline", "NakagawaOutlineMask", "SwampGroundClip", "IwaBrokenGround" })
             Keep(Resources.Load(name));
         yield return null;
 
@@ -149,6 +149,7 @@ public static class AssetPreloader
         yield return () => Call(typeof(MidaruTriangleVfx), "Hatch", "Dash");
         yield return () => Call(typeof(DarumaotoshiDashVfx), "Chevron");
         yield return () => Call(typeof(IwadaruMeteorVfx), "Hazard", "Dashed");
+        yield return IwadaruCraterVfx.Warmup;
         yield return () => { var v = Object.FindAnyObjectByType<ExcaliburVfx>(); if (v != null) v.Warmup(); };
         yield return () => Call(typeof(Yurube.HebiPoisonSwamp), "GetSwampTexture", "GetRingTexture", "GetBubbleTexture");
         yield return () => Call(typeof(Yurube.HebiPoisonDebuffVisual), "GetRingTexture", "GetBubbleTexture", "GetIconTexture");
@@ -315,7 +316,7 @@ public static class AssetPreloader
         }
         var s = MatchVfxSettings.Current;
         Add(s.invertShader); Add(s.koBeamShader); Add(s.koBurstShader);
-        foreach (var name in new[] { "Fujihara/SwampGroundClip", "Yurube/IwaCrater", "Yurube/IwaCrack", "Yurube/IwaShockwaveRing", "Yurube/TronScorch",
+        foreach (var name in new[] { "Fujihara/SwampGroundClip", "Fujihara/IwaBrokenGround", "Yurube/IwaCrater", "Yurube/IwaCrack", "Yurube/IwaShockwaveRing", "Yurube/TronScorch",
                                      "Universal Render Pipeline/Lit", "Universal Render Pipeline/Unlit" })
             Add(Shader.Find(name));
         Add(Shader.Find("Universal Render Pipeline/Unlit"), "_SURFACE_TYPE_TRANSPARENT");

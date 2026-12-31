@@ -8,7 +8,7 @@ using UnityEngine.Rendering;
 //    動き・判定は変えない
 //    ・予告（跳んでから余震まで）：内側（即死の範囲）に回る警告の輪と脈打つ光、外側（余震の範囲）にもう1本の輪
 //    ・岩（跳ぶ〜落ちる）：燃える光と、火の粉の尾
-//    ・着地：即死の範囲が赤く光り、土と火の柱、火の粉が飛び散る
+//    ・着地：即死の範囲が赤く光り、土と火の柱、火の粉が飛び散る。跡は砕けた床と溶岩の割れ目（IwadaruCraterVfx）
 //    ・余震（少し遅れて）：大きな輪が広がり、そのふちに土煙の壁が立ち、光る地割れが遠くまで走る
 //    ・落石の岩が砕けたとき：閃光と、火花・土煙
 public class IwadaruMeteorVfx : MonoBehaviour
@@ -125,6 +125,12 @@ public class IwadaruMeteorVfx : MonoBehaviour
         {
             if (state == Impact && w.lastState != Impact) SpawnBlast(w.center, w.sp.AttackRadius, false);
             if (w.lastState == Impact && w.lastPending && !pending) SpawnBlast(w.center, w.sp.AftershockRadius, true);
+        }
+        // 着地の跡：元の跡を片付けて、新しい跡を出す
+        if (s.iwadaruCraterVfx && state == Impact && w.lastState != Impact)
+        {
+            IwadaruCraterVfx.HideOriginal(w.center);
+            IwadaruCraterVfx.Spawn(transform, w.center, w.sp.AttackRadius * s.iwadaruCraterSize, s.iwadaruCraterSeconds, m_embers, m_dust);
         }
         w.lastState = state;
         w.lastPending = pending;

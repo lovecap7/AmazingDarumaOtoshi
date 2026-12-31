@@ -161,8 +161,6 @@ public class MatchVfxSettings : ScriptableObject
     [Range(1, 10)] public int akadaruSweepTurns = 5;
     [Tooltip("熱血乱舞の5本の炎のハンマーが回る速さ（倍率。1 = 最初に作ったときの速さ）")]
     [Range(0.2f, 4f)] public float akadaruHammerSpin = 1.8f;
-    [Tooltip("熱血乱舞のカットインは初回のみフル尺、2回目以降は短縮版にする")]
-    public bool akadaruShortRepeat = true;
     [Tooltip("だるクールの必殺技「疾風連撃」で、新しいカットインを使う。オフで前のカットイン")]
     public bool aodaruHeroCutIn = true;
     [Tooltip("疾風連撃のカットインで、雷をまとったハンマーを振りまくる回数（多いほど速い）")]
@@ -179,6 +177,10 @@ public class MatchVfxSettings : ScriptableObject
     public bool hebidaruFlipScreen = true;
     [Tooltip("だるまおとしの必殺技「達磨疾走」で、新しいカットインを使う。オフで前のカットイン")]
     public bool darumaotoshiHeroCutIn = true;
+    [Tooltip("どのキャラも、同じ試合で同じ必殺技の2回目以降は、カットインを短縮版にする。オフで毎回フル尺")]
+    [UnityEngine.Serialization.FormerlySerializedAs("akadaruShortRepeat")] public bool cutInShortRepeat = true;
+    [Tooltip("短縮版の長さ（秒）。フル尺は約 3.5 秒（いわだるは約 2.7 秒）")]
+    [Range(0.8f, 2.5f)] public float cutInShortSeconds = 1.25f;
     [Tooltip("技名の文字（筆文字。Font/YujiSyuku-Regular）")]
     public Font cutInFont;
     [Tooltip("技名が1文字ずつ出る間隔（秒）")]
@@ -205,6 +207,12 @@ public class MatchVfxSettings : ScriptableObject
     public bool iwadaruMeteorVfx = true;
     [Tooltip("着地（即死の赤い輪・土と火の柱）、余震（広がる輪と土煙の壁・地割れ）、落石が砕けた閃光を足す")]
     public bool iwadaruImpactVfx = true;
+    [Tooltip("着地の跡を、砕けた床と溶岩の割れ目にする。オフなら元の跡（白っぽいクレーターと亀裂）")]
+    public bool iwadaruCraterVfx = true;
+    [Tooltip("跡の大きさ（1 で即死の範囲と同じ）")]
+    [Range(0.4f, 1.5f)] public float iwadaruCraterSize = 1f;
+    [Tooltip("跡が残る時間（秒）")]
+    [Range(3f, 20f)] public float iwadaruCraterSeconds = 9f;
 
     [Header("10. ちえだるの必殺技「分身三角形」の見た目（色はプレイヤーの色）")]
     [Tooltip("三角形を新しい見た目（光る結界・頂点の光の柱・流れる光）にする")]

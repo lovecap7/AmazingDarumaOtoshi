@@ -78,6 +78,8 @@ public class IwadaruHeroCutIn : HeroCutInBase
 
     protected override float Total => TotalTime;
     protected override float FreezeAt => DebugFreezeAt;
+    // 短縮版：構え → 岩の塊より高く跳んで叩き落とす
+    protected override float[] ShortParts => new[] { 0f, ShotB, 0.3f, JumpAt, TotalTime, 0.95f };
     protected override Vector3 StageOrigin => new Vector3(20000f, 20000f, 21200f);
 
     // 地面から飛び出して、岩の塊に集まる岩1つ分

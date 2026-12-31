@@ -50,53 +50,64 @@ MonoBehaviour:
     target: {x: -0.5, y: 0, z: 1.9799404}
     distance: 25.047155
     pitch: 40
+    keepCamera: 0
   - id: DebugStage21
     model: {fileID: 921734120824133252, guid: f7b550fa44469d545bfc01da4fc1bfd4, type: 3}
     target: {x: 0, y: 0, z: 2.9418755}
     distance: 33.60363
     pitch: 40.000008
+    keepCamera: 0
   - id: DebugStage22
     model: {fileID: 7552577305696643653, guid: eef6b85198a69014ca9299ef305f6ef3, type: 3}
-    target: {x: 0, y: 0, z: 17.71663}
-    distance: 56.07246
-    pitch: 40.000008
+    target: {x: 0, y: 0, z: -0.5}
+    distance: 46
+    pitch: 55
+    keepCamera: 1
   - id: Stage19
     model: {fileID: 1587388727055812696, guid: f82b13bae0f58fb4d8916c1d882f957e, type: 3}
     target: {x: 0, y: 0, z: -0.6000004}
     distance: 35.75
     pitch: 52.000004
+    keepCamera: 0
   - id: Stage20
     model: {fileID: 5855472955940212428, guid: 0938b0309be459d4983fb599fd0cf58b, type: 3}
     target: {x: 0, y: 0, z: -0.80000687}
     distance: 42.249992
     pitch: 56.00001
+    keepCamera: 0
   - id: Stage21
     model: {fileID: 6315698263932332265, guid: 659c2dc8ddd85dd438e043ad3651c536, type: 3}
     target: {x: 0, y: 0, z: -0.0000038146973}
     distance: 32.499996
     pitch: 55.000008
+    keepCamera: 0
   - id: Stage23
     model: {fileID: 6946899680450154390, guid: 3cd96b5d0eae32f4b9d38de02459c2a6, type: 3}
     target: {x: 0, y: 0, z: -0.0000038146973}
     distance: 29.999996
     pitch: 55.000008
+    keepCamera: 0
   - id: Stage24
     model: {fileID: 1486431523816765576, guid: 9017a11dc6ca7b0499ef954a7838b388, type: 3}
     target: {x: 0, y: 0.0000019073486, z: -0.0000038146973}
     distance: 38.499992
     pitch: 55.000008
+    keepCamera: 0
   - id: Stage25
     model: {fileID: 4851962402753679242, guid: 65d35426ecd980043b64bb1d0b271a74, type: 3}
     target: {x: 0, y: 0, z: -0.0000038146973}
     distance: 29.999996
     pitch: 55.000008
+    keepCamera: 0
   - id: Stage26
     model: {fileID: 1579081886939539422, guid: 67f76c3ca20005849ac1aa7fd382f4d8, type: 3}
     target: {x: 0, y: 0, z: 0.4999981}
     distance: 29.499996
     pitch: 55.000008
+    keepCamera: 0
   - id: Stage22
     model: {fileID: 1412808147968009912, guid: 3520499137a3028469a2e8f146e3d538, type: 3}
     target: {x: 0, y: 0.0000019073486, z: -0.0000038146973}
     distance: 38.499992
     pitch: 55.000008
+    keepCamera: 0
