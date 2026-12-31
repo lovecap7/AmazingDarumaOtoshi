@@ -523,7 +523,9 @@ public partial class KoBurstVfx
                     {
                         if (r < start[i]) continue;
                         float w = width[i] * (0.3f + r);                    // 外へ行くほど太く
-                        float da = Mathf.Abs(Mathf.DeltaAngle(ang, angle[i]));
+                        float da = ang - angle[i];                          // 角度の差（DeltaAngle は重いので、ここで -180〜180 に直す）
+                        if (da < -180f) da += 360f;
+                        if (da < 0f) da = -da;
                         if (da < w) a = Mathf.Max(a, (1f - da / w) * Mathf.Clamp01((r - start[i]) * 6f));
                     }
                     a *= Mathf.Clamp01((1f - r) / 0.04f);                    // 円のふちで消す

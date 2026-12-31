@@ -24,6 +24,11 @@ public class MatchSettings : ScriptableObject
     [Tooltip("頭の上の名札（1P など）の下に、いつも「Lv1」を出す。オフでも、上がった瞬間の「LEVEL UP!」は出る")]
     public bool showHeadLevel = false;
 
+    [Header("読み込み")]
+    [Tooltip("モデル・エフェクト・効果音・シェーダーを、起動直後と画面が隠れている間に全部用意しておく（AssetPreloader）。" +
+             "セレクトや試合の途中で止まらなくなるかわりに、起動と最初の試合の読み込みが少し長くなる。オフなら前のように使うときに用意する")]
+    public bool preloadAssets = true;
+
     [Header("CPU")]
     [Tooltip("CPU（DarumaCpu）の考え方・腕前。強さ 1（よわい）・2（ふつう）・3（つよい）の順。足りない強さは一番近いものを使う。空なら仮の CPU（CpuDarumaInput）")]
     public CpuParams[] cpuParams;

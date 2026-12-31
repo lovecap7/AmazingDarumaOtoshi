@@ -92,6 +92,9 @@ public partial class ClubOpeningMovie : MonoBehaviour
         BuildArena();
         BuildMatchSet();   // ClubOpeningMovie.Match.cs
         BuildTown();
+        // 起動直後の読み込み（AssetPreloader）で画面が隠れている間は、ムービーを始めない
+        while (Fader.Covered) yield return null;
+        mt = 0f;
         StartCoroutine(Script());
     }
 

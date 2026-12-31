@@ -92,6 +92,21 @@ namespace Yurube.Achievements
             m_audio.PlayOneShot(clip);
         }
 
+        // 予め読み込む用(Fujihara): 画面が隠れている間に、カードの部品と本文フォントの文字を作っておく（カードが出る瞬間に止まらないように）。
+        // 見せる実績が無ければ何もしない。見た目・流れは変わらない
+        public void Prewarm()
+        {
+            var pending = AchievementManager.PendingAchievements();
+            if (pending.Count == 0) return;
+            Build();
+            HideEverything();
+            if (m_bodyFont == null) return;
+            var sb = new System.Text.StringBuilder();
+            foreach (var data in pending)
+                sb.Append(data.Name).Append(data.UnlockedTextSeconds).Append(data.ConditionText).Append(data.Poem);
+            m_bodyFont.TryAddCharacters(sb.ToString());
+        }
+
         // リザルトの流れに挟む（0件ならすぐ戻る）
         public IEnumerator Play()
         {

@@ -250,7 +250,10 @@ public static class VfxKit
                         for (int i = 0; i < count; i++)
                         {
                             if (r < start[i]) continue;
-                            float da = Mathf.Abs(Mathf.DeltaAngle(ang * Mathf.Rad2Deg, angle[i] * Mathf.Rad2Deg)) * Mathf.Deg2Rad;
+                            // 角度の差（DeltaAngle は重いので、ここで -π〜π に直す。4600万回ほど通る）
+                            float da = ang - angle[i];
+                            if (da < -Mathf.PI) da += Mathf.PI * 2f;
+                            if (da < 0f) da = -da;
                             // 外へ行くほど太く
                             float w = width[i] * (0.4f + r);
                             if (da < w) a = Mathf.Max(a, (1f - da / w) * Mathf.Clamp01((r - start[i]) * 5f));

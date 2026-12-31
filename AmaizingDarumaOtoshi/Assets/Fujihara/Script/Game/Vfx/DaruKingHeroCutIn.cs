@@ -949,8 +949,24 @@ public class DaruKingHeroCutIn : MonoBehaviour
     internal static AudioClip Clip(AudioClip custom, ref AudioClip cache, System.Func<AudioClip> make)
     {
         if (custom != null) return custom;
-        if (cache == null) cache = make();
+        if (cache == null) cache = Shared(make);
         return cache;
+    }
+
+    // 仮の音は、作り方が同じならどのカットインでも同じ音なので、1つ作って使い回す
+    static readonly System.Collections.Generic.Dictionary<System.Reflection.MethodInfo, AudioClip> s_shared = new System.Collections.Generic.Dictionary<System.Reflection.MethodInfo, AudioClip>();
+    static AudioClip Shared(System.Func<AudioClip> make)
+    {
+        if (s_shared.TryGetValue(make.Method, out var clip) && clip != null) return clip;
+        return s_shared[make.Method] = make();
+    }
+
+    // カットインの途中で止まらないように、音と背景の画像を先に作っておく（AssetPreloader）
+    internal static void Warmup()
+    {
+        Shared(MakeLetter); Shared(MakeName); Shared(MakeCharge); Shared(MakeWhoosh); Shared(MakeSlash);
+        Rays();
+        Gradient();
     }
 
     const int Rate = 44100;

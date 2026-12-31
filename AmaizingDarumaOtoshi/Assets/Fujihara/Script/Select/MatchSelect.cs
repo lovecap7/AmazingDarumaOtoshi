@@ -357,6 +357,7 @@ public class MatchSelect : MonoBehaviour
         else GoToModeSelect();
         SnapScreens();
         InputSystem.onDeviceChange += OnDeviceChange;
+        if (previewCam != null && MatchSettings.Instance != null && MatchSettings.Instance.preloadAssets) Fader.AddHiddenWork(WarmPreviews());
     }
 
     // 試合から戻ってきたとき、前の試合と同じ枠に同じコントローラー・CPU を入れ直す
@@ -1047,12 +1048,7 @@ public class MatchSelect : MonoBehaviour
         previewInfo = tile.random ? null : roster.PreviewOf(tile.stage);
         if (previewInfo != null)
         {
-            if (!previewModels.TryGetValue(tile.stage, out var model))
-            {
-                model = Instantiate(previewInfo.model, previewRoot, false);
-                previewModels[tile.stage] = model;
-            }
-            model.SetActive(true);
+            PreviewModel(tile.stage, previewInfo).SetActive(true);
         }
         previewYaw = 0f;
         previewPitch = 0f;
@@ -1064,6 +1060,29 @@ public class MatchSelect : MonoBehaviour
         previewLetter.text = previewInfo != null ? "" : tile.random ? texts.randomLetter : Initial(tile.stage.displayName);
         previewName.text = tile.random ? texts.randomStage : tile.stage.displayName;
         stageDescription.text = tile.random ? texts.randomStageDescription : tile.stage.description;
+    }
+
+    GameObject PreviewModel(StageData stage, SelectRoster.StagePreview info)
+    {
+        if (previewModels.TryGetValue(stage, out var model)) return model;
+        return previewModels[stage] = Instantiate(info.model, previewRoot, false);
+    }
+
+    // カーソルを合わせたときに止まらないように、画面が隠れている間に全ステージのプレビューを出して、1回ずつ撮っておく
+    IEnumerator WarmPreviews()
+    {
+        foreach (var tile in stageTiles)
+        {
+            if (this == null || previewCam == null) yield break;   // 途中でシーンが替わった
+            var info = tile.random ? null : roster.PreviewOf(tile.stage);
+            if (info == null || info.model == null || previewModels.ContainsKey(tile.stage)) continue;
+            var model = PreviewModel(tile.stage, info);
+            var rot = Quaternion.Euler(Mathf.Clamp(info.pitch, 15f, 85f), 0f, 0f);
+            previewCam.transform.SetPositionAndRotation(PreviewOrigin + info.target - rot * Vector3.forward * info.distance, rot);
+            previewCam.enabled = true;   // UpdatePreview が毎フレーム切るので、撮るのはこの1フレームだけ
+            yield return null;
+            if (model != null && tile != previewTile) model.SetActive(false);
+        }
     }
 
     // プレビューのカメラ：本編のカメラと同じ距離・角度から、見ている点のまわりを回る。触らなければゆっくり回る

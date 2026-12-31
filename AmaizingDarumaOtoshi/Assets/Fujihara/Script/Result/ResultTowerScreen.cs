@@ -169,6 +169,7 @@ public class ResultTowerScreen : MonoBehaviour
         BuildUI();
         // 解除した実績があるときだけ、勝敗表示のあとにカードで見せる
         m_achievements = AchievementResultPresenter.Create(uiRoot, font);
+        if (MatchSettings.Instance != null && MatchSettings.Instance.preloadAssets) Fader.AddHiddenWork(PrewarmAchievements());
         StartCoroutine(Ceremony());
     }
 
@@ -731,6 +732,13 @@ public class ResultTowerScreen : MonoBehaviour
             yield return null;
         }
         head.localScale = Vector3.one;
+    }
+
+    // 実績カードが出る瞬間に止まらないように、画面が隠れている間に用意する
+    IEnumerator PrewarmAchievements()
+    {
+        yield return null;
+        if (m_achievements != null) m_achievements.Prewarm();
     }
 
     IEnumerator Finale()
