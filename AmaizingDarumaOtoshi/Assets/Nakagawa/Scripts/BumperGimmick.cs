@@ -26,6 +26,13 @@ namespace Nakagawa
         [SerializeField] Color m_flashColor = Color.white;
         [SerializeField] float m_punchScale = 1.2f;
         [SerializeField] float m_punchTime = 0.15f;
+        // はじいた所から、相手の飛ぶ向きへ飛び散るエフェクト
+        [SerializeField] GimmickBurstSettings m_hitEffect = new GimmickBurstSettings
+        {
+            Additive = false, ColorA = new Color(0.95f, 0.94f, 0.9f, 0.8f), ColorB = new Color(0.82f, 0.8f, 0.75f, 0.7f),
+            Count = 8, Speed = new Vector2(1.5f, 3.5f), Size = new Vector2(0.08f, 0.16f), Lifetime = new Vector2(0.2f, 0.4f),
+            Shape = GimmickBurstShape.Cone, ShapeSize = new Vector3(0.25f, 0, 0), ConeAngle = 40.0f,
+        };
 
         readonly Dictionary<IGimmickAffectable, float> m_lastHitTime = new Dictionary<IGimmickAffectable, float>();
         Vector3 m_visualScale = Vector3.one;
@@ -74,6 +81,10 @@ namespace Nakagawa
             float power = target is TumikiBlock ? m_blockPower : m_characterPower;
             target.AddKnockback(dir * power + Vector3.up * m_upPower);
             m_punchTimer = m_punchTime;
+
+            // エフェクトは少し上向きに出す(はじくのはホストだけなので、クライアントにも送る)
+            using var relay = GimmickNet.Relay();
+            GimmickBurst.Play(m_hitEffect, collision.GetContact(0).point, Quaternion.LookRotation(dir + Vector3.up * 0.6f));
         }
 
         private void Update()

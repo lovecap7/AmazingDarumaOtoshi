@@ -57,6 +57,7 @@ namespace Nakagawa.EditorTools
                 dress(kit);
                 kit.Save();
             }
+            DressGimmickEffects(entry);
             // セレクト画面のプレビューでは文字の部品が消えるので、代わりの絵を用意する
             BuildPreviewTexts(entry);
             EditorSceneManager.MarkSceneDirty(entry.gameObject.scene);
@@ -321,6 +322,55 @@ namespace Nakagawa.EditorTools
             foreach (var (property, color) in values) so.FindProperty(property).colorValue = color;
             so.ApplyModifiedPropertiesWithoutUndo();
             Record(owner);
+        }
+
+        // バンパーがはじいたときのエフェクト(粒の見た目・色・数・重さ)をステージに合わせる
+        static void SetHitEffect(BumperGimmick bumper, GimmickBurstLook look, Color a, Color b, int count, Vector2 size, float gravity)
+        {
+            var so = new SerializedObject(bumper);
+            var e = so.FindProperty("m_hitEffect");
+            e.FindPropertyRelative("Look").intValue = (int)look;
+            e.FindPropertyRelative("Additive").boolValue = false;
+            e.FindPropertyRelative("ColorA").colorValue = a;
+            e.FindPropertyRelative("ColorB").colorValue = b;
+            e.FindPropertyRelative("Count").intValue = count;
+            e.FindPropertyRelative("Size").vector2Value = size;
+            e.FindPropertyRelative("Gravity").floatValue = gravity;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            Record(bumper);
+        }
+
+        // ギミックのエフェクトをステージに合わせる(メッシュやマテリアルは作り直さない)
+        [MenuItem("Nakagawa/Stages/ギミックのエフェクトを整える(セレクトの全ステージ)")]
+        public static void DressAllGimmickEffects()
+        {
+            if (EditorApplication.isPlaying) { Debug.LogWarning("再生中は実行できません"); return; }
+            var scene = SceneManager.GetActiveScene();
+            foreach (var root in scene.GetRootGameObjects())
+            {
+                if (root.TryGetComponent<StageEntry>(out var entry)) DressGimmickEffects(entry);
+            }
+            EditorSceneManager.MarkSceneDirty(scene);
+            Debug.Log("[StageBuilder] ギミックのエフェクトを整えました。シーンを保存してください");
+        }
+
+        static void DressGimmickEffects(StageEntry entry)
+        {
+            foreach (var bumper in entry.GetComponentsInChildren<BumperGimmick>(true))
+            {
+                switch (entry.name)
+                {
+                    // 浮き輪・水ヨーヨー: 水しぶき
+                    case "DebugStage21":
+                    case "Stage26":
+                        SetHitEffect(bumper, GimmickBurstLook.Droplet, new Color(0.86f, 0.94f, 0.97f, 0.95f), new Color(0.62f, 0.78f, 0.86f, 0.9f), 16, new Vector2(0.07f, 0.16f), 1.5f);
+                        break;
+                    // 焼きもち: もち粉が舞う
+                    case "Stage18":
+                        SetHitEffect(bumper, GimmickBurstLook.Smoke, new Color(0.98f, 0.96f, 0.91f, 0.8f), new Color(0.92f, 0.87f, 0.77f, 0.7f), 9, new Vector2(0.06f, 0.13f), 0);
+                        break;
+                }
+            }
         }
 
         //========================================

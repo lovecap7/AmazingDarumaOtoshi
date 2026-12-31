@@ -131,11 +131,11 @@ namespace Nakagawa
             m_guides = new MeshRenderer[Mathf.Max(1, m_burstCount)];
             for (int i = 0; i < m_guides.Length; i++)
             {
-                m_guides[i] = EffectMeshes.Create($"BurstGuide{i}", transform, EffectMeshes.Disc, false);
+                m_guides[i] = EffectMeshes.Create($"BurstGuide{i}", transform, GimmickFx.Dot, false);
                 m_guides[i].enabled = false;
             }
-            m_returnFill = EffectMeshes.Create("ReturnFill", transform, EffectMeshes.Disc, false);
-            m_returnRing = EffectMeshes.Create("ReturnRing", transform, EffectMeshes.Ring, true);
+            m_returnFill = EffectMeshes.Create("ReturnFill", transform, GimmickFx.Zone, false);
+            m_returnRing = EffectMeshes.Create("ReturnRing", transform, GimmickFx.Rim, true);
             m_returnFill.enabled = m_returnRing.enabled = false;
         }
 

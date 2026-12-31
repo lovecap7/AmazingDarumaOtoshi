@@ -78,6 +78,13 @@ namespace Nakagawa
         [SerializeField] float m_glowRadius = 3.5f;
         [Tooltip("光り始めてから明るくなりきるまで・消えるまでの時間(秒)")]
         [SerializeField, Min(0.01f)] float m_glowFadeTime = 0.2f;
+        [Tooltip("復活して墨だまりができるときに飛び散る墨のしずく(色は、その人の墨の色が掛かる)")]
+        [SerializeField] GimmickBurstSettings m_splashEffect = new GimmickBurstSettings
+        {
+            Look = GimmickBurstLook.Droplet, Additive = false, ColorA = Color.white, ColorB = new Color(0.75f, 0.75f, 0.75f, 1.0f),
+            Count = 22, Speed = new Vector2(1.5f, 4.5f), Size = new Vector2(0.08f, 0.2f), Lifetime = new Vector2(0.35f, 0.65f),
+            Gravity = 1.6f, Shape = GimmickBurstShape.Hemisphere, ShapeSize = new Vector3(0.5f, 0, 0),
+        };
 
         // 時刻の刻み(1秒を何刻みにするか)。8 なら 256 刻みで 32 秒で折り返す(乾くまでの 10 秒より十分長い)
         const float kTicksPerSecond = 8.0f;
@@ -293,6 +300,11 @@ namespace Nakagawa
             {
                 painter.WasAlive = true;
                 PaintDisc(new Vector2(pos.x, pos.z), m_respawnSplashRadius, owner, false, painter.Pending);
+                // しずくは各端末が自分で出す(墨の線と同じ)
+                if (m_respawnSplashRadius > 0.0f && p.Index < m_inkColors.Length)
+                {
+                    GimmickBurst.Play(m_splashEffect, new Vector3(pos.x, transform.position.y + 0.1f, pos.z), Quaternion.identity, 1.0f, m_inkColors[p.Index]);
+                }
                 painter.HasLast = false;
             }
 

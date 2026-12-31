@@ -16,6 +16,7 @@ namespace Nakagawa
         [Header("薙ぎ払いで積み木を叩いた")]
         [SerializeField] GimmickBurstSettings m_sweepHit = new GimmickBurstSettings
         {
+            Look = GimmickBurstLook.Plain,
             ColorA = new Color(1.0f, 0.95f, 0.7f, 1.0f), ColorB = new Color(1.0f, 0.7f, 0.25f, 1.0f),
             Count = 20, Speed = new Vector2(4.0f, 9.0f), Size = new Vector2(0.06f, 0.16f), Lifetime = new Vector2(0.15f, 0.35f),
             Gravity = 0.6f, Shape = GimmickBurstShape.Sphere, ShapeSize = new Vector3(0.15f, 0, 0), Stretch = true,
@@ -24,6 +25,7 @@ namespace Nakagawa
         // 打ち返したとき(打ち返した回数ぶん大きくする)
         [SerializeField] GimmickBurstSettings m_returnHit = new GimmickBurstSettings
         {
+            Look = GimmickBurstLook.Plain,
             ColorA = new Color(1.0f, 1.0f, 1.0f, 1.0f), ColorB = new Color(1.0f, 0.55f, 0.2f, 1.0f),
             Count = 32, Speed = new Vector2(6.0f, 12.0f), Size = new Vector2(0.08f, 0.2f), Lifetime = new Vector2(0.2f, 0.45f),
             Gravity = 0.4f, Shape = GimmickBurstShape.Sphere, ShapeSize = new Vector3(0.2f, 0, 0), Stretch = true,
@@ -36,6 +38,7 @@ namespace Nakagawa
         // 打ち出す向きへ円錐状に飛ぶ
         [SerializeField] GimmickBurstSettings m_shot = new GimmickBurstSettings
         {
+            Look = GimmickBurstLook.Plain,
             ColorA = new Color(1.0f, 0.95f, 0.7f, 1.0f), ColorB = new Color(1.0f, 0.75f, 0.3f, 1.0f),
             Count = 16, Speed = new Vector2(4.0f, 8.0f), Size = new Vector2(0.05f, 0.14f), Lifetime = new Vector2(0.15f, 0.3f),
             Shape = GimmickBurstShape.Cone, ShapeSize = new Vector3(0.2f, 0, 0), ConeAngle = 30.0f, Stretch = true,

@@ -188,8 +188,12 @@ namespace Nakagawa
             {
                 float d = speed * (m_time - k * cycle);
                 if (d <= 0.0f) continue;
-                BuildClippedDiamond(d, hx, hz);
-                AddPolygon(k % 2 == 0 ? a : b);
+                Color c = k % 2 == 0 ? a : b;
+                // 広がる先端に明るい縁の線を引き、その内側は中央へ向かって少しずつ暗くする
+                Color rim = Color.Lerp(c, Color.white, 0.45f);
+                rim.a = c.a;
+                AddDiamond(d, hx, hz, touch, rim, 1.0f);
+                if (d > kPatternRim) AddDiamond(d - kPatternRim, hx, hz, touch, c, 0.72f);
             }
             m_patternMesh.Clear();
             m_patternMesh.SetVertices(m_pVerts);
@@ -199,18 +203,26 @@ namespace Nakagawa
             EffectMeshes.SetColor(m_pattern, Color.white);
         }
 
-        // 半径 d のひし形(|x| + |z| <= d)を床の四角(|x| <= hx, |z| <= hz)で切り取った形を m_poly に入れる
-        private void BuildClippedDiamond(float d, float hx, float hz)
+        // ひし形の縁の線の太さ(m)
+        const float kPatternRim = 0.05f;
+
+        // 半径 d のひし形(|x| + |z| <= d)を床の四角(|x| <= hx, |z| <= hz)で切り取って足す
+        // 先端から touch だけ内側へ入った所で、明るさが inner 倍になる。4分の1ずつ作ると、明るさが形の中でまっすぐ変わる
+        private void AddDiamond(float d, float hx, float hz, float touch, Color color, float inner)
         {
-            m_poly.Clear();
-            m_poly.Add(new Vector2(d, 0.0f));
-            m_poly.Add(new Vector2(0.0f, d));
-            m_poly.Add(new Vector2(-d, 0.0f));
-            m_poly.Add(new Vector2(0.0f, -d));
-            Clip(new Vector2(1, 0), hx);
-            Clip(new Vector2(-1, 0), hx);
-            Clip(new Vector2(0, 1), hz);
-            Clip(new Vector2(0, -1), hz);
+            for (int q = 0; q < 4; q++)
+            {
+                float sx = q == 0 || q == 3 ? 1.0f : -1.0f, sz = q < 2 ? 1.0f : -1.0f;
+                m_poly.Clear();
+                m_poly.Add(Vector2.zero);
+                // どの4分の1でも、同じ向きに回る順で並べる
+                bool flip = sx * sz < 0.0f;
+                m_poly.Add(flip ? new Vector2(0.0f, d * sz) : new Vector2(d * sx, 0.0f));
+                m_poly.Add(flip ? new Vector2(d * sx, 0.0f) : new Vector2(0.0f, d * sz));
+                Clip(new Vector2(sx, 0), hx);
+                Clip(new Vector2(0, sz), hz);
+                AddPolygon(color, d, touch, inner);
+            }
         }
 
         // m_poly を「dot(p, n) <= limit」の側だけ残して切る
@@ -230,14 +242,16 @@ namespace Nakagawa
         }
 
         // 凸な多角形を扇形の三角形で足す(上から見て表になる向き)
-        private void AddPolygon(Color color)
+        private void AddPolygon(Color color, float d, float touch, float inner)
         {
             if (m_poly.Count < 3) return;
             int start = m_pVerts.Count;
             foreach (var p in m_poly)
             {
                 m_pVerts.Add(new Vector3(p.x, 0.0f, p.y));
-                m_pColors.Add(color);
+                float depth = (d - Mathf.Abs(p.x) - Mathf.Abs(p.y)) / touch;
+                float shade = Mathf.Max(0.0f, 1.0f - depth * (1.0f - inner));
+                m_pColors.Add(new Color(color.r * shade, color.g * shade, color.b * shade, color.a));
             }
             for (int i = 1; i < m_poly.Count - 1; i++)
             {

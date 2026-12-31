@@ -96,7 +96,7 @@ namespace Nakagawa
         };
         [SerializeField] GimmickBurstSettings m_resultEffect = new GimmickBurstSettings
         {
-            Additive = false, ColorA = Color.white, ColorB = Color.white,
+            Look = GimmickBurstLook.Paper, Additive = false, ColorA = Color.white, ColorB = Color.white,
             Count = 40, Speed = new Vector2(3.0f, 8.0f), Size = new Vector2(0.1f, 0.22f), Lifetime = new Vector2(0.7f, 1.2f),
             Gravity = 0.5f, Shape = GimmickBurstShape.Hemisphere, ShapeSize = new Vector3(0.6f, 0, 0),
             Shockwave = true, ShockwaveColor = Color.white, ShockwaveRadius = 3.5f, ShockwaveTime = 0.45f,

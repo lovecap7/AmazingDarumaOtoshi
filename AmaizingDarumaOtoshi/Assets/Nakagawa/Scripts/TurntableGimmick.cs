@@ -33,6 +33,17 @@ namespace Nakagawa
         [SerializeField] Transform[] m_lines;
         // 線ごとにずらす高さ(m)
         const float kLineStep = 0.004f;
+        // 乗った瞬間に足元から出る小さな粉
+        [SerializeField] GimmickBurstSettings m_rideEffect = new GimmickBurstSettings
+        {
+            Additive = false, ColorA = new Color(0.86f, 0.82f, 0.74f, 0.6f), ColorB = new Color(0.72f, 0.68f, 0.6f, 0.5f),
+            Count = 6, Speed = new Vector2(0.6f, 1.5f), Size = new Vector2(0.06f, 0.12f), Lifetime = new Vector2(0.25f, 0.45f),
+            Shape = GimmickBurstShape.Ring, ShapeSize = new Vector3(0.35f, 0, 0),
+        };
+        // この時間(秒)より長く台から離れていたら、次に乗ったときにまた粉を出す
+        const float kRideForget = 0.5f;
+        readonly Dictionary<IGimmickAffectable, float> m_lastRide = new Dictionary<IGimmickAffectable, float>();
+        readonly List<IGimmickAffectable> m_forget = new List<IGimmickAffectable>();
 
         Rigidbody m_rb;
         Quaternion m_baseRotation;
@@ -104,7 +115,20 @@ namespace Nakagawa
                 if (offset.sqrMagnitude > m_radius * m_radius) continue;
                 target.AddCarryVelocity((step * offset - offset) / dt);
                 target.AddCarryRotation(deltaAngle);
+
+                if (!m_lastRide.ContainsKey(target))
+                {
+                    using var relay = GimmickNet.Relay();
+                    Vector3 p = target.Rigidbody.position;
+                    GimmickBurst.Play(m_rideEffect, new Vector3(p.x, center.y + 0.06f, p.z));
+                }
+                m_lastRide[target] = Time.time;
             }
+
+            // しばらく乗っていない相手を忘れる
+            m_forget.Clear();
+            foreach (var kv in m_lastRide) if (Time.time - kv.Value > kRideForget) m_forget.Add(kv.Key);
+            foreach (var key in m_forget) m_lastRide.Remove(key);
         }
 
         // 半径・厚さに合わせて見た目と当たり判定の大きさを変える(エディタから設定を変えたときにも呼ぶ)

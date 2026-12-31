@@ -68,8 +68,8 @@ namespace Nakagawa
             {
                 if (c == null || (client ? !c.gameObject.activeInHierarchy : !c.CanBeAffected)) continue;
                 var t = new Target { Character = c };
-                t.Ring = EffectMeshes.Create("ShuffleRing", transform, EffectMeshes.Ring, true);
-                t.Column = EffectMeshes.Create("ShuffleColumn", transform, EffectMeshes.Tube, true);
+                t.Ring = EffectMeshes.Create("ShuffleRing", transform, GimmickFx.Rim, true);
+                t.Column = EffectMeshes.Create("ShuffleColumn", transform, GimmickFx.Beam, true);
                 m_targets.Add(t);
             }
         }

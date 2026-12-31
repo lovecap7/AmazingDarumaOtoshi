@@ -57,7 +57,7 @@ namespace Nakagawa
                     Point = RandomPoint(wheel, centerDeg, spread, m_radius.x, m_radius.y),
                     Timer = m_warningTime + i * m_interval,
                 };
-                d.Ring = EffectMeshes.Create("TumikiRainRing", transform, EffectMeshes.Ring, true);
+                d.Ring = EffectMeshes.Create("TumikiRainRing", transform, GimmickFx.Rim, true);
                 d.Ring.transform.position = d.Point + Vector3.up * 0.04f;
                 m_drops.Add(d);
             }
@@ -141,7 +141,7 @@ namespace Nakagawa
                 Vector3 point = s.Vec3();
                 float t = s.Float();
                 if (!s.Ok) return;
-                if (i >= m_drops.Count) m_drops.Add(new Drop { Ring = EffectMeshes.Create("TumikiRainRing", transform, EffectMeshes.Ring, true) });
+                if (i >= m_drops.Count) m_drops.Add(new Drop { Ring = EffectMeshes.Create("TumikiRainRing", transform, GimmickFx.Rim, true) });
                 var d = m_drops[i];
                 d.Point = point;
                 d.Ring.transform.position = point + Vector3.up * 0.04f;

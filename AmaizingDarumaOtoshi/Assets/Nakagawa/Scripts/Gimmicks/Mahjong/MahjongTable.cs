@@ -422,8 +422,8 @@ namespace Nakagawa
                 for (int i = 0; i < m_lidPanels.Length; i++) if (m_lidPanels[i] != null) m_panelRest[i] = m_lidPanels[i].localRotation;
             }
             m_rumble = GimmickSound.CreateLoop(transform, GimmickSound.Rumble);
-            m_dropShadow = EffectMeshes.Create("PonShadow", transform, EffectMeshes.Disc, false);
-            m_dropRing = EffectMeshes.Create("PonRing", transform, EffectMeshes.Ring, true);
+            m_dropShadow = EffectMeshes.Create("PonShadow", transform, GimmickFx.Shadow, false);
+            m_dropRing = EffectMeshes.Create("PonRing", transform, GimmickFx.Rim, true);
             m_dropShadow.enabled = m_dropRing.enabled = false;
 
             // 画面を暗くする板(カメラの前に置く。カメラのそばに寄った人より奥なので、その人は暗くならない)
@@ -1640,9 +1640,9 @@ namespace Nakagawa
             if (t.Visual != null) return;
             t.Visual = MahjongTileArt.Create($"MahjongTile_{MahjongTileArt.KindNames[t.Kind]}", transform, t.Kind, 1.0f, m_tileMaterial, m_backMaterial);
             t.Renderers = t.Visual.GetComponentsInChildren<Renderer>(true);
-            t.WarnFill = EffectMeshes.Create("DropWarnFill", transform, EffectMeshes.Disc, false);
-            t.WarnRing = EffectMeshes.Create("DropWarnRing", transform, EffectMeshes.Ring, true);
-            t.Shadow = EffectMeshes.Create("TileShadow", transform, EffectMeshes.Disc, false);
+            t.WarnFill = EffectMeshes.Create("DropWarnFill", transform, GimmickFx.Zone, false);
+            t.WarnRing = EffectMeshes.Create("DropWarnRing", transform, GimmickFx.Rim, true);
+            t.Shadow = EffectMeshes.Create("TileShadow", transform, GimmickFx.Shadow, false);
         }
 
         void DestroyVisual(FieldTile t)

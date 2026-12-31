@@ -72,7 +72,7 @@ namespace Nakagawa
                 w.Scale = w.Body.localScale;
                 w.Body.position = w.Point + Vector3.up * m_height;
                 w.Body.rotation = Quaternion.Euler(0.0f, Random.Range(0.0f, 360.0f), 0.0f);
-                w.Shadow = EffectMeshes.Create("WeightShadow", transform, EffectMeshes.Disc, false);
+                w.Shadow = EffectMeshes.Create("WeightShadow", transform, GimmickFx.Shadow, false);
                 w.Shadow.transform.position = w.Point + Vector3.up * 0.05f;
                 m_weights.Add(w);
             }
@@ -227,7 +227,7 @@ namespace Nakagawa
                 w.Body.localScale = w.Scale * scale;
                 if (shadow >= 0.0f)
                 {
-                    if (w.Shadow == null) w.Shadow = EffectMeshes.Create("WeightShadow", transform, EffectMeshes.Disc, false);
+                    if (w.Shadow == null) w.Shadow = EffectMeshes.Create("WeightShadow", transform, GimmickFx.Shadow, false);
                     w.Shadow.transform.position = point + Vector3.up * 0.05f;
                     UpdateShadow(w.Shadow, shadow);
                 }

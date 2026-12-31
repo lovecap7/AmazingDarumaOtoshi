@@ -10,7 +10,9 @@ namespace Nakagawa
     [Serializable]
     public class GimmickParticleSettings
     {
-        // 未設定なら演出用の加算マテリアル
+        // 粒の見た目(Auto なら Stretch で火花、そうでなければきらめき)
+        public GimmickBurstLook Look = GimmickBurstLook.Auto;
+        // 未設定なら演出用のマテリアル(Look に合わせた物)。設定すると Look は使わない
         public Material Material;
         public Color ColorA = Color.white;
         public Color ColorB = Color.white;
@@ -74,8 +76,10 @@ namespace Nakagawa
             size.size = new ParticleSystem.MinMaxCurve(1.0f, AnimationCurve.Linear(0.0f, 1.0f, 1.0f, 0.3f));
 
             var renderer = go.GetComponent<ParticleSystemRenderer>();
+            var look = s.Material != null ? GimmickBurstLook.Plain : GimmickFx.Resolve(s.Look, true, s.Stretch);
             renderer.sharedMaterial = s.Material != null ? s.Material : EffectMeshes.AdditiveMaterial;
-            if (s.Stretch)
+            if (look != GimmickBurstLook.Plain) GimmickFx.ApplyLook(ps, look);
+            else if (s.Stretch)
             {
                 renderer.renderMode = ParticleSystemRenderMode.Stretch;
                 renderer.velocityScale = 0.15f;
