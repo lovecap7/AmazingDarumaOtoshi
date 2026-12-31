@@ -81,6 +81,8 @@ namespace Nakagawa
         public static Action<AudioClip, float, float> SoundSent;
         public static Action<float, float> ShakeSent;
         public static Action<string, Color, float, float> MessageSent;
+        // ホストで、出した文章を途中で消した(StageMessageUI.Hide。番号は端末ごとに違うので、文章そのもので知らせる)
+        public static Action<string> MessageHidden;
 
         // クライアントで見た目(乗っている間の粒など)だけを出すとき、その相手を数えるか(GimmickUtil.OverlapBoxForView が使う)。
         // suehara/Network が入れる(積まれている積み木など、ホストで影響を受けないものを外す)。null なら全部数える

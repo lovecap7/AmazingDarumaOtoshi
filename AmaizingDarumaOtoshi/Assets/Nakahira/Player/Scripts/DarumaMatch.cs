@@ -649,7 +649,8 @@ namespace Nakahira
             var c = Instantiate(CharacterPrefab(p), pos, FacingCenter(pos));
             // ネット対戦用(suehara): 全員に配る
             m_net?.OnBodySpawned(c.gameObject);
-            if (invincible) c.SetInvincible(IsConfigured ? m_settings.respawnInvincibleTime : m_reviveInvincibleTime);
+            // ネット対戦用(suehara): ネット対戦(IsConfigured は false)でも、セレクトから始めた試合と同じ長さにする
+            if (invincible) c.SetInvincible(IsConfigured || IsNetworked ? m_settings.respawnInvincibleTime : m_reviveInvincibleTime);
 
             m_owners[c] = p;
             m_bodyOwners[c.GetEntityId()] = p;
@@ -970,8 +971,9 @@ namespace Nakahira
                 ReviveFromGhost(p, from, RandomSpawnPoint(), soul);
             };
             // 魂が上へ飛んで、上から降ってきてから幽霊が出る(それまで幽霊は見えず動かない)
-            // ネット対戦のクライアントには届かない(ホストだけで見える)
             if (from != null) GhostAppearEffect.Play(ghost, from);
+            // ネット対戦用(suehara): 同じ演出を全員の画面で出す
+            if (from != null) m_net?.OnGhostAppearing(ghost, from);
             p.SetGhost(ghost);
         }
 
@@ -1278,6 +1280,7 @@ namespace Nakahira
         internal void NetClientFinish(MatchResult result)
         {
             Result = result;
+            Time.timeScale = 0f;   // ホスト・ローカルと同じく、その場で止める(シーンが変わるときに OnDestroy が戻す)
             m_finishTime = Time.unscaledTime;
             Finished?.Invoke(result);
         }

@@ -6,6 +6,7 @@ using UnityEngine;
 // ネット対戦用の積み木。ホストだけが物理とルールを動かし、クライアントは位置の見た目だけを受け取る。
 // 積まれている積み木も NetworkTransform がワールド座標で同期するので、タワーはそのまま見える。
 // クライアントでは TumikiBlock を止めているので、煙・炎のエフェクトはここで切り替える。
+// 炎の色(打ち返して攻撃力が上がるほど青い)・ひび(耐久度)・無敵の人に積まれているときの点滅も、ホストの値を受け取って同じように出す。
 // 生成されたときのポンと出る演出(TumikiSpawnPop)はクライアントでも出し、割れて消えたら NetEffects で破片を出す。
 // (積み木のプレハブ Tumiki_Net にだけ付ける。ローカル用の Tumiki.prefab には付けない)
 [RequireComponent(typeof(TumikiBlock))]
@@ -16,6 +17,10 @@ public class NetworkTumiki : NetworkBehaviour
     const byte kStacked = 2;   // 積まれている
     const byte kPopping = 4;   // ポンと出る演出の途中(生成された直後)
     const byte kFlying = 8;    // 飛んでいる(必殺技・ショットの見た目が読む。Yurube.SpecialNet)
+    // 飛んでいるときの、撃った人(m_owner の人)のこと。輪郭の色(PlayerOutlines)・墨の線(InkTrailGimmick)が読む
+    const byte kHasShooter = 16;     // 撃った人がいる(ギミックが撃ったものなどは、だれのものでもない)
+    const byte kShooterAlive = 32;   // 撃った人の体がまだある
+    const byte kShooterGhost = 64;   // 撃ったのは幽霊
 
     const BindingFlags kPrivate = BindingFlags.NonPublic | BindingFlags.Instance;
 
@@ -25,7 +30,14 @@ public class NetworkTumiki : NetworkBehaviour
     //  積まれている間は積んでいる人、打たれて飛んでいる間は打った人。落ちて止まったら最後の人のまま
     const byte kNoOwner = 255;
     readonly NetworkVariable<byte> m_owner = new NetworkVariable<byte>(kNoOwner);
+    // 打ち返した回数(攻撃力 - 1)。炎の色が変わる(TumikiBlock.UpdateFlameColor)
+    readonly NetworkVariable<byte> m_returns = new NetworkVariable<byte>();
+    // 耐久度(上の8ビットが最大・下の8ビットが残り)。減ると、ひびの見た目が変わる(中川さんの TumikiDurability)
+    readonly NetworkVariable<ushort> m_durability = new NetworkVariable<ushort>();
     TumikiBlock m_block;
+    Nakagawa.TumikiDurability m_durabilityView;
+    // ホスト: m_owner に入れたときに撃った人(体が消えたあとも、同じ人が撃ったものか分かるように)
+    IDarumaAttacker m_shooter;
 
     // クライアントのエフェクト
     ParticleSystem m_smokeTrail;
@@ -33,6 +45,13 @@ public class NetworkTumiki : NetworkBehaviour
     float m_smokeMinSpeed = 1.0f;
     Vector3 m_prevPos;
     float m_speed;
+    // クライアントの炎の色(元の色を覚えておいて、打ち返す前に戻ったら戻す)
+    int m_shownReturns;
+    bool m_flameSaved, m_flameLifetimeEnabled;
+    ParticleSystem.MinMaxGradient m_flameStartColor, m_flameLifetimeColor;
+    // クライアント: 積んでいる人の点滅に合わせて、いま見せているか
+    bool m_visible = true;
+    NetworkDarumaCharacter m_carrier;
 
     // 接続する前にローカルで生成された(ネットワークに乗っていない)積み木
     public bool CreatedOffline { get; private set; }
@@ -79,10 +98,11 @@ public class NetworkTumiki : NetworkBehaviour
     public override void OnNetworkSpawn()
     {
         m_block = GetComponent<TumikiBlock>();
+        m_durabilityView = GetComponent<Nakagawa.TumikiDurability>();
         if (IsServer)
         {
             m_color.Value = (byte)m_block.Color;
-            m_flags.Value = ReadFlags();
+            ServerUpdateState();
             m_hitStopWatch = new NetHitStopWatch(GetComponent<HitStop>());
             m_teleportWatch = new NetTeleportWatch(this);
             return;
@@ -101,6 +121,8 @@ public class NetworkTumiki : NetworkBehaviour
         var min = t.GetField("m_smokeMinSpeed", kPrivate);
         if (min != null) m_smokeMinSpeed = (float)min.GetValue(m_block);
         m_prevPos = transform.position;
+        ApplyDurability();
+        m_durability.OnValueChanged += (_, _) => ApplyDurability();
         UpdateClientEffects();
     }
 
@@ -128,7 +150,17 @@ public class NetworkTumiki : NetworkBehaviour
         if (m_block.IsHarmful) b |= kHarmful;
         if (m_block.CurrentState == TumikiBlock.State.Stacked) b |= kStacked;
         if (GetComponent<Nakagawa.TumikiSpawnPop>() != null) b |= kPopping;
-        if (m_block.CurrentState == TumikiBlock.State.Flying) b |= kFlying;
+        if (m_block.CurrentState == TumikiBlock.State.Flying)
+        {
+            b |= kFlying;
+            var shooter = m_block.Owner;
+            if (shooter != null && ReferenceEquals(shooter, m_shooter))
+            {
+                b |= kHasShooter;
+                if (DarumaAttackerUtil.IsAlive(shooter)) b |= kShooterAlive;
+                if (shooter is DarumaGhost) b |= kShooterGhost;
+            }
+        }
         return b;
     }
 
@@ -156,7 +188,12 @@ public class NetworkTumiki : NetworkBehaviour
     // クライアント: 飛んでいるか・見た目の速さ(TumikiBlock を止めているので、届いた状態と動きから答える)
     public bool IsFlying => (m_flags.Value & kFlying) != 0;
     public bool IsStacked => (m_flags.Value & kStacked) != 0;
+    public bool IsHarmful => (m_flags.Value & kHarmful) != 0;
     public float Speed => m_speed;
+    // クライアント: 飛んでいる積み木を撃った人が何Pか(ギミックが撃ったものなど、だれのものでもなければ -1)・その体がまだあるか・幽霊か
+    public int ShooterIndex => (m_flags.Value & kHasShooter) != 0 && m_owner.Value != kNoOwner ? m_owner.Value : -1;
+    public bool IsShooterAlive => (m_flags.Value & kShooterAlive) != 0;
+    public bool IsShooterGhost => (m_flags.Value & kShooterGhost) != 0;
 
     void ApplyColor(byte c)
     {
@@ -170,13 +207,87 @@ public class NetworkTumiki : NetworkBehaviour
         {
             // 生成エリアは Spawn 後に SetColor するので、ホストは色・状態の変化を拾って配る
             if (m_color.Value != (byte)m_block.Color) m_color.Value = (byte)m_block.Color;
-            byte flags = ReadFlags();
-            if (m_flags.Value != flags) m_flags.Value = flags;
-            byte owner = ReadOwner();
-            if (owner != kNoOwner && m_owner.Value != owner) m_owner.Value = owner;
+            ServerUpdateState();
             return;
         }
         UpdateClientEffects();
+        UpdateFlameColor();
+        UpdateVisible();
+    }
+
+    // ホスト: 持ち主・状態・打ち返した回数・耐久度を配る
+    void ServerUpdateState()
+    {
+        byte owner = ReadOwner();
+        if (owner != kNoOwner)
+        {
+            if (m_owner.Value != owner) m_owner.Value = owner;
+            m_shooter = m_block.CurrentState == TumikiBlock.State.Flying ? m_block.Owner : null;
+        }
+        byte flags = ReadFlags();
+        if (m_flags.Value != flags) m_flags.Value = flags;
+        byte returns = (byte)Mathf.Clamp(m_block.AttackPower - 1, 0, 255);
+        if (m_returns.Value != returns) m_returns.Value = returns;
+        if (m_durabilityView != null)
+        {
+            ushort durability = (ushort)((Mathf.Clamp(m_durabilityView.Max, 0, 255) << 8) | Mathf.Clamp(m_durabilityView.Current, 0, 255));
+            if (m_durability.Value != durability) m_durability.Value = durability;
+        }
+    }
+
+    // クライアント: 届いた耐久度を中川さんの部品に入れる(ひびの見た目は部品が自分で描く)
+    void ApplyDurability()
+    {
+        if (m_durabilityView == null) return;
+        int max = m_durability.Value >> 8, current = m_durability.Value & 255;
+        m_durabilityView.SetMax(max, true);
+        if (current < max) m_durabilityView.Damage(max - current);
+    }
+
+    // クライアント: 炎の色(TumikiBlock.UpdateFlameColor と同じ。打ち返すほど赤 → 青)
+    void UpdateFlameColor()
+    {
+        int returns = m_returns.Value;
+        if (returns == m_shownReturns || m_fireAura == null || m_block.Params == null) return;
+        m_shownReturns = returns;
+
+        var main = m_fireAura.main;
+        var lifetime = m_fireAura.colorOverLifetime;
+        if (!m_flameSaved)
+        {
+            m_flameStartColor = main.startColor;
+            m_flameLifetimeColor = lifetime.color;
+            m_flameLifetimeEnabled = lifetime.enabled;
+            m_flameSaved = true;
+        }
+        Gradient g = m_block.Params.FlameFor(returns, new Gradient());
+        if (g == null)
+        {
+            main.startColor = m_flameStartColor;
+            lifetime.color = m_flameLifetimeColor;
+            lifetime.enabled = m_flameLifetimeEnabled;
+            return;
+        }
+        main.startColor = Color.white;
+        lifetime.enabled = true;
+        lifetime.color = new ParticleSystem.MinMaxGradient(g);
+    }
+
+    // クライアント: 無敵の人に積まれている間は、体と一緒に点滅する(ホスト・ローカルでは積み木が体の子なので、体と一緒に点滅する)
+    void UpdateVisible()
+    {
+        bool visible = true;
+        if (IsStacked)
+        {
+            var p = OwnerPlayer;
+            var c = p != null ? p.Character : null;
+            if (c == null) m_carrier = null;
+            else if (m_carrier == null || m_carrier.gameObject != c.gameObject) m_carrier = c.GetComponent<NetworkDarumaCharacter>();
+            visible = m_carrier == null || m_carrier.IsBlinkVisible;
+        }
+        if (m_visible == visible) return;
+        m_visible = visible;
+        foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled = visible;
     }
 
     private void LateUpdate()

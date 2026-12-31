@@ -33,6 +33,10 @@ public class NetStageLottery : MonoBehaviour
     // 抽選の演出を出しているか(出している間はメニューを開かない・キャラクターを動かさない)
     public static bool IsPlaying { get; private set; }
 
+    // ドメインの再読み込みをしない設定でも、再生のたびに戻す
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() => IsPlaying = false;
+
     TMP_FontAsset m_font;
     Material m_letterMat, m_popMat;
     RectTransform m_canvas;

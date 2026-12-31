@@ -113,6 +113,8 @@ public class NetMatchPlayer : NetworkBehaviour
     static readonly HashSet<ulong> s_spectators = new HashSet<ulong>();
     // ホスト: 準備完了・選んでいる最中・試合中に入ってきた
     bool m_ready, m_picking, m_late;
+    // ホスト: キャラの頼みが1回でも届いたか(入ってきたときの最初の頼みは、抽選中でも受ける)
+    bool m_characterAsked;
     // クライアント: 届いた状態
     NetStatus m_status;
     bool m_inMatch;
@@ -131,7 +133,11 @@ public class NetMatchPlayer : NetworkBehaviour
 
     // ドメインの再読み込みをしない設定でも、再生のたびに戻す
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() => ResetChoices();
+    static void ResetStatics()
+    {
+        All.Clear();
+        ResetChoices();
+    }
 
     // この PC の人の1人分(なければ null)
     public static NetMatchPlayer Local
@@ -298,6 +304,16 @@ public class NetMatchPlayer : NetworkBehaviour
     }
 
     //========================================
+    // 実績(NetAchievements)
+    //========================================
+
+    // ホスト: この人がしたことを、この人の PC の実績に数えてもらう
+    public void SendAchievement(NetAchievements.Notice notice, int value) => AchievementRpc(notice, value);
+
+    [Rpc(SendTo.Owner)]
+    void AchievementRpc(NetAchievements.Notice notice, int value) => NetAchievements.Count(notice, value);
+
+    //========================================
     // ステージの選択(開始待ちの間だけ。ホストが試合を始めるときに、全員が選んだものから抽選する)
     //========================================
 
@@ -392,6 +408,10 @@ public class NetMatchPlayer : NetworkBehaviour
         var list = NetCharacterList.Instance;
         var match = DarumaMatch.Current;
         if (list == null || match == null || !match.IsNetWaiting) return;
+        // 抽選が始まったら変えられない(ステージ・チーム・準備完了と同じ。試合が始まる直前に体が入れ替わらないように)
+        bool first = !m_characterAsked;
+        m_characterAsked = true;
+        if (!first && NetMatch.Instance != null && NetMatch.Instance.IsLotteryRunning) return;
         var data = list.HostData(index);
         if (data == null || index == m_character) return;
         m_character = index;

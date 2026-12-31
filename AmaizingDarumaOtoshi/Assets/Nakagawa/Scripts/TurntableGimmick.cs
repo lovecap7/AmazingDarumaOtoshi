@@ -56,6 +56,18 @@ namespace Nakagawa
             ApplyShape();
         }
 
+        // ネット対戦用(suehara): 有効になったとき、ホストと共有する時刻の向きにすぐ合わせる(試合が始まるときの出し直し・ステージの切り替え・途中参加)。
+        // 合わせないと、カウントダウンが終わった瞬間に一度に回って見える。ローカルでは何もしない
+        private void OnEnable()
+        {
+            if (!GimmickClock.TryGetSharedTime(out _)) return;
+            m_time = GimmickClock.StartTime(0.0f, Period);
+            m_angle = Mathf.Repeat(SignedSpeed * m_time, 360.0f);
+            Quaternion rotation = m_baseRotation * Quaternion.Euler(0.0f, m_angle, 0.0f);
+            m_rb.rotation = rotation;
+            transform.rotation = rotation;
+        }
+
         private void OnValidate()
         {
             m_radius = Mathf.Max(0.1f, m_radius);

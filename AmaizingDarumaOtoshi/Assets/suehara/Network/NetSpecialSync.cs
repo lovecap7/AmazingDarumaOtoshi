@@ -27,9 +27,26 @@ public class NetSpecialSync : NetworkBehaviour
         SpecialNet.NetBlockFlying = b => b != null && b.TryGetComponent<NetworkTumiki>(out var t) && t.IsSpawned ? t.IsFlying : (bool?)null;
         SpecialNet.NetBlockSpeed = b => b != null && b.TryGetComponent<NetworkTumiki>(out var t) && t.IsSpawned ? t.Speed : (float?)null;
         SpecialNet.NetCountColor = (c, color) => c != null && c.TryGetComponent<NetworkDarumaCharacter>(out var n) && n.IsSpawned ? n.ColorCount(color) : (int?)null;
+        SpecialNet.NetStackBlocks = StackBlocksOf;
         // 木の積み木を染める色の持ち主(藤原さんの GameModelSwapper。2026-12-12)
         GameModelSwapper.NetOwnerOf = b => b != null && b.TryGetComponent<NetworkTumiki>(out var t) && t.IsSpawned ? t.OwnerPlayer : null;
         GameModelSwapper.NetBlocks = () => NetworkTumiki.ClientBlocks;
+    }
+
+    // クライアント: そのキャラクターが積んでいる積み木(下から順)。クライアントの積み木は体の子になっていないので、
+    // 届いた積み木のうち「積まれている」「持ち主が同じ」ものを集める(だるまおとしの体の光など、体の形を写す見た目が使う。2026-12-29)
+    static TumikiBlock[] StackBlocksOf(DarumaCharacter character)
+    {
+        var list = new List<TumikiBlock>();
+        if (character == null) return list.ToArray();
+        foreach (var b in NetworkTumiki.ClientBlocks)
+        {
+            if (b == null || !b.TryGetComponent<NetworkTumiki>(out var t) || !t.IsSpawned || !t.IsStacked) continue;
+            var owner = t.OwnerPlayer;
+            if (owner != null && owner.Character == character) list.Add(b);
+        }
+        list.Sort((x, y) => x.transform.position.y.CompareTo(y.transform.position.y));
+        return list.ToArray();
     }
 
     // ホスト: パッシブが作る積み木(きだるの黄色など)を、ネット用の同じ積み木(<名前>_Net)で作ってすぐ配る。
@@ -68,6 +85,7 @@ public class NetSpecialSync : NetworkBehaviour
         SpecialNet.NetBlockFlying = null;
         SpecialNet.NetBlockSpeed = null;
         SpecialNet.NetCountColor = null;
+        SpecialNet.NetStackBlocks = null;
         SpecialNet.NetInstantiateBlock = null;
         GameModelSwapper.NetOwnerOf = null;
         GameModelSwapper.NetBlocks = null;

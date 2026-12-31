@@ -233,6 +233,10 @@ public class NetSelectLook
     // 試すとき(MCP などでウィンドウが裏にあるとき)だけ、裏でも入力を読む
     public static bool IgnoreFocusForTest;
 
+    // ドメインの再読み込みをしない設定でも、再生のたびに戻す
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() => IgnoreFocusForTest = false;
+
     public static Pad Read()
     {
         var s = new Pad();

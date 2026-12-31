@@ -25,6 +25,10 @@ public class NetLobbyUI : MonoBehaviour
     // 前回の切断の理由(シーンを読み直しても出す)
     static string s_message;
 
+    // ドメインの再読み込みをしない設定でも、再生のたびに戻す
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() => s_message = null;
+
     NetworkManager m_nm;
     string m_address;
     bool m_wasConnected;

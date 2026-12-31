@@ -336,8 +336,56 @@ namespace Nakagawa
             return m_walkWidths.z;
         }
 
+        // ネット対戦用(suehara): クライアントの積み木は TumikiBlock を止めてあって、TumikiBlock.All に入らず状態も変わらないので、
+        // ホストから届いた状態(NetworkTumiki)を見て、下の UpdateBlocks と同じように線を引く
+        void UpdateNetBlocks()
+        {
+            m_blockRemove.Clear();
+            foreach (var kv in m_blockLast)
+            {
+                if (kv.Key == null || !kv.Key.TryGetComponent<NetworkTumiki>(out var n) || !n.IsFlying) m_blockRemove.Add(kv.Key);
+            }
+            foreach (var b in m_blockRemove) m_blockLast.Remove(b);
+
+            foreach (var b in NetworkTumiki.ClientBlocks)
+            {
+                if (b == null || !b.TryGetComponent<NetworkTumiki>(out var net) || !net.IsFlying || !net.IsShooterAlive) continue;
+                MatchPlayer p = net.OwnerPlayer;
+                if (p == null) continue;
+
+                Vector3 pos = b.transform.position;
+                if (pos.y - transform.position.y > m_paintHeight)
+                {
+                    m_blockLast.Remove(b);
+                    continue;
+                }
+                if (m_blockLast.TryGetValue(b, out Vector3 last))
+                {
+                    byte id = (byte)(p.Index + 1);
+                    if (net.IsShooterGhost || p.Character == null)
+                    {
+                        PaintCapsule(new Vector2(last.x, last.z), new Vector2(pos.x, pos.z), m_shotWidth * 0.5f, id, true, null);
+                    }
+                    else
+                    {
+                        m_painters.TryGetValue(p.Index, out var painter);
+                        Vector3 feet = p.Character.transform.position;
+                        float keep = WalkWidth(p.StackCount) * 0.5f + m_leaveMargin;
+                        PaintCapsule(new Vector2(last.x, last.z), new Vector2(pos.x, pos.z), m_shotWidth * 0.5f, id, true,
+                            painter != null ? painter.Pending : null, new Vector2(feet.x, feet.z), keep);
+                    }
+                }
+                m_blockLast[b] = pos;
+            }
+        }
+
         void UpdateBlocks(DarumaMatch match)
         {
+            if (GimmickClock.IsNetClient)   // ネット対戦用(suehara)
+            {
+                UpdateNetBlocks();
+                return;
+            }
             m_blockRemove.Clear();
             foreach (var kv in m_blockLast)
             {

@@ -28,6 +28,7 @@ namespace Nakagawa
             public float Y;
             public float Height;
             public int Id;
+            public string Text;   // ネット対戦用(suehara): 途中で消すとき、クライアントに出した同じ文章を見分ける
         }
 
         static StageMessageUI s_instance;
@@ -58,7 +59,19 @@ namespace Nakagawa
             if (id == 0 || s_instance == null) return;
             foreach (var m in s_instance.m_messages)
             {
-                if (m.Id == id) m.Duration = Mathf.Min(m.Duration, m.Time + kFadeTime);
+                if (m.Id != id) continue;
+                m.Duration = Mathf.Min(m.Duration, m.Time + kFadeTime);
+                GimmickNet.MessageHidden?.Invoke(m.Text);   // ネット対戦用(suehara): クライアントに出した分も消す
+            }
+        }
+
+        // ネット対戦用(suehara): クライアントで、ホストが途中で消した文章を消す(NetGimmickSync が呼ぶ)
+        public static void HideText(string text)
+        {
+            if (s_instance == null) return;
+            foreach (var m in s_instance.m_messages)
+            {
+                if (m.Text == text) m.Duration = Mathf.Min(m.Duration, m.Time + kFadeTime);
             }
         }
 
@@ -112,7 +125,7 @@ namespace Nakagawa
             bar.sizeDelta = new Vector2(14.0f, 0.0f);
             bar.anchoredPosition = new Vector2(22.0f, 0.0f);
 
-            var m = new Message { Root = root, Group = group, Duration = Mathf.Max(0.5f, duration), Y = -kTopOffset + 30.0f, Height = boxSize.y, Id = ++s_nextId };
+            var m = new Message { Root = root, Group = group, Duration = Mathf.Max(0.5f, duration), Y = -kTopOffset + 30.0f, Height = boxSize.y, Id = ++s_nextId, Text = text };
             m_messages.Insert(0, m);
             Layout(true);
             return m.Id;

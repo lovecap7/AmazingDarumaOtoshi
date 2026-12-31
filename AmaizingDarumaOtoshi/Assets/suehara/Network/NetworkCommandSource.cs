@@ -9,7 +9,9 @@ using Unity.Netcode;
 // ダッシュ(押している間)・ブリンク(2回押し)も送る(2026-12-12)。人の操作なので、ジャンプもローカルと同じくスタミナを使う(IStaminaCommandSource)
 public class NetworkCommandSource : NetworkBehaviour, IDarumaCommandSource, IStaminaCommandSource
 {
-    // 届いたボタンを「押した」とみなすフレーム数(届いたフレームの必殺技の Update で読まれなかったときのため。長いと前の押下で次の操作が出てしまう)
+    // 届いたボタンを「押した」とみなすフレーム数(届いたフレームの Update で読まれなかったときのため。長いと前の押下で次の操作が出てしまう)
+    // (ローカルは押したフレームだけ。操作できない間(カウントダウン・復活待ち・必殺技の途中)に押したボタンは、
+    //  あとで読まれても出ないようにする。前は残っていて、試合が始まった瞬間に全員が跳んだり振ったりした)
     const int kPressFrames = 2;
 
     // 送るボタン(1バイトにまとめる)
@@ -23,8 +25,10 @@ public class NetworkCommandSource : NetworkBehaviour, IDarumaCommandSource, ISta
     // ホスト側: 届いた必殺技ボタン・行動ボタン(届いたフレーム)
     bool m_special, m_anyAction, m_anyActionExceptDash;
     int m_specialFrame, m_anyActionFrame, m_anyActionExceptDashFrame;
+    // ホスト側: 届いたジャンプ・薙ぎ払い・ショット・ブリンク(m_received に入れたフレーム)
+    int m_jumpFrame, m_sweepFrame, m_shotFrame, m_blinkFrame;
 
-    // ラグの計測(クライアントだけ): 止まっている状態からスティックを倒して、自分のキャラが動き出すまでの時間を Console に出す
+    // ラグの計測(クライアントだけ。エディターと Development Build): 止まっている状態からスティックを倒して、自分のキャラが動き出すまでの時間を Console に出す
     public static bool LogLag = true;
     const float kLagMoveDistance = 0.05f;   // これだけ動いたら「動き出した」とみなす(m)
     const float kLagTimeout = 1.0f;         // これを過ぎても動かなければ計り直す(壁に向かって倒したときなど)
@@ -60,7 +64,7 @@ public class NetworkCommandSource : NetworkBehaviour, IDarumaCommandSource, ISta
             m_lastDash = c.Dash;
             SubmitRpc(c.Move, buttons);
         }
-        if (LogLag && !IsServer) ProbeLag(c.Move);
+        if (LogLag && !IsServer && Debug.isDebugBuild) ProbeLag(c.Move);
     }
 
     // クライアント: スティックを倒した時刻と、自分のキャラが動き出した時刻の差を出す
@@ -109,11 +113,11 @@ public class NetworkCommandSource : NetworkBehaviour, IDarumaCommandSource, ISta
         m_received.Move = move;
         // ダッシュは押している間の状態なので、そのまま入れる
         m_received.Dash = (buttons & kDash) != 0;
-        // ボタンは読まれるまで溜めておく(取りこぼし防止)
-        m_received.Jump |= (buttons & kJump) != 0;
-        m_received.Sweep |= (buttons & kSweep) != 0;
-        m_received.Shot |= (buttons & kShot) != 0;
-        m_received.Blink |= (buttons & kBlink) != 0;
+        // ボタンは読まれるまで溜めておく(取りこぼし防止。kPressFrames を過ぎたら捨てる)
+        Press(ref m_received.Jump, ref m_jumpFrame, buttons, kJump);
+        Press(ref m_received.Sweep, ref m_sweepFrame, buttons, kSweep);
+        Press(ref m_received.Shot, ref m_shotFrame, buttons, kShot);
+        Press(ref m_received.Blink, ref m_blinkFrame, buttons, kBlink);
         if ((buttons & kSpecial) != 0)
         {
             m_special = true;
@@ -131,14 +135,21 @@ public class NetworkCommandSource : NetworkBehaviour, IDarumaCommandSource, ISta
         }
     }
 
+    static void Press(ref bool flag, ref int frame, byte buttons, byte button)
+    {
+        if ((buttons & button) == 0) return;
+        flag = true;
+        frame = Time.frameCount;
+    }
+
     // ホストの DarumaCharacter が毎フレーム読む。ボタンは1回読んだら消す(ダッシュは押している間なので残す)
     public DarumaCommand ReadCommand()
     {
         DarumaCommand c = m_received;
-        m_received.Jump = false;
-        m_received.Sweep = false;
-        m_received.Shot = false;
-        m_received.Blink = false;
+        c.Jump = Consume(ref m_received.Jump, m_jumpFrame);
+        c.Sweep = Consume(ref m_received.Sweep, m_sweepFrame);
+        c.Shot = Consume(ref m_received.Shot, m_shotFrame);
+        c.Blink = Consume(ref m_received.Blink, m_blinkFrame);
         return c;
     }
 

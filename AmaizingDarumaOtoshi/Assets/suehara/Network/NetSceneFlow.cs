@@ -29,6 +29,10 @@ public class NetSceneFlow : MonoBehaviour
     NetworkManager m_registered;
     bool m_wasListening;
 
+    // ドメインの再読み込みをしない設定でも、再生のたびに戻す
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() => ReturnScene = null;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Create()
     {
@@ -87,6 +91,8 @@ public class NetSceneFlow : MonoBehaviour
         {
             // ローカルのチーム戦の選択を、つなぐ前の値に戻す(ネット対戦の間はネットのルールを入れていた。NetMatch)
             NetMatch.RestoreLocalRules();
+            // 次に入る部屋のリザルトの途中で、前の部屋の結果を出さない
+            NetResultFlow.HasNetResult = false;
             OnStopped(nm);
         }
         m_wasListening = listening;

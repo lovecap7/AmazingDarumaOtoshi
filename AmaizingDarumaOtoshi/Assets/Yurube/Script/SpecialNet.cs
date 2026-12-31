@@ -38,6 +38,8 @@ namespace Yurube
         public static Func<TumikiBlock, float?> NetBlockSpeed;
         // クライアント: キャラクターが積んでいるその色の積み木の数(クライアントは積み木を積んでいないので、ホストから届いた数で答える)
         public static Func<DarumaCharacter, TumikiColor, int?> NetCountColor;
+        // クライアント: キャラクターが積んでいる積み木(下から順。クライアントの積み木は体の子になっていないので、ホストから届いた状態と持ち主で探す)
+        public static Func<DarumaCharacter, TumikiBlock[]> NetStackBlocks;
         // ホスト: 積み木をネットワークに乗せて作る(ローカル用のプレハブを渡すと、ネット用の同じ積み木を作ってすぐ配る)
         public static Func<GameObject, Vector3, Quaternion, GameObject> NetInstantiateBlock;
 
@@ -166,9 +168,10 @@ namespace Yurube
             return block.Direction;
         }
 
-        // キャラクターの積んでいる積み木(下から順)。クライアントは積み木を積んでいないので、Send で届いた分を使う
+        // キャラクターの積んでいる積み木(下から順)。クライアントの DarumaStack は空なので、ホストから届いた積み木から探す(見た目用)
         public static TumikiBlock[] StackBlocks(DarumaCharacter character)
         {
+            if (IsClient && NetStackBlocks != null) return NetStackBlocks(character);
             var list = new List<TumikiBlock>();
             if (character == null || character.Stack == null) return list.ToArray();
             for (int i = 0; i < character.Stack.Count; i++)

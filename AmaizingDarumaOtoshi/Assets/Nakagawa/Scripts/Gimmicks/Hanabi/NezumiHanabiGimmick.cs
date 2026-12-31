@@ -578,6 +578,31 @@ namespace Nakagawa
             for (int i = n; i < kMaxShots; i++) m_shotActive[i] = false;
         }
 
+        // ネット対戦用(suehara): クライアントでは、ホストから届いた積み木(NetworkTumiki)の中から同じ弾を探す
+        // (状態で届く弾の位置は、画面に見えている積み木とは遅れ方が違うので、速い弾だと輪と火花が弾から 1m ほど離れてしまう。
+        //  クライアントの積み木は Update のあとに動くので、輪の位置も、毎フレーム LateUpdate で呼ばれる ReadNetState で合わせる)
+        private void FindNetHolderShots()
+        {
+            int n = 0;
+            if (m_phase == Phase.Burning && m_holderIndex >= 0)
+            {
+                foreach (var b in NetworkTumiki.ClientBlocks)
+                {
+                    if (n >= kMaxShots) break;
+                    if (b == null || !b.TryGetComponent<NetworkTumiki>(out var net)) continue;
+                    if (!net.IsFlying || !net.IsHarmful || net.IsShooterGhost || net.ShooterIndex != m_holderIndex) continue;
+                    m_shots[n] = b.transform.position;
+                    m_shotActive[n] = true;
+                    n++;
+                }
+            }
+            for (int i = 0; i < kMaxShots; i++)
+            {
+                if (i >= n) m_shotActive[i] = false;
+                else if (m_shotWheels[i] != null) m_shotWheels[i].transform.position = m_shots[i] + Vector3.up * 0.45f;
+            }
+        }
+
         // 自分の端末だけで出す(ネット対戦でホストから送ると多すぎるので、Relay の範囲の外で出す)
         private void EmitSparks(Vector3 head, float size, float progress)
         {
@@ -678,6 +703,7 @@ namespace Nakagawa
                 m_shotActive[i] = active[i];
                 m_shots[i] = shots[i];
             }
+            FindNetHolderShots();
         }
     }
 }

@@ -8,4 +8,6 @@ public interface INetMatchDriver
     bool IsServer { get; }
     // ホストでキャラクター・幽霊を出した(Instantiate した)直後に呼ばれる。ネットワークに乗せて全員に配る
     void OnBodySpawned(GameObject body);
+    // ホストで幽霊の出現の演出(魂が降ってくる)を始めたときに呼ばれる。全員の画面で同じ演出を出す。from: やられたキャラクター
+    void OnGhostAppearing(Nakahira.DarumaGhost ghost, Nakahira.DarumaCharacter from);
 }
