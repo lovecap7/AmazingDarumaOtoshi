@@ -5,11 +5,11 @@ using UnityEngine;
 namespace Yurube
 {
     // 必殺技ゲージが満タンのキャラにまとわせるオーラ(2026-12-23 suehara)
-    // ・ふだんは金色。積み木10段(強化版を撃てる)のときは虹色に光る
+    // ・ふだんは金色。積み木10段でレベルが最大(強化版を撃てる)のときは虹色に光る
     // ・足元で回る光の輪(2重。逆向きに回り、脈打つ)
     // ・体を包む淡い光の柱(カメラの方を向く板)
     // ・体のまわりから立ちのぼる炎のような粒と、上へ走る光の筋、ときどき火花
-    // ・満タンになった瞬間・10段になった瞬間に、足元から衝撃の輪が広がる
+    // ・満タンになった瞬間・強化版を撃てるようになった瞬間に、足元から衝撃の輪が広がる
     // ・必殺技を撃つと(ゲージが減るので)消える
     // 全キャラ共通。シーンに置かなくても自動で動く。見た目だけ(ネット対戦のクライアントでも、届いたゲージと段数で出す)
     public class UltBoostAura : MonoBehaviour
@@ -29,7 +29,7 @@ namespace Yurube
             public float on;            // 0〜1(出ている度合い)
             public float rainbow;       // 0〜1(虹色の度合い)
             public bool was;            // 前のフレームでゲージが満タンだったか
-            public bool wasBoosted;     // 前のフレームで10段(虹色)だったか
+            public bool wasBoosted;     // 前のフレームで強化版を撃てた(虹色)か
             public float flameAcc, streakAcc, sparkAcc;
             public float burstTime = -10.0f;
             public Transform burst;
@@ -122,13 +122,13 @@ namespace Yurube
         {
             DarumaCharacter c = a.character;
             if (a.gauge == null) a.gauge = c.GetComponent<SpecialGauge>();
-            // 必殺技ゲージが満タン(発動中は除く)ならオーラ。さらに積み木10段(強化版を撃てる)なら虹色
+            // 必殺技ゲージが満タン(発動中は除く)ならオーラ。さらに積み木10段でレベルが最大(強化版を撃てる)なら虹色
             bool ready = !c.IsEliminated && c.gameObject.activeInHierarchy && a.gauge != null && a.gauge.IsFull && !a.gauge.IsSpecialActive;
             bool boosted = ready && UltBoost.ShowsBoost(c);
             float step = Mathf.Max(dt, Time.unscaledDeltaTime) * kFadeSpeed;
             a.on = Mathf.MoveTowards(a.on, ready ? 1.0f : 0.0f, step);
             a.rainbow = Mathf.MoveTowards(a.rainbow, boosted ? 1.0f : 0.0f, step);
-            if ((ready && !a.was) || (boosted && !a.wasBoosted)) a.burstTime = Time.time;   // 満タンになった瞬間・10段になった瞬間
+            if ((ready && !a.was) || (boosted && !a.wasBoosted)) a.burstTime = Time.time;   // 満タンになった瞬間・強化版を撃てるようになった瞬間
             a.was = ready;
             a.wasBoosted = boosted;
 
@@ -163,7 +163,7 @@ namespace Yurube
             a.pillar.localScale = new Vector3(2.6f + 0.2f * Mathf.Sin(t * 9.0f), pillarHeight, 1.0f);
             a.pillarMat.SetColor("_Color", WithAlpha(Tint(a, kColor, t * 0.5f + 0.25f), (0.5f + 0.1f * Mathf.Sin(t * 5.0f)) * a.on));
 
-            // 10段になった瞬間の衝撃の輪
+            // 満タン・強化版を撃てるようになった瞬間の衝撃の輪
             if (bursting)
             {
                 float u = burstAge / 0.6f;

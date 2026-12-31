@@ -43,6 +43,7 @@ public class NetLobbyUI : MonoBehaviour
     {
         if (GetComponent<NetSessionMenu>() == null) gameObject.AddComponent<NetSessionMenu>();
         if (GetComponent<NetLobbyPanels>() == null) gameObject.AddComponent<NetLobbyPanels>();
+        if (GetComponent<NetMatchUiHider>() == null) gameObject.AddComponent<NetMatchUiHider>();   // 動画の撮影用: 試合中の UI を隠す
         m_nm = NetworkManager.Singleton;
         m_address = PlayerPrefs.GetString(kAddressKey, "127.0.0.1");
         if (m_nm == null) return;

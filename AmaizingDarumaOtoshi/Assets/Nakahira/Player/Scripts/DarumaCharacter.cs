@@ -185,6 +185,8 @@ namespace Nakahira
         public float StaminaRatio => m_dashStamina.Ratio;
         // ダッシュ(suehara): スタミナ切れ(ボタンを離して一定量まで回復するまで走れない)。ネット対戦でゲージの色をクライアントへ送るのに使う
         public bool IsStaminaExhausted => m_dashStamina.IsExhausted;
+        // ダッシュ(suehara): スタミナを全回復する(ちえだるの必殺技の発動。2026-12-31)
+        public void RecoverStaminaFull() => m_dashStamina.RecoverFull();
         // ダッシュ(suehara): true の間はスタミナを使わずに走れる(みだるの作戦ボードで線を引いている間)
         public bool FreeDash { get; set; }
         // ジャンプのスタミナの効率(レベル用 2026-11-24。きだるのレベルで上がる)。2 ならジャンプの消費が半分(ダッシュ・ブリンク・回復には効かない)

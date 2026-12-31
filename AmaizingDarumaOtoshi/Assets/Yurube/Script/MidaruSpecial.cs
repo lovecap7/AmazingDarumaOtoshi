@@ -67,7 +67,9 @@ namespace Yurube
         [Tooltip("技名(カットインに出す)")]
         [SerializeField] string m_mirrorName = "包囲殲滅";
         [Tooltip("三角形の頂点が開始点から伸びる長さの上限(m)")]
-        [SerializeField] float m_mirrorMaxReach = 16.0f;
+        [SerializeField] float m_mirrorMaxReach = 24.0f;
+        [Tooltip("三角形の大きさの倍率。1 なら頂点が自分と分身の位置、1.5 なら開始点からその 1.5 倍先まで伸びる")]
+        [SerializeField] float m_mirrorScale = 1.5f;
         [Tooltip("ボタンを押さなくても発動するまでの時間(秒)")]
         [SerializeField] float m_mirrorMaxTime = 6.0f;
 
@@ -185,6 +187,7 @@ namespace Yurube
             if (IsActive) return false;
 
             m_gauge.Consume();
+            m_character.RecoverStaminaFull();   // 発動したらスタミナを全回復(suehara 2026-12-31)
             Vector3 start = m_character.transform.position;
             Vector3 axis = m_character.transform.forward;
             // ネット対戦用(suehara): クライアントでも三角形と分身の見た目を出す(即死はホストだけ)
@@ -197,7 +200,7 @@ namespace Yurube
 
         void PlayMirror(Vector3 start, Vector3 axis, bool netView)
         {
-            m_mirror = MidaruMirrorTriangle.Begin(m_character, start, axis, m_mirrorMaxReach, m_mirrorMaxTime, netView,
+            m_mirror = MidaruMirrorTriangle.Begin(m_character, start, axis, m_mirrorMaxReach, m_mirrorScale, m_mirrorMaxTime, netView,
                 killed => SpecialNet.Send(m_character, this, kNetMirrorClose, null));
             SpecialCutIn.Show(m_mirrorName, m_boardCutInColor, null, m_character, null, m_character.Stack != null ? m_character.Stack.Count : 0);
         }

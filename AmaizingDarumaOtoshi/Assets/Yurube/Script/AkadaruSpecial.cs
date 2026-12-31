@@ -47,7 +47,7 @@ namespace Yurube
         [Tooltip("回る速さ(度/秒)。全部のハンマーが等間隔のまま同じ向きに回る(衛星)。マイナスで反時計回り")]
         [SerializeField] float m_stormOrbitSpeed = 468.0f;
 
-        [Header("紅蓮乱舞の強化版(suehara 2026-12-23)。積み木を10段積んで発動すると出る")]
+        [Header("紅蓮乱舞の強化版(suehara 2026-12-23)。積み木を10段積み、レベルが最大のときに発動すると出る")]
         // 外側の輪を体から離して本数を増やし、空いた内側に外側と同じ大きさのハンマーの輪を作って逆向きに回す
         // 外側の輪の半径は、内側のハンマーが届く所 + m_boostRingGap に自動で決める(内側と重ならないように)
         [Tooltip("外側のハンマーの本数。通常版は 5")]
@@ -188,7 +188,7 @@ namespace Yurube
             if (m_storm != null) return false;   // 発動中は重ねられない
             if (m_character.Hammer != null && m_character.Hammer.IsBusy) return false;
 
-            // 積み木を10段積んでいたら強化版(suehara 2026-12-23)
+            // 積み木を10段積んでいて、レベルが最大なら強化版(suehara 2026-12-23。レベルは 2026-12-31)
             bool boosted = UltBoost.IsBoosted(m_character);
             m_gauge.Consume();
             // ネット対戦用(suehara): クライアントでも同じ見た目を出す(当たり判定はホストだけ)。v[0] = 強化版なら 1

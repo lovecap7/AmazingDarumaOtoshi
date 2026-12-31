@@ -42,6 +42,14 @@ public sealed class DashStamina
         Ratio = Mathf.Min(1.0f, Ratio + amount);
     }
 
+    // 全回復する。スタミナ切れも解く(ちえだるの必殺技の発動)
+    public void RecoverFull()
+    {
+        Ratio = 1.0f;
+        IsExhausted = false;
+        m_recoverWait = 0.0f;
+    }
+
     // wantDash: ダッシュボタンを押して移動している / canRecover: 回復できる状態か(空中では回復しない)
     public bool Tick(bool wantDash, bool canRecover, float dt, DashParams param)
     {

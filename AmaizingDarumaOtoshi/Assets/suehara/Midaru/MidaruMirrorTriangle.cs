@@ -10,6 +10,7 @@ namespace Yurube
     // ・開始点から、みだると分身(幽霊。当たり判定なし)が一緒に動き出す。
     //   分身は、みだるの動きの「軸に対して横の成分」を反対にした位置にいる(軸で鏡写し)
     // ・開始点・みだる・分身の三点を結んだ三角形(二等辺三角形)が即死の範囲。発動中は地面にずっと出しておく
+    // ・頂点は、開始点から見て自分・分身の位置の ReachScale 倍先まで伸びる(2026-12-31。1.5 倍)
     // ・ダッシュ以外の行動ボタンを押すと、その場で三角形の中の敵が即死する。押さないまま MaxTime 秒たっても発動する
     // ・三角形の頂点は開始点から MaxReach m までしか伸びない(それより遠くへ行っても三角形は大きくならない)
     // ・みだるがやられたら、その場で消える(発動しない)
@@ -32,6 +33,7 @@ namespace Yurube
         Vector3 m_axis;    // 軸(発動したときの向き)
         Vector3 m_side;    // 軸に対して右
         float m_maxReach;
+        float m_scale = 1.0f;   // 三角形の大きさの倍率
         float m_maxTime;
         float m_startTime;
         int m_startFrame;
@@ -66,13 +68,14 @@ namespace Yurube
         public Vector3 StartPoint => m_start;
         public Vector3 Axis => m_axis;
         public float MaxReach => m_maxReach;
+        public float ReachScale => m_scale;
         // 即死させた数(テスト用)
         public int KilledCount { get; private set; }
         // CPU 用: 次のフレームで発動する
         public bool CpuConfirm { get; set; }
 
         // onClosed: ホストで発動したときに呼ぶ(即死させた数)。ネット対戦の知らせを送るのに使う
-        public static MidaruMirrorTriangle Begin(DarumaCharacter owner, Vector3 start, Vector3 axis, float maxReach, float maxTime, bool netView, Action<int> onClosed)
+        public static MidaruMirrorTriangle Begin(DarumaCharacter owner, Vector3 start, Vector3 axis, float maxReach, float scale, float maxTime, bool netView, Action<int> onClosed)
         {
             var go = new GameObject("MidaruMirrorTriangle");
             var t = go.AddComponent<MidaruMirrorTriangle>();
@@ -82,6 +85,7 @@ namespace Yurube
             t.m_axis = axis.sqrMagnitude > 0.0001f ? axis.normalized : Vector3.forward;
             t.m_side = Vector3.Cross(Vector3.up, t.m_axis);
             t.m_maxReach = Mathf.Max(1.0f, maxReach);
+            t.m_scale = Mathf.Max(0.1f, scale);
             t.m_maxTime = Mathf.Max(0.5f, maxTime);
             t.m_startTime = Time.time;
             t.m_startFrame = Time.frameCount;
@@ -208,7 +212,7 @@ namespace Yurube
             if (m_owner == null) return;
             Vector3 d = m_owner.transform.position - m_start;
             d.y = 0.0f;
-            d = Vector3.ClampMagnitude(d, m_maxReach);
+            d = Vector3.ClampMagnitude(d * m_scale, m_maxReach);
             float forward = Vector3.Dot(d, m_axis);
             float side = Vector3.Dot(d, m_side);
             m_self = m_start + m_axis * forward + m_side * side;
@@ -355,7 +359,7 @@ namespace Yurube
             float a = (l + 1.0f) * b / fe;
             Vector3 v = m_axis * (b * sign) + m_side * (a * (sideHint >= 0.0f ? 1.0f : -1.0f));
             v = Vector3.ClampMagnitude(v, m_maxReach * 0.95f);
-            return m_start + v;
+            return m_start + v / m_scale;   // 頂点は自分の位置の m_scale 倍先なので、手前でよい
         }
 
         // 今みだるが軸のどちら側にいるか(+1 = 右 / -1 = 左)

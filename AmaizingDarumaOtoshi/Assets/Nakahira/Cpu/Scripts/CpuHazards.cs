@@ -275,7 +275,7 @@ namespace Nakahira
             Vector3 side = Vector3.Cross(Vector3.up, axis);
             Vector3 d = mirror.Owner.transform.position - start;
             d.y = 0.0f;
-            d = Vector3.ClampMagnitude(d, mirror.MaxReach);
+            d = Vector3.ClampMagnitude(d * mirror.ReachScale, mirror.MaxReach);   // 三角形の大きさの倍率(suehara 2026-12-31)
             float forward = Vector3.Dot(d, axis);
             float lateral = Vector3.Dot(d, side);
             self = start + axis * forward + side * lateral;
