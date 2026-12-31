@@ -19,7 +19,7 @@ namespace Yurube
     {
         [Header("必殺技")]
         [Tooltip("技名(カットインに出す)")]
-        [SerializeField] string m_specialName = "だるま疾走";
+        [SerializeField] string m_specialName = "達磨疾走";
         [Tooltip("効果時間(秒)。この間、端から何度でも突進できる")]
         [SerializeField] float m_duration = 6.0f;
         [Tooltip("最初に一番近い端へ移動する速さ(m/秒)")]

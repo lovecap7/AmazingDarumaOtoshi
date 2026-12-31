@@ -24,7 +24,7 @@ using UnityEngine.UI;
 //   - キャラの性能（パッシブ・ハンマー・必殺技）はここでは出さず、メニューの「ずかん」で見る（CharacterBook）
 //     枠の下の丸をカーソルで押しても切り替わる（CPU の枠も見られる）。中身は CharacterData に書く
 // ・ステージセレクト（ローカル。stageVote がオフ）：画面右にステージが並び、えらべるのは 1P（一番小さい番号のプレイヤー）だけ
-//   1P のカーソルが乗っているステージが画面左にプレビューされる（右スティック / IJKL で見回せる。触らなければゆっくり回る）
+//   1P のカーソルが乗っているステージが画面左にプレビューされる（カメラは動かない）
 //   プレビューは見た目だけのステージ（SelectRoster.stagePreviews。「Fujihara > ステージ一覧を更新」で作る）
 // ・ステージセレクト（オンライン用。stageVote がオン）：プレイヤー（CPU 以外）が自分のカーソルでステージ（またはおまかせ）に投票する
 //   全員が投票したら、マリオカートのように全員の票の中から1つを抽選する。おまかせ票は当たったときにめくれる
@@ -150,7 +150,6 @@ public class MatchSelect : MonoBehaviour
     struct PadState
     {
         public Vector2 move;
-        public Vector2 look;        // ステージのプレビューを見回す（右スティック / IJKL）
         public bool a, b, start;
         public bool join;           // 参加の合図：B・Select 以外のボタンを押した、またはスティック・十字キーを倒した（スマブラと同じ）
     }
@@ -271,7 +270,6 @@ public class MatchSelect : MonoBehaviour
     readonly Dictionary<StageData, GameObject> previewModels = new Dictionary<StageData, GameObject>();
     Tile previewTile;
     SelectRoster.StagePreview previewInfo;
-    float previewYaw, previewPitch, previewIdle;
     RectTransform previewFrame;
     RawImage previewImage;
     TextMeshProUGUI previewLetter, previewName;
@@ -1007,12 +1005,6 @@ public class MatchSelect : MonoBehaviour
         {
             var s = Read(p.device);
             MoveCursor(p, s, dt);
-            if (s.look != Vector2.zero)
-            {
-                previewIdle = 0f;
-                previewYaw += s.look.x * 100f * dt;
-                previewPitch = Mathf.Clamp(previewPitch - s.look.y * 45f * dt, -30f, 25f);
-            }
             if (s.a)
             {
                 var tile = TileAt(stageTiles, p.cursor);
@@ -1055,9 +1047,6 @@ public class MatchSelect : MonoBehaviour
         {
             PreviewModel(tile.stage, previewInfo).SetActive(true);
         }
-        previewYaw = 0f;
-        previewPitch = 0f;
-        previewIdle = 0f;
         previewFrame.localScale = Vector3.one * 1.04f;
 
         previewImage.enabled = previewInfo != null;
@@ -1082,28 +1071,27 @@ public class MatchSelect : MonoBehaviour
             var info = tile.random ? null : roster.PreviewOf(tile.stage);
             if (info == null || info.model == null || previewModels.ContainsKey(tile.stage)) continue;
             var model = PreviewModel(tile.stage, info);
-            var rot = Quaternion.Euler(Mathf.Clamp(info.pitch, 15f, 85f), 0f, 0f);
-            previewCam.transform.SetPositionAndRotation(PreviewOrigin + info.target - rot * Vector3.forward * info.distance, rot);
+            AimPreview(info);
             previewCam.enabled = true;   // UpdatePreview が毎フレーム切るので、撮るのはこの1フレームだけ
             yield return null;
             if (model != null && tile != previewTile) model.SetActive(false);
         }
     }
 
-    // プレビューのカメラ：本編のカメラと同じ距離・角度から、見ている点のまわりを回る。触らなければゆっくり回る
+    // プレビューのカメラ：本編のカメラと同じ距離・角度に固定する
+    void AimPreview(SelectRoster.StagePreview info)
+    {
+        var rot = Quaternion.Euler(Mathf.Clamp(info.pitch, 15f, 85f), 0f, 0f);
+        previewCam.transform.SetPositionAndRotation(PreviewOrigin + info.target - rot * Vector3.forward * info.distance, rot);
+    }
+
     void UpdatePreview(float dt)
     {
         if (previewCam == null) return;
         bool on = !stageVote && (phase == Phase.Stage || phase == Phase.Lottery || phase == Phase.Leaving) && stageGroup.alpha > 0.01f && previewInfo != null;
         previewCam.enabled = on;
         previewFrame.localScale = Vector3.Lerp(previewFrame.localScale, Vector3.one, 1f - Mathf.Exp(-12f * dt));
-        if (!on) return;
-
-        previewIdle += dt;
-        if (previewIdle > 1.5f) previewYaw += 7f * dt;
-        var rot = Quaternion.Euler(Mathf.Clamp(previewInfo.pitch + previewPitch, 15f, 85f), previewYaw, 0f);
-        var target = PreviewOrigin + previewInfo.target;
-        previewCam.transform.SetPositionAndRotation(target - rot * Vector3.forward * previewInfo.distance, rot);
+        if (on) AimPreview(previewInfo);
     }
 
     void BackToCharacterSelect()
@@ -1607,13 +1595,11 @@ public class MatchSelect : MonoBehaviour
             var dp = g.dpad.ReadValue();
             if (dp.sqrMagnitude > m.sqrMagnitude) m = dp;
             s.move = m.magnitude < 0.2f ? Vector2.zero : m;
-            var look = g.rightStick.ReadValue();
-            s.look = look.magnitude < 0.2f ? Vector2.zero : look;
             s.a = g.buttonSouth.wasPressedThisFrame;
             s.b = g.buttonEast.wasPressedThisFrame;
             s.start = g.startButton.wasPressedThisFrame;
             // 参加：B（戻る）と Select 以外のボタンを押す、またはスティック・十字キーをしっかり倒す（少しのぶれでは参加しない）
-            s.join = m.magnitude > 0.6f || look.magnitude > 0.6f;
+            s.join = m.magnitude > 0.6f || g.rightStick.ReadValue().magnitude > 0.6f;
             if (!s.join)
                 foreach (var c in g.allControls)
                 {
@@ -1626,7 +1612,6 @@ public class MatchSelect : MonoBehaviour
             float x = (k.dKey.isPressed || k.rightArrowKey.isPressed ? 1f : 0f) - (k.aKey.isPressed || k.leftArrowKey.isPressed ? 1f : 0f);
             float y = (k.wKey.isPressed || k.upArrowKey.isPressed ? 1f : 0f) - (k.sKey.isPressed || k.downArrowKey.isPressed ? 1f : 0f);
             s.move = Vector2.ClampMagnitude(new Vector2(x, y), 1f);
-            s.look = new Vector2((k.lKey.isPressed ? 1f : 0f) - (k.jKey.isPressed ? 1f : 0f), (k.iKey.isPressed ? 1f : 0f) - (k.kKey.isPressed ? 1f : 0f));
             s.start = k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame;
             s.a = k.spaceKey.wasPressedThisFrame || k.zKey.wasPressedThisFrame || s.start;
             s.b = k.escapeKey.wasPressedThisFrame || k.xKey.wasPressedThisFrame || k.backspaceKey.wasPressedThisFrame;
@@ -1704,13 +1689,6 @@ public class MatchSelect : MonoBehaviour
         previewLetter = ToyKit.UIText("Letter", previewFrame, font, "", 220f, Color.white);
         previewLetter.fontSharedMaterial = letterMat;
         ToyKit.Stretch(previewLetter.rectTransform);
-
-        var tip = ToyKit.UIText("Tip", previewFrame, font, texts.previewTip, 26f, Color.white);
-        tip.fontSharedMaterial = letterMat;
-        tip.alignment = TextAlignmentOptions.BottomRight;
-        ToyKit.Stretch(tip.rectTransform);
-        tip.rectTransform.offsetMin = new Vector2(20f, 18f);
-        tip.rectTransform.offsetMax = new Vector2(-24f, -18f);
 
         // 名前・説明の後ろに敷く薄い板（背景の部室に文字が紛れないように）。一番後ろに置く
         var plate = ToyKit.UIImage("InfoPlate", stageRoot, new Color(1f, 0.98f, 0.94f, 0.78f), uiSprite);

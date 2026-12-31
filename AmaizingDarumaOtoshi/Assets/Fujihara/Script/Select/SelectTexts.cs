@@ -90,6 +90,7 @@ public class SelectTexts
     [TextArea(1, 3)] public string randomStageVoteDescription = "<b>おまかせ</b>　どのステージになるかは抽選まで分からない";
     [Tooltip("ローカル：{0}：えらぶ人（1P など）")]
     public string chooserStatus = "{0} が えらんでね";
+    [Tooltip("ネット対戦のステージ選択（NetStageScreen）だけで使う。ローカルのプレビューは見回せない")]
     public string previewTip = "右スティックで見回せる";
     [Tooltip("オンライン用の投票：{0}：投票した人数　{1}：プレイヤーの人数")]
     public string voteStatus = "とうひょう　{0} / {1}";
@@ -103,7 +104,7 @@ public class SelectTexts
     public string hintRule = "↑↓ / A：項目を選ぶ　←→：切り替え　Start：キャラクターセレクトへ　B：モードセレクトへ";
     public string hintCharacter = "ボタン・スティック：参加　A：選ぶ・CPUのコインをつかむ　B：取り消し・抜ける　Start：次へ";
     [Tooltip("ローカル：{0}：えらぶ人（1P など）")]
-    public string hintStageLocal = "A：決定　B：キャラクターセレクトへ　右スティック（IJKL）：ステージを見回す　えらべるのは {0} だけ";
+    public string hintStageLocal = "A：決定　B：キャラクターセレクトへ　えらべるのは {0} だけ";
     public string hintStageVote = "A：投票　B：取り消し（投票していなければキャラクターセレクトへ）　全員が投票したら抽選！";
 
     // {0} {1} に値を入れる（書き方をまちがえても止まらないよう、そのときは元の文字のまま）

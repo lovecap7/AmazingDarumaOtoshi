@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// だるまおとしの必殺技「だるま疾走」のカットイン（イメージ：イナズマイレブン 英雄たちのヴィクトリーロードの必殺技）。
+// だるまおとしの必殺技「達磨疾走」のカットイン（イメージ：イナズマイレブン 英雄たちのヴィクトリーロードの必殺技）。
 // SpecialHeroCutInRouter（SpecialCutIn の差し替え口）から呼ばれる。必殺技の動き・当たり判定は変えない。
 //  ・端から端へ何度も突っ切る技なので「全身に力をためてオーラが爆発（超サイヤ人のように）→ オーラをまとってステージをビュンビュン駆け抜ける」
 //  ・オーラ・光・残像・技名の色はプレイヤーの色
@@ -32,7 +32,7 @@ public class DarumaotoshiHeroCutIn : HeroCutInBase
 
     internal static bool IsPlaying => s_instance != null && s_instance.m_active;
 
-    // だるまおとしの「だるま疾走」のときだけ受け持つ
+    // だるまおとしの「達磨疾走」のときだけ受け持つ
     internal static bool TryShow(string specialName, Nakahira.DarumaCharacter character)
     {
         if (!MatchVfxSettings.Current.darumaotoshiHeroCutIn || character == null) return false;
@@ -43,7 +43,7 @@ public class DarumaotoshiHeroCutIn : HeroCutInBase
             DontDestroyOnLoad(go);
             s_instance = go.AddComponent<DarumaotoshiHeroCutIn>();
         }
-        return s_instance.Begin(specialName, character, "だるま疾走", "だるまおとし", new Color(0.97f, 0.82f, 0.24f));
+        return s_instance.Begin(specialName, character, "達磨疾走", "だるまおとし", new Color(0.97f, 0.82f, 0.24f));
     }
 
     protected override float Total => TotalTime;
