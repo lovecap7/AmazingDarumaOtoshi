@@ -164,17 +164,17 @@ namespace Nakagawa
         {
             m_firework = new GameObject("Firework").transform;
             m_firework.SetParent(transform, false);
-            m_wheel = EffectMeshes.Create("Wheel", m_firework, EffectMeshes.ZigzagRing(10, 0.25f), true);
-            m_wheelGlow = EffectMeshes.Create("Glow", m_firework, EffectMeshes.Disc, true);
+            m_wheel = EffectMeshes.Create("Wheel", m_firework, GimmickFx.Pinwheel(12), true);
+            m_wheelGlow = EffectMeshes.Create("Glow", m_firework, GimmickFx.Halo, true);
             if (m_body != null)
             {
                 m_body.SetParent(m_firework, false);
                 m_body.gameObject.SetActive(true);
             }
-            m_ring = EffectMeshes.Create("HolderRing", transform, EffectMeshes.Ring, false);
-            m_beam = EffectMeshes.Create("WarningBeam", transform, EffectMeshes.Tube, true);
-            m_pulseRing = EffectMeshes.Create("WarningPulse", transform, EffectMeshes.Ring, true);
-            var shotWheel = EffectMeshes.ZigzagRing(8, 0.3f);
+            m_ring = EffectMeshes.Create("HolderRing", transform, GimmickFx.Rim, false);
+            m_beam = EffectMeshes.Create("WarningBeam", transform, GimmickFx.Beam, true);
+            m_pulseRing = EffectMeshes.Create("WarningPulse", transform, GimmickFx.Rim, true);
+            var shotWheel = GimmickFx.Pinwheel(9);
             for (int i = 0; i < kMaxShots; i++)
             {
                 m_shotWheels[i] = EffectMeshes.Create($"ShotWheel{i}", transform, shotWheel, true);

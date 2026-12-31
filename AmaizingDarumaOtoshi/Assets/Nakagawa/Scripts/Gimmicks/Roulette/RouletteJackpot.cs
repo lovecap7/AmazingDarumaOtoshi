@@ -13,7 +13,7 @@ namespace Nakagawa
         [SerializeField, Min(0)] int m_confettiBursts = 8;
         [SerializeField] GimmickBurstSettings m_confetti = new GimmickBurstSettings
         {
-            Additive = false, ColorA = new Color(1.0f, 0.85f, 0.2f, 1.0f), ColorB = new Color(0.2f, 0.85f, 0.4f, 1.0f),
+            Look = GimmickBurstLook.Paper, Additive = false, ColorA = new Color(1.0f, 0.85f, 0.2f, 1.0f), ColorB = new Color(0.2f, 0.85f, 0.4f, 1.0f),
             Count = 30, Speed = new Vector2(3.0f, 8.0f), Size = new Vector2(0.12f, 0.25f), Lifetime = new Vector2(0.8f, 1.4f),
             Gravity = 0.5f, Shape = GimmickBurstShape.Hemisphere, ShapeSize = new Vector3(0.5f, 0, 0),
         };

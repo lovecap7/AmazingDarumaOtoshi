@@ -252,6 +252,8 @@ namespace Nakagawa
         {
             if (settings == null || !settings.Enabled) return;
             var s = settings.Clone();
+            // せり上がり塀のエフェクトは、以前からの見た目のままにする
+            s.Look = GimmickBurstLook.Plain;
             s.ShapeSize = new Vector3(m_size.x * settings.ShapeSize.x, settings.ShapeSize.y, m_size.y * settings.ShapeSize.z);
             s.ShockwaveRadius = settings.ShockwaveRadius * Mathf.Max(m_size.x, m_size.y) * 0.5f;
             GimmickBurst.Play(s, m_basePosition + Vector3.up * 0.05f, transform.rotation);

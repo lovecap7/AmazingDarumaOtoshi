@@ -98,14 +98,14 @@ namespace Nakagawa
         // ひびが入ったとき: 氷のかけらが少し跳ねる
         [SerializeField] GimmickBurstSettings m_crackEffect = new GimmickBurstSettings
         {
-            ColorA = new Color(0.9f, 0.96f, 1.0f, 1.0f), ColorB = new Color(0.7f, 0.8f, 0.88f, 1.0f),
+            Look = GimmickBurstLook.Ice, ColorA = new Color(0.9f, 0.96f, 1.0f, 1.0f), ColorB = new Color(0.7f, 0.8f, 0.88f, 1.0f),
             Count = 10, Speed = new Vector2(1.0f, 2.5f), Size = new Vector2(0.05f, 0.12f), Lifetime = new Vector2(0.25f, 0.5f),
             Gravity = 1.0f, Shape = GimmickBurstShape.Sphere, ShapeSize = new Vector3(0.6f, 0, 0),
         };
         // 落ちるとき: 氷のかけらが飛び散る
         [SerializeField] GimmickBurstSettings m_breakEffect = new GimmickBurstSettings
         {
-            ColorA = new Color(0.9f, 0.96f, 1.0f, 1.0f), ColorB = new Color(0.55f, 0.62f, 0.7f, 1.0f),
+            Look = GimmickBurstLook.Ice, ColorA = new Color(0.9f, 0.96f, 1.0f, 1.0f), ColorB = new Color(0.55f, 0.62f, 0.7f, 1.0f),
             Count = 26, Speed = new Vector2(1.5f, 4.0f), Size = new Vector2(0.07f, 0.18f), Lifetime = new Vector2(0.35f, 0.7f),
             Gravity = 1.2f, Shape = GimmickBurstShape.Sphere, ShapeSize = new Vector3(1.0f, 0, 0),
             Shockwave = true, ShockwaveColor = new Color(0.85f, 0.92f, 1.0f, 0.5f), ShockwaveRadius = 1.6f, ShockwaveTime = 0.25f,

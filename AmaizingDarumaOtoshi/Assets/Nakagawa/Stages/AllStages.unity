@@ -45106,6 +45106,7 @@ MonoBehaviour:
   m_tumikiPush: 5
   m_clackEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 1, b: 0.95, a: 1}
@@ -45125,6 +45126,7 @@ MonoBehaviour:
     ShockwaveTime: 0.3
   m_hitEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 0.95, b: 0.7, a: 1}
@@ -63155,6 +63157,7 @@ MonoBehaviour:
   m_sinkTime: 0.5
   m_impactEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 0
     ColorA: {r: 0.55, g: 0.5, b: 0.45, a: 0.9}
@@ -76257,6 +76260,7 @@ MonoBehaviour:
   m_tumikiPush: 5
   m_clackEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 1, b: 0.95, a: 1}
@@ -76276,6 +76280,7 @@ MonoBehaviour:
     ShockwaveTime: 0.3
   m_hitEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 0.95, b: 0.7, a: 1}
@@ -91291,6 +91296,7 @@ MonoBehaviour:
   m_iconOffsetY: 58
   m_pickupEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 1, b: 0.95, a: 1}
@@ -91310,6 +91316,7 @@ MonoBehaviour:
     ShockwaveTime: 0.3
   m_landEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 0
     ColorA: {r: 0.9, g: 0.88, b: 0.82, a: 0.7}
@@ -91329,6 +91336,7 @@ MonoBehaviour:
     ShockwaveTime: 0.3
   m_gatherEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 0.97, b: 0.85, a: 1}
@@ -91348,6 +91356,7 @@ MonoBehaviour:
     ShockwaveTime: 0.3
   m_flashEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 1, b: 0.95, a: 1}
@@ -91367,6 +91376,7 @@ MonoBehaviour:
     ShockwaveTime: 0.4
   m_impactEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 0
     ColorA: {r: 0.9, g: 0.86, b: 0.78, a: 0.9}
@@ -91386,6 +91396,7 @@ MonoBehaviour:
     ShockwaveTime: 0.35
   m_refillEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 0
     ColorA: {r: 0.85, g: 0.8, b: 0.7, a: 0.9}
@@ -103040,6 +103051,26 @@ MonoBehaviour:
   m_opacity: 0.62
   m_glowRadius: 3.5
   m_glowFadeTime: 0.2
+  m_splashEffect:
+    Enabled: 1
+    Look: 8
+    Material: {fileID: 0}
+    Additive: 0
+    ColorA: {r: 1, g: 1, b: 1, a: 1}
+    ColorB: {r: 0.75, g: 0.75, b: 0.75, a: 1}
+    Count: 22
+    Speed: {x: 1.5, y: 4.5}
+    Size: {x: 0.08, y: 0.2}
+    Lifetime: {x: 0.35, y: 0.65}
+    Gravity: 1.6
+    Shape: 1
+    ShapeSize: {x: 0.5, y: 0, z: 0}
+    ConeAngle: 25
+    Stretch: 0
+    Shockwave: 0
+    ShockwaveColor: {r: 1, g: 1, b: 1, a: 1}
+    ShockwaveRadius: 1.5
+    ShockwaveTime: 0.3
 --- !u!1 &320755005
 GameObject:
   m_ObjectHideFlags: 0
@@ -109273,6 +109304,50 @@ PrefabInstance:
     - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
       propertyPath: m_flashColor.r
       value: 1.7
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Look
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Count
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Size.x
+      value: 0.07
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Gravity
+      value: 1.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorA.a
+      value: 0.95
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorA.b
+      value: 0.97
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorA.r
+      value: 0.86
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.a
+      value: 0.9
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.b
+      value: 0.86
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.g
+      value: 0.78
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.r
+      value: 0.62
       objectReference: {fileID: 0}
     - target: {fileID: 9024181524952512568, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
       propertyPath: m_Mesh
@@ -122216,6 +122291,7 @@ MonoBehaviour:
   m_tumikiPush: 5
   m_clackEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 1, b: 0.95, a: 1}
@@ -122235,6 +122311,7 @@ MonoBehaviour:
     ShockwaveTime: 0.3
   m_hitEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 0.95, b: 0.7, a: 1}
@@ -122593,6 +122670,46 @@ PrefabInstance:
     - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
       propertyPath: m_flashColor.r
       value: 1.6
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Look
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Count
+      value: 9
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Size.x
+      value: 0.06
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Size.y
+      value: 0.13
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorA.b
+      value: 0.91
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorA.g
+      value: 0.96
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorA.r
+      value: 0.98
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.b
+      value: 0.77
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.g
+      value: 0.87
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.r
+      value: 0.92
       objectReference: {fileID: 0}
     - target: {fileID: 9024181524952512568, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
       propertyPath: m_Mesh
@@ -131418,15 +131535,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 893048208}
     m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 7712732077940383579, guid: 944d677dea4d4b142ad1410a241ffb54, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 599143512532929793, guid: 944d677dea4d4b142ad1410a241ffb54, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 3981033490753746540, guid: 944d677dea4d4b142ad1410a241ffb54, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 3943675069223074372, guid: 944d677dea4d4b142ad1410a241ffb54, type: 3}
       insertIndex: -1
       addedObject: {fileID: 405531957}
@@ -138666,6 +138774,7 @@ MonoBehaviour:
   m_dashLength: 0.45
   m_strikeEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 1, b: 0.9, a: 1}
@@ -138685,6 +138794,7 @@ MonoBehaviour:
     ShockwaveTime: 0.3
   m_chalkEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 0
     ColorA: {r: 0.35, g: 0.6, b: 0.95, a: 0.85}
@@ -138704,6 +138814,7 @@ MonoBehaviour:
     ShockwaveTime: 0.3
   m_chargeEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 0.5, g: 0.8, b: 1, a: 1}
@@ -142244,6 +142355,7 @@ MonoBehaviour:
   m_tumikiPush: 5
   m_clackEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 1, b: 0.95, a: 1}
@@ -142263,6 +142375,7 @@ MonoBehaviour:
     ShockwaveTime: 0.3
   m_hitEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 0.95, b: 0.7, a: 1}
@@ -163958,6 +164071,7 @@ MonoBehaviour:
   m_guideLength: 9
   m_hitEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 0
     ColorA: {r: 0.95, g: 0.93, b: 0.88, a: 0.9}
@@ -163977,6 +164091,7 @@ MonoBehaviour:
     ShockwaveTime: 0.3
   m_burstEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 0
     ColorA: {r: 0.95, g: 0.93, b: 0.88, a: 0.95}
@@ -163996,6 +164111,7 @@ MonoBehaviour:
     ShockwaveTime: 0.35
   m_returnEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 0
     ColorA: {r: 0.9, g: 0.88, b: 0.82, a: 0.8}
@@ -179885,6 +180001,50 @@ PrefabInstance:
     - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
       propertyPath: m_flashColor.r
       value: 1.7
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Look
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Count
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Size.x
+      value: 0.07
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Gravity
+      value: 1.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorA.a
+      value: 0.95
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorA.b
+      value: 0.97
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorA.r
+      value: 0.86
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.a
+      value: 0.9
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.b
+      value: 0.86
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.g
+      value: 0.78
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.r
+      value: 0.62
       objectReference: {fileID: 0}
     - target: {fileID: 9024181524952512568, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
       propertyPath: m_Mesh
@@ -200585,6 +200745,7 @@ MonoBehaviour:
   m_freezeTime: 0.25
   m_warpEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 0.55, g: 0.75, b: 1, a: 1}
@@ -200604,6 +200765,7 @@ MonoBehaviour:
     ShockwaveTime: 0.3
   m_warningEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 0.55, g: 0.75, b: 1, a: 1}
@@ -208416,15 +208578,6 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 7434314088681169939, guid: 1b3ddac6d246db04fb8eb5620786aec1, type: 3}
       insertIndex: -1
       addedObject: {fileID: 628100574}
-    - targetCorrespondingSourceObject: {fileID: 6107452124665591746, guid: 1b3ddac6d246db04fb8eb5620786aec1, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 809870137662844517, guid: 1b3ddac6d246db04fb8eb5620786aec1, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 55400355807104841, guid: 1b3ddac6d246db04fb8eb5620786aec1, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 3875647269566703252, guid: 1b3ddac6d246db04fb8eb5620786aec1, type: 3}
       insertIndex: -1
       addedObject: {fileID: 628100573}
@@ -332584,6 +332737,7 @@ MonoBehaviour:
   m_arrowSpeed: 3
   m_startEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 0
     ColorA: {r: 0.85, g: 0.8, b: 0.7, a: 0.8}
@@ -336141,6 +336295,7 @@ MonoBehaviour:
   m_reviveWarningTime: 1.5
   m_reviveEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 0.9, g: 0.96, b: 1, a: 1}
@@ -336169,6 +336324,7 @@ MonoBehaviour:
   m_shakeFrequency: 32
   m_crackEffect:
     Enabled: 1
+    Look: 7
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 0.9, g: 0.96, b: 1, a: 1}
@@ -336188,6 +336344,7 @@ MonoBehaviour:
     ShockwaveTime: 0.3
   m_breakEffect:
     Enabled: 1
+    Look: 7
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 0.9, g: 0.96, b: 1, a: 1}
@@ -370204,6 +370361,7 @@ MonoBehaviour:
   m_tumikiPush: 5
   m_clackEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 1, b: 0.95, a: 1}
@@ -370223,6 +370381,7 @@ MonoBehaviour:
     ShockwaveTime: 0.3
   m_hitEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 0.95, b: 0.7, a: 1}
@@ -415151,6 +415310,7 @@ MonoBehaviour:
   m_guideLength: 9
   m_hitEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 0
     ColorA: {r: 0.95, g: 0.93, b: 0.88, a: 0.9}
@@ -415170,6 +415330,7 @@ MonoBehaviour:
     ShockwaveTime: 0.3
   m_burstEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 0
     ColorA: {r: 0.95, g: 0.93, b: 0.88, a: 0.95}
@@ -415189,6 +415350,7 @@ MonoBehaviour:
     ShockwaveTime: 0.35
   m_returnEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 0
     ColorA: {r: 0.9, g: 0.88, b: 0.82, a: 0.8}
@@ -421501,6 +421663,50 @@ PrefabInstance:
       propertyPath: m_flashColor.r
       value: 1.6
       objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Look
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Count
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Size.x
+      value: 0.07
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Gravity
+      value: 1.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorA.a
+      value: 0.95
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorA.b
+      value: 0.97
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorA.r
+      value: 0.86
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.a
+      value: 0.9
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.b
+      value: 0.86
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.g
+      value: 0.78
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.r
+      value: 0.62
+      objectReference: {fileID: 0}
     - target: {fileID: 9194913125248828173, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
@@ -422805,6 +423011,7 @@ MonoBehaviour:
   m_abyssGlowColor: {r: 0.9, g: 0.1, b: 0.05, a: 0.35}
   m_crumbleEffect:
     Enabled: 1
+    Look: 5
     Material: {fileID: 0}
     Additive: 0
     ColorA: {r: 0.25, g: 0.1, b: 0.08, a: 1}
@@ -429492,6 +429699,50 @@ PrefabInstance:
       propertyPath: m_flashColor.r
       value: 1.7
       objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Look
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Count
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Size.x
+      value: 0.07
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Gravity
+      value: 1.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorA.a
+      value: 0.95
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorA.b
+      value: 0.97
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorA.r
+      value: 0.86
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.a
+      value: 0.9
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.b
+      value: 0.86
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.g
+      value: 0.78
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.r
+      value: 0.62
+      objectReference: {fileID: 0}
     - target: {fileID: 9024181524952512568, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
       propertyPath: m_Mesh
       value: 
@@ -430292,6 +430543,7 @@ MonoBehaviour:
   m_green: {r: 0.15, g: 0.8, b: 0.35, a: 1}
   m_flickEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 1, b: 1, a: 1}
@@ -430311,6 +430563,7 @@ MonoBehaviour:
     ShockwaveTime: 0.3
   m_hopEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 1, b: 0.9, a: 1}
@@ -430330,6 +430583,7 @@ MonoBehaviour:
     ShockwaveTime: 0.3
   m_resultEffect:
     Enabled: 1
+    Look: 6
     Material: {fileID: 0}
     Additive: 0
     ColorA: {r: 1, g: 1, b: 1, a: 1}
@@ -432802,6 +433056,7 @@ MonoBehaviour:
   m_blockInterval: 0.07
   m_blockBurst:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 0.97, b: 0.9, a: 1}
@@ -432826,6 +433081,7 @@ MonoBehaviour:
   m_messageColor: {r: 1, g: 0.93, b: 0.78, a: 1}
   m_sparks:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 0.97, b: 0.88, a: 1}
@@ -432845,6 +433101,7 @@ MonoBehaviour:
     ShockwaveTime: 0.3
   m_passEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 0.97, b: 0.88, a: 1}
@@ -432864,6 +433121,7 @@ MonoBehaviour:
     ShockwaveTime: 0.3
   m_explosion:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 0.97, b: 0.9, a: 1}
@@ -432883,6 +433141,7 @@ MonoBehaviour:
     ShockwaveTime: 0.35
   m_shotSparks:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 0.97, b: 0.88, a: 1}
@@ -432904,6 +433163,7 @@ MonoBehaviour:
   m_shotWheelSize: 0.55
   m_warningSparks:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 0.95, b: 0.45, a: 1}
@@ -468117,6 +468377,7 @@ MonoBehaviour:
   m_dropHeight: 9
   m_dropEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 0.95, b: 0.6, a: 1}
@@ -481088,6 +481349,50 @@ PrefabInstance:
     - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
       propertyPath: m_flashColor.r
       value: 1.7
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Look
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Count
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Size.x
+      value: 0.07
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Gravity
+      value: 1.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorA.a
+      value: 0.95
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorA.b
+      value: 0.97
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorA.r
+      value: 0.86
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.a
+      value: 0.9
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.b
+      value: 0.86
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.g
+      value: 0.78
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.r
+      value: 0.62
       objectReference: {fileID: 0}
     - target: {fileID: 9024181524952512568, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
       propertyPath: m_Mesh
@@ -521847,39 +522152,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 565215304}
     m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 6204522989137212270, guid: 673b8715f36df7046ab3cb54818a497a, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 8908671051460712770, guid: 673b8715f36df7046ab3cb54818a497a, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 5026801367697537887, guid: 673b8715f36df7046ab3cb54818a497a, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 828744820152281521, guid: 673b8715f36df7046ab3cb54818a497a, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 5710429381053552312, guid: 673b8715f36df7046ab3cb54818a497a, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 900114915814606337, guid: 673b8715f36df7046ab3cb54818a497a, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 6401625711767090823, guid: 673b8715f36df7046ab3cb54818a497a, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 4820070340131006881, guid: 673b8715f36df7046ab3cb54818a497a, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 5279523497372733895, guid: 673b8715f36df7046ab3cb54818a497a, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 6643557800573497145, guid: 673b8715f36df7046ab3cb54818a497a, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 4574690454057707110, guid: 673b8715f36df7046ab3cb54818a497a, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 8561422984320718153, guid: 673b8715f36df7046ab3cb54818a497a, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1566766896}
@@ -587846,6 +588118,7 @@ MonoBehaviour:
   m_respawnWarning: 2
   m_pocketEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 1, b: 1, a: 1}
@@ -587865,6 +588138,7 @@ MonoBehaviour:
     ShockwaveTime: 0.4
   m_respawnEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 1, b: 1, a: 1}
@@ -617674,6 +617948,7 @@ MonoBehaviour:
   m_colors: 
   m_chargeEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 0.9, b: 0.3, a: 1}
@@ -617693,6 +617968,7 @@ MonoBehaviour:
     ShockwaveTime: 0.3
   m_fireEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 0.9, b: 0.4, a: 1}
@@ -636141,6 +636417,7 @@ MonoBehaviour:
   m_gold: {r: 1, g: 0.85, b: 0.3, a: 1}
   m_placeEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 0.9, b: 0.5, a: 1}
@@ -636160,6 +636437,7 @@ MonoBehaviour:
     ShockwaveTime: 0.3
   m_hitEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 0.85, b: 0.25, a: 1}
@@ -644766,6 +645044,7 @@ MonoBehaviour:
   m_tumikiPush: 5
   m_clackEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 1, b: 0.95, a: 1}
@@ -644785,6 +645064,7 @@ MonoBehaviour:
     ShockwaveTime: 0.3
   m_hitEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 0.95, b: 0.7, a: 1}
@@ -649643,6 +649923,7 @@ MonoBehaviour:
   m_tumikiPush: 5
   m_clackEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 1, b: 0.95, a: 1}
@@ -649662,6 +649943,7 @@ MonoBehaviour:
     ShockwaveTime: 0.3
   m_hitEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 0.95, b: 0.7, a: 1}
@@ -652060,6 +652342,50 @@ PrefabInstance:
     - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
       propertyPath: m_flashColor.r
       value: 1.6
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Look
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Count
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Size.x
+      value: 0.07
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.Gravity
+      value: 1.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorA.a
+      value: 0.95
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorA.b
+      value: 0.97
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorA.r
+      value: 0.86
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.a
+      value: 0.9
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.b
+      value: 0.86
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.g
+      value: 0.78
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407898722399725856, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
+      propertyPath: m_hitEffect.ColorB.r
+      value: 0.62
       objectReference: {fileID: 0}
     - target: {fileID: 9194913125248828173, guid: b05f13a232877af42ab3deaeab91a4bc, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
@@ -654804,6 +655130,7 @@ MonoBehaviour:
   m_hitCooldown: 0.4
   m_hitEffect:
     Enabled: 1
+    Look: 0
     Material: {fileID: 0}
     Additive: 1
     ColorA: {r: 1, g: 0.95, b: 0.75, a: 1}
@@ -669597,78 +669924,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 653086886}
     m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 5058765288631215497, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 4246868701729176340, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 2762109363982260423, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 7273109373230869617, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 2086615407170525077, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 8724312286462249769, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 7225982153609138017, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 3818392160536183934, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 6606710977232815330, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 79800539029938934, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 6734663481065685332, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 5494721327764457779, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 2686641736929120130, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 1744292389882386702, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 1357959555992222441, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 7478566698208479221, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 3340263496285508354, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 8205501365269384475, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 2752876976086495896, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 2687413834730932997, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 9068417329923744562, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 6186116079830263561, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 3424731447395998374, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 4153683327168664708, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 5616618324503967611, guid: 3021246492cc78d4b94e84dbb6d943c6, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2014906929}
@@ -674100,6 +674355,7 @@ MonoBehaviour:
   m_confettiBursts: 8
   m_confetti:
     Enabled: 1
+    Look: 6
     Material: {fileID: 0}
     Additive: 0
     ColorA: {r: 1, g: 0.85, b: 0.2, a: 1}

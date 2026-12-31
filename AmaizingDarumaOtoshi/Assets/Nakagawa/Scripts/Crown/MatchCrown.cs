@@ -49,6 +49,7 @@ namespace Nakagawa
         // 頭から落ちたとき: 金の粒が飛び散る
         [SerializeField] GimmickBurstSettings m_dropEffect = new GimmickBurstSettings
         {
+            Look = GimmickBurstLook.Plain,
             ColorA = new Color(1.0f, 0.9f, 0.4f, 1.0f), ColorB = new Color(1.0f, 0.7f, 0.15f, 1.0f),
             Count = 24, Speed = new Vector2(2.0f, 5.0f), Size = new Vector2(0.06f, 0.16f), Lifetime = new Vector2(0.3f, 0.6f),
             Gravity = 0.8f, Shape = GimmickBurstShape.Sphere, ShapeSize = new Vector3(0.2f, 0, 0),
@@ -57,6 +58,7 @@ namespace Nakagawa
         // 拾ってかぶったとき: 光が立ち上り、足元に輪が広がる
         [SerializeField] GimmickBurstSettings m_pickupEffect = new GimmickBurstSettings
         {
+            Look = GimmickBurstLook.Plain,
             ColorA = new Color(1.0f, 0.95f, 0.6f, 1.0f), ColorB = new Color(1.0f, 0.78f, 0.2f, 1.0f),
             Count = 30, Speed = new Vector2(1.5f, 4.0f), Size = new Vector2(0.07f, 0.18f), Lifetime = new Vector2(0.4f, 0.8f),
             Gravity = -0.3f, Shape = GimmickBurstShape.Ring, ShapeSize = new Vector3(0.5f, 0, 0),

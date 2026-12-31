@@ -434,8 +434,8 @@ namespace Nakagawa
             root.SetParent(transform, true);
             root.position = p.Spot + Vector3.up * 0.03f;
             p.Marker = root;
-            p.Ring = EffectMeshes.Create("Ring", root, EffectMeshes.Ring, true);
-            p.Disc = EffectMeshes.Create("Disc", root, EffectMeshes.Disc, false);
+            p.Ring = EffectMeshes.Create("Ring", root, GimmickFx.Rim, true);
+            p.Disc = EffectMeshes.Create("Disc", root, GimmickFx.Zone, false);
             p.Ring.transform.localScale = Vector3.one * (p.Ball.Radius * 1.4f);
             p.Disc.transform.localScale = Vector3.one * p.Ball.Radius;
         }

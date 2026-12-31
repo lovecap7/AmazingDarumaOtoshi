@@ -40,7 +40,7 @@ namespace Nakagawa
         [SerializeField] Color m_abyssGlowColor = new Color(0.9f, 0.1f, 0.05f, 0.35f);
         [SerializeField] GimmickBurstSettings m_crumbleEffect = new GimmickBurstSettings
         {
-            Additive = false, ColorA = new Color(0.25f, 0.1f, 0.08f, 1.0f), ColorB = new Color(0.6f, 0.45f, 0.3f, 1.0f),
+            Look = GimmickBurstLook.Debris, Additive = false, ColorA = new Color(0.25f, 0.1f, 0.08f, 1.0f), ColorB = new Color(0.6f, 0.45f, 0.3f, 1.0f),
             Count = 40, Speed = new Vector2(1.0f, 4.0f), Size = new Vector2(0.12f, 0.35f), Lifetime = new Vector2(0.5f, 1.0f),
             Gravity = 1.5f, Shape = GimmickBurstShape.BoxEdge, ShapeSize = new Vector3(3.5f, 0, 2.8f),
             Shockwave = true, ShockwaveColor = new Color(1.0f, 0.3f, 0.15f, 0.8f), ShockwaveRadius = 3.0f, ShockwaveTime = 0.35f,
