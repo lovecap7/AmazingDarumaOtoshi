@@ -37,6 +37,7 @@ namespace Yurube.Achievements
         readonly Dictionary<DarumaCharacter, ChainVictim> m_chainVictim = new Dictionary<DarumaCharacter, ChainVictim>();
         DarumaCharacter m_counterVictim;
         float m_counterTime = -100f;
+        DarumaCharacter m_counterOwner;   // ネット対戦用(suehara): 打ち返した人
 
         // 追加実績の判定に使う時間（秒）。仮の値はプレイテストで調整する
         const float OpportunistWindow = 3.0f;
@@ -58,6 +59,13 @@ namespace Yurube.Achievements
         }
 
         float Now => m_match != null ? m_match.Elapsed : Time.unscaledTime;
+
+        // ネット対戦用(suehara): ネット対戦では、実績は「した人のPC」で数える。参加した人の分なら、その人のPCへ送って true
+        // （ここでは数えない）。ローカルではいつも false（今までどおりここで数える）
+        bool NetTaken(MatchPlayer who, NetAchievements.Notice notice, int value = 1) =>
+            NetAchievements.Take(m_match, m_active, who, notice, value);
+        bool NetTaken(IDarumaAttacker who, NetAchievements.Notice notice, int value = 1) =>
+            NetTaken(FindPlayer(who as DarumaCharacter), notice, value);
 
         // シーンに置かなくても動くように、再生のたびに1つ作る
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -186,7 +194,8 @@ namespace Yurube.Achievements
             if (!HasHumanPlayer()) return;
 
             m_active = true;
-            AchievementEvents.RaiseMatchStarted();
+            // ネット対戦用(suehara): ネット対戦では、出ている人それぞれのPCに知らせる
+            if (!NetAchievements.MatchStarted(m_match)) AchievementEvents.RaiseMatchStarted();
             foreach (var p in m_match.Players) RegisterPlayer(p);
         }
 
@@ -201,6 +210,8 @@ namespace Yurube.Achievements
             if (!m_active) return;
             m_active = false;
             m_counterVictim = null;
+            // ネット対戦用(suehara): 勝ち負けは人ごとに違うので、1人ずつ、その人のPCで数える
+            if (NetAchievements.MatchFinished(m_match, result, m_damaged, QuickWinSeconds)) return;
 
             var winner = result != null ? result.Winner : null;
             bool won = winner != null && !winner.IsCpu;
@@ -226,13 +237,14 @@ namespace Yurube.Achievements
         {
             if (player == null || player.IsCpu) return;
             var data = player.CharacterData;
-            if (data != null && !string.IsNullOrEmpty(data.id)) AchievementEvents.RaiseCharacterUsed(data.id);
+            if (data != null && !string.IsNullOrEmpty(data.id)
+                && !NetTaken(player, NetAchievements.Notice.CharacterUsed)) AchievementEvents.RaiseCharacterUsed(data.id);
             Hook(player.Character);
             if (player.Character != null && player.StackCount > 0)
             {
-                AchievementEvents.RaiseStack(player.StackCount);
+                if (!NetTaken(player, NetAchievements.Notice.Stack, player.StackCount)) AchievementEvents.RaiseStack(player.StackCount);
                 int types = CountStackTypes(player);
-                if (types > 0) AchievementEvents.RaiseBlockTypesInStack(types);
+                if (types > 0 && !NetTaken(player, NetAchievements.Notice.BlockTypesInStack, types)) AchievementEvents.RaiseBlockTypesInStack(types);
                 m_lastStack[player] = player.StackCount;
                 m_lastTypes[player] = types;
             }
@@ -270,6 +282,7 @@ namespace Yurube.Achievements
         void OnDealtDamage(DarumaCharacter attacker)
         {
             if (!IsHuman(attacker)) return;
+            if (NetTaken(attacker, NetAchievements.Notice.Hit)) return;
             AchievementEvents.RaiseHit(1);
         }
 
@@ -315,6 +328,7 @@ namespace Yurube.Achievements
                     Depth = depth + 1,
                     Owner = block.Owner,
                 };
+                if (NetTaken(block.Owner, NetAchievements.Notice.Chain, depth + 1)) return;
                 AchievementEvents.RaiseChain(depth + 1);
                 return;
             }
@@ -324,9 +338,11 @@ namespace Yurube.Achievements
                 if (!mine) return;
 
                 // 打ち返した積み木（ReturnCount > 0）が相手に当たった：カウンター撃破の判定用に覚えておく
-                if (block.ReturnCount > 0 && !IsHuman(victim))
+                // ネット対戦用(suehara): ネット対戦では相手も人なので、自分以外の人に当たったときも覚えておく
+                if (block.ReturnCount > 0 && (!IsHuman(victim) || (m_match.IsNetworked && !ReferenceEquals(victim, block.Owner))))
                 {
                     m_counterVictim = victim;
+                    m_counterOwner = block.Owner as DarumaCharacter;
                     m_counterTime = Time.unscaledTime;
                 }
 
@@ -352,6 +368,11 @@ namespace Yurube.Achievements
             // 飛んできた攻撃を打ち返した（ReturnCount が増えた）＝カウンター成功
             if (info.ReturnCount <= 0) return;
             if (!IsHumanAttacker(info.Owner)) return;
+            if (NetTaken(info.Owner, NetAchievements.Notice.Counter))
+            {
+                NetTaken(info.Owner, NetAchievements.Notice.Rally, info.ReturnCount);
+                return;
+            }
             AchievementEvents.RaiseCounter();
             // 同じ積み木を打ち返した回数が、そのままラリー数になる
             AchievementEvents.RaiseRally(info.ReturnCount);
@@ -362,6 +383,7 @@ namespace Yurube.Achievements
         {
             if (info.HitCount > 0) return;
             if (!IsHumanAttacker(info.Owner)) return;
+            if (NetTaken(info.Owner, NetAchievements.Notice.HammerMiss)) return;
             AchievementEvents.RaiseHammerMiss();
         }
 
@@ -374,7 +396,7 @@ namespace Yurube.Achievements
             {
                 bool counted = byAttack && Time.unscaledTime - m_counterTime <= 0.6f;
                 m_counterVictim = null;
-                if (counted) AchievementEvents.RaiseCounterKO();
+                if (counted && !NetTaken(m_counterOwner, NetAchievements.Notice.CounterKO)) AchievementEvents.RaiseCounterKO();
             }
 
             if (m_chainVictim.TryGetValue(character, out ChainVictim chain))
@@ -384,7 +406,7 @@ namespace Yurube.Achievements
                     && Time.unscaledTime - chain.Time <= ChainKOWindow
                     && IsHumanAttacker(chain.Owner))
                 {
-                    AchievementEvents.RaiseChainKO();
+                    if (!NetTaken(chain.Owner, NetAchievements.Notice.ChainKO)) AchievementEvents.RaiseChainKO();
                 }
             }
         }
@@ -397,7 +419,7 @@ namespace Yurube.Achievements
 
         void OnPassiveTriggered(DarumaCharacter character)
         {
-            if (IsHuman(character)) AchievementEvents.RaisePassiveActivated();
+            if (IsHuman(character) && !NetTaken(character, NetAchievements.Notice.PassiveActivated)) AchievementEvents.RaisePassiveActivated();
         }
 
         void OnPlayerKnocked(MatchPlayer victim, MatchPlayer attacker)
@@ -425,14 +447,15 @@ namespace Yurube.Achievements
                     count = 1;
                 m_lastKoTime[attacker] = now;
                 m_koWindowCount[attacker] = count;
-                AchievementEvents.RaiseMultiKO(count);
+                if (!NetTaken(attacker, NetAchievements.Notice.MultiKO, count)) AchievementEvents.RaiseMultiKO(count);
 
                 // 他の人に傷つけられた直後の相手を倒した
                 if (m_lastKnocked.TryGetValue(victim, out float knockedAt)
                     && now - knockedAt <= OpportunistWindow)
                 {
                     m_lastKnockAttacker.TryGetValue(victim, out MatchPlayer other);
-                    if (other != null && other != attacker && other != victim)
+                    if (other != null && other != attacker && other != victim
+                        && !NetTaken(attacker, NetAchievements.Notice.OpportunistKO))
                         AchievementEvents.RaiseOpportunistKO();
                 }
             }
@@ -455,6 +478,7 @@ namespace Yurube.Achievements
         {
             if (gauge == null) return;
             if (!IsHuman(gauge.GetComponent<DarumaCharacter>())) return;
+            if (NetTaken(gauge.GetComponent<DarumaCharacter>(), NetAchievements.Notice.Special)) return;
             AchievementEvents.RaiseSpecial();
         }
 
@@ -474,8 +498,8 @@ namespace Yurube.Achievements
                 if (count == last && types == lastTypes) continue;
                 m_lastStack[p] = count;
                 m_lastTypes[p] = types;
-                if (count > 0) AchievementEvents.RaiseStack(count);
-                if (types > 0) AchievementEvents.RaiseBlockTypesInStack(types);
+                if (count > 0 && !NetTaken(p, NetAchievements.Notice.Stack, count)) AchievementEvents.RaiseStack(count);
+                if (types > 0 && !NetTaken(p, NetAchievements.Notice.BlockTypesInStack, types)) AchievementEvents.RaiseBlockTypesInStack(types);
             }
         }
 

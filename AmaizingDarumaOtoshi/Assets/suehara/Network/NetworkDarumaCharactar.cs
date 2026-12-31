@@ -79,6 +79,8 @@ public class NetworkDarumaCharacter : NetworkBehaviour
     float m_blinkInterval = 0.1f;
     float m_invincibleLeft;     // クライアント: 無敵の残り(届いた値から自分で減らす)
     bool m_blinking;
+    // クライアント: 点滅のいま見えているほうか(点滅していなければいつも true)。積まれている積み木(NetworkTumiki)が合わせる
+    public bool IsBlinkVisible { get; private set; } = true;
 
     // ホスト: 体の見た目の動き
     DarumaMotion m_motion;
@@ -257,6 +259,7 @@ public class NetworkDarumaCharacter : NetworkBehaviour
             {
                 // 終わったら表示を戻す
                 m_blinking = false;
+                IsBlinkVisible = true;
                 m_character.SetInvincible(0.0f);
                 foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled = true;
             }
@@ -266,6 +269,7 @@ public class NetworkDarumaCharacter : NetworkBehaviour
         m_character.SetInvincible(m_invincibleLeft);
         m_blinking = true;
         bool visible = m_invincibleLeft <= 0.0f || Mathf.FloorToInt(m_invincibleLeft / m_blinkInterval) % 2 == 0;
+        IsBlinkVisible = visible;
         foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled = visible;
     }
 

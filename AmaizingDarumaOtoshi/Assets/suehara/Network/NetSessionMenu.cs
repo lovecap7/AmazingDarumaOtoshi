@@ -43,6 +43,17 @@ public class NetSessionMenu : MonoBehaviour
     // メニューを開いているか(開いている間はキャラクターを動かさない)
     public static bool IsOpen { get; private set; }
 
+    // ドメインの再読み込みをしない設定でも、再生のたびに戻す
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        s_mode = MatchSetup.MatchMode.Stock;
+        s_stocks = 3;
+        s_timeIndex = 0;
+        s_teams = false;
+        IsOpen = false;
+    }
+
     // Team: 自分のチーム(チーム戦のとき)。Teams: ルールの個人戦／チーム戦(ホスト)
     enum Item { Start, Ready, Spectate, Character, Team, Stage, Mode, Stocks, Time, Teams, Leave, Close }
 
@@ -72,10 +83,10 @@ public class NetSessionMenu : MonoBehaviour
     int m_openFrame;
     float m_openTime;
 
-    // メニューを開いている間止めているもの(ステージの切り替え・開発用の表示)
-    // OnGUI で描く表示はどの UI よりも上に出てしまうので、開発用のものはメニューを開いている間だけ止める
+    // 開発用のキーと表示(左右キーのステージの切り替え・M キーの積み木の衝突・F2 のカメラ調整・出現位置の番号と生成エリアの床)
+    // OnGUI で描く表示はどの UI よりも上に出てしまうので、メニューを開いている間は止める。試合中などは NetMatch が止める(DevToolsAllowed)
     // (Yurube さんの必殺技のゲージ・カットインも OnGUI だが、止めると必殺技が止まるのでそのまま)
-    static readonly HashSet<string> kHideWhileOpen = new HashSet<string>
+    static readonly HashSet<string> kDevTools = new HashSet<string>
     {
         "StageSwitcher", "TumikiImpactModeToggle", "SpawnPointDebugView", "StageCameraTuner", "CharacterLabUI",
     };
@@ -233,9 +244,12 @@ public class NetSessionMenu : MonoBehaviour
             if (p.InMatch) playing++; else watching++;
         }
         m_infoState.text = net != null ? $"{phase} ・ {playing}人" + (watching > 0 ? $"(観戦 {watching}人)" : "") : "";
+        // 定員で入れなかった人(見るだけ。だれかが抜けたら入れる)
+        bool full = net != null && !host && NetMatchPlayer.Local == null && playing + watching >= net.MaxPlayers;
         m_infoHint.text = net != null && !net.IsStarted
             ? (host
                 ? (net.CanStart ? "N / R3：試合を はじめる　Start：メニュー" : $"{WhyNotStart(net)}　Start：メニュー")
+                : full ? "まんいん：あきを まっています　Start：メニュー"
                 : "ホストが はじめるのを まっています　Start：メニュー")
             : PlayingNow ? "" : "Start：メニュー";
         // 試合中はじゃまにならないように薄くする
@@ -265,31 +279,44 @@ public class NetSessionMenu : MonoBehaviour
         MenuSounds.Decide();
     }
 
+    // シーンにある開発用のキーと表示
+    public static List<MonoBehaviour> FindDevTools()
+    {
+        var tools = new List<MonoBehaviour>();
+        foreach (var b in FindObjectsByType<MonoBehaviour>())
+        {
+            if (kDevTools.Contains(b.GetType().Name)) tools.Add(b);
+        }
+        return tools;
+    }
+
+    public static void StopDevTool(MonoBehaviour b)
+    {
+        b.enabled = false;
+        // 出現位置の輪と柱は、止めただけでは床に残る(また動かすと自分で出し直す)
+        if (b is not Nakagawa.SpawnPointDebugView) return;
+        foreach (Transform t in b.transform)
+        {
+            if (t.name.StartsWith("SpawnPointMarker")) t.gameObject.SetActive(false);
+        }
+    }
+
     // 開発用の表示(OnGUI)とステージの切り替え(左右キー)を止める。止めたものを返す(RestoreDevViews で戻す)
     // ステージの抽選の演出(NetStageLottery)の間も使う
     public static List<MonoBehaviour> HideDevViews()
     {
-        var hidden = new List<MonoBehaviour>();
-        foreach (var b in FindObjectsByType<MonoBehaviour>())
-        {
-            if (b.enabled && kHideWhileOpen.Contains(b.GetType().Name))
-            {
-                b.enabled = false;
-                hidden.Add(b);
-            }
-        }
+        var hidden = FindDevTools();
+        hidden.RemoveAll(b => !b.enabled);
+        foreach (var b in hidden) StopDevTool(b);
         return hidden;
     }
 
     public static void RestoreDevViews(List<MonoBehaviour> hidden)
     {
-        // ステージの切り替えは、試合が終わったら NetMatch が止めているので、そのままにする
-        bool finished = Net != null && Net.Match != null && Net.Match.IsFinished;
-        foreach (var b in hidden)
+        // 止めている間に試合が始まっていたら(抽選の演出の終わりがホストより遅い人)、止めたままにする
+        if (NetMatch.DevToolsAllowed)
         {
-            if (b == null) continue;
-            if (finished && b is Nakagawa.StageSwitcher) continue;
-            b.enabled = true;
+            foreach (var b in hidden) if (b != null) b.enabled = true;
         }
         hidden.Clear();
     }

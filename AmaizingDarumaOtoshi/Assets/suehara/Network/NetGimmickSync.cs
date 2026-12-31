@@ -38,6 +38,10 @@ public class NetGimmickSync : NetworkBehaviour
 
     static Dictionary<string, AudioClip> s_clips;
 
+    // ドメインの再読み込みをしない設定でも、再生のたびに戻す
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() => s_clips = null;
+
     //========================================
     // 準備
     //========================================
@@ -55,6 +59,7 @@ public class NetGimmickSync : NetworkBehaviour
         GimmickNet.SoundSent = SendSound;
         GimmickNet.ShakeSent = SendShake;
         GimmickNet.MessageSent = SendStageMessage;
+        GimmickNet.MessageHidden = SendHideMessage;
     }
 
     public override void OnNetworkDespawn()
@@ -63,6 +68,7 @@ public class NetGimmickSync : NetworkBehaviour
         if (GimmickNet.SoundSent == (Action<AudioClip, float, float>)SendSound) GimmickNet.SoundSent = null;
         if (GimmickNet.ShakeSent == (Action<float, float>)SendShake) GimmickNet.ShakeSent = null;
         if (GimmickNet.MessageSent == (Action<string, Color, float, float>)SendStageMessage) GimmickNet.MessageSent = null;
+        if (GimmickNet.MessageHidden == (Action<string>)SendHideMessage) GimmickNet.MessageHidden = null;
         if (GimmickNet.ViewFilter == (Func<Nakahira.IGimmickAffectable, bool>)ViewFilter) GimmickNet.ViewFilter = null;
         m_snapshots.Clear();
     }
@@ -274,6 +280,14 @@ public class NetGimmickSync : NetworkBehaviour
 
     [Rpc(SendTo.NotServer)]
     void MessageRpc(string text, Color color, float size, float duration) => StageMessageUI.Show(text, color, size, duration);
+
+    void SendHideMessage(string text)
+    {
+        if (IsSpawned) HideMessageRpc(text);
+    }
+
+    [Rpc(SendTo.NotServer)]
+    void HideMessageRpc(string text) => StageMessageUI.HideText(text);
 
     // 音を名前から探す。ギミックの音はプログラムで作るので、GimmickSound・BilliardFx の音を作って名前で引く
     static AudioClip FindClip(string name)

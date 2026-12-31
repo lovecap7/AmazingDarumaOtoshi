@@ -83,6 +83,9 @@ namespace Nakagawa
             public float Punch;
             // 近くに物があるときの濃さ(1 = 通常)
             public float Occlusion = 1.0f;
+            // ネット対戦用(suehara): パネルを作ったときのキャラと色(あとで変わったかを調べる)
+            public CharacterData BuiltCharacter;
+            public Color BuiltColor;
         }
 
         DarumaMatch m_match;
@@ -207,6 +210,16 @@ namespace Nakagawa
                 m_panels.RemoveAt(i);
                 changed = true;
             }
+            // ネット対戦用(suehara): 名前・顔・色はパネルを作るときに決まるので、開始待ちの間にキャラやチームが変わった人のパネルは作り直す
+            // (ローカルでは試合のシーンに入ったあとでキャラも色も変わらないので、ここは通さない)
+            for (int i = 0; m_match.IsNetworked && i < m_panels.Count; i++)
+            {
+                var old = m_panels[i];
+                if (old.BuiltCharacter == old.Player.CharacterData && old.BuiltColor == old.Player.Color) continue;
+                Destroy(old.Root.gameObject);
+                m_panels[i] = CreatePanel(old.Player);
+                changed = true;
+            }
             foreach (var player in players)
             {
                 if (player == null || m_panels.Exists(p => p.Player == player)) continue;
@@ -214,6 +227,9 @@ namespace Nakagawa
                 changed = true;
             }
             if (!changed) return;
+            // ネット対戦用(suehara): 観戦から戻った人・抜けた人のあとに来た人の枠は最後に足されるので、番号の順に並べ直す
+            // (ローカルでは枠を作る順が番号の順なので、ここは通さない)
+            if (m_match.IsNetworked) m_panels.Sort((a, b) => a.Player.Index.CompareTo(b.Player.Index));
 
             float total = m_panels.Count * m_panelSize.x + (m_panels.Count - 1) * m_spacing;
             for (int i = 0; i < m_panels.Count; i++)
@@ -310,7 +326,7 @@ namespace Nakagawa
         // パネル1枚: 左に名札(1P)とキャラ名、右に大きな数(ストックはアイコン)、下に撃墜・積み木の数
         private Panel CreatePanel(MatchPlayer player)
         {
-            var p = new Panel { Player = player };
+            var p = new Panel { Player = player, BuiltCharacter = player.CharacterData, BuiltColor = player.Color };
             p.Root = ToyKit.UIImage($"Panel_{player.Label}", m_canvas, new Color(0.08f, 0.06f, 0.05f, 0.72f));
             p.Background = p.Root.GetComponent<Image>();
             p.Root.gameObject.AddComponent<Outline>().effectColor = player.Color;

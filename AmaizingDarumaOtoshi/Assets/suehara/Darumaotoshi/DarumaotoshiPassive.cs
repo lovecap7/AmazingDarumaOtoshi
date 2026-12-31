@@ -13,9 +13,10 @@ namespace Yurube
     //  ・必殺技(だるま疾走)には関わらない: 必殺技の間の命中と、必殺技で抜いた段の弾の命中は数えない。
     //    2段目では「ハンマーが当たった」知らせを出さないので、必殺技ゲージも溜まらない
     //  ・スタックは頭の上(名札のさらに上)に丸で出す。やられて出直すと 0 に戻る
-    // 動くのはホストだけ(DarumaLevel と同じ。ネット対戦のクライアントでは動かない)
+    // 動くのはホストだけ(DarumaLevel と同じ)。
+    // ネット対戦のクライアントには、スタックの数と2段目を抜いた場所をホストから知らせて、丸と輪だけを出す(2026-12-29)
     [RequireComponent(typeof(DarumaCharacter))]
-    public class DarumaotoshiPassive : MonoBehaviour
+    public class DarumaotoshiPassive : MonoBehaviour, INetSpecial
     {
         [Tooltip("スタックの丸・2段抜きの輪の色")]
         [SerializeField] Color m_color = new Color(0.97f, 0.82f, 0.24f);
@@ -104,8 +105,10 @@ namespace Yurube
         // レベル
         //========================================
 
-        // パッシブが動く状態か(前のパッシブに戻していない・ネット対戦のクライアントではない・脱落していない)
-        bool Working => !DarumaLevel.LegacyPassives && !SpecialNet.IsClient && m_character != null && !m_character.IsEliminated;
+        // スタックの丸を出す状態か(前のパッシブに戻していない・脱落していない。ネット対戦のクライアントでも出す)
+        bool Visible => !DarumaLevel.LegacyPassives && m_character != null && !m_character.IsEliminated;
+        // パッシブが動く状態か(ネット対戦のクライアントでは動かさない)
+        bool Working => Visible && !SpecialNet.IsClient;
         bool UltActive => m_special != null && m_special.IsActive;
 
         // 今のレベル(2段抜きのパッシブを持っていない・試合にいないなら 0)
@@ -203,11 +206,16 @@ namespace Yurube
             }
 
             m_stacks++;
-            if (m_stacks < need) return;
+            if (m_stacks < need)
+            {
+                SendStacks(false);
+                return;
+            }
 
             // たまりきった一撃: すぐあとに、この相手の段をもう1段抜く
             m_stacks = 0;
             m_flashUntil = Time.time + kFlashTime;
+            SendStacks(true);
             ScheduleSecondKnock(victim, dir);
             if (m_log) Debug.Log($"[だるまおとし] Lv{level} 2段抜き発動（{how}で {victim.name} に{need}回目の命中）", this);
         }
@@ -218,8 +226,31 @@ namespace Yurube
             get
             {
                 int threshold = LevelParams.Instance.perkDoubleKnockAlwaysStacked;
-                return threshold > 0 && m_character.Stack != null && m_character.Stack.Count >= threshold;
+                if (threshold <= 0 || m_character.Stack == null) return false;
+                // ネット対戦のクライアントは積み木を持っていないので、ホストから届いた段数で見る(ホスト・ローカルでは -1)
+                int count = m_character.Stack.NetCount >= 0 ? m_character.Stack.NetCount : m_character.Stack.Count;
+                return count >= threshold;
             }
+        }
+
+        //========================================
+        // ネット対戦(2026-12-29): クライアントに丸と輪を出す
+        //========================================
+
+        const int kNetStacks = 0;   // スタックの数が変わった(v = 数, たまりきって光らせるなら 1)
+        const int kNetKnock = 1;    // 2段目を抜いた(v = 場所)
+
+        // ホスト: スタックの数をクライアントへ知らせる(通信していなければ何もしない)
+        void SendStacks(bool flash) => SpecialNet.Send(m_character, this, kNetStacks, new[] { m_stacks, flash ? 1.0f : 0.0f });
+
+        public void NetReceive(int ev, float[] v, TumikiBlock[] blocks)
+        {
+            if (ev == kNetStacks && v.Length >= 2)
+            {
+                m_stacks = Mathf.RoundToInt(v[0]);
+                if (v[1] > 0.5f) m_flashUntil = Time.time + kFlashTime;
+            }
+            else if (ev == kNetKnock && v.Length >= 3) SpawnRing(new Vector3(v[0], v[1], v[2]));
         }
 
         void ScheduleSecondKnock(DarumaCharacter victim, Vector3 dir)
@@ -261,7 +292,9 @@ namespace Yurube
 
             DoubleKnockCount++;
             if (!victim.IsEliminated) victim.StartHitStop(0.06f, 0.1f, 0.15f);
-            SpawnRing(victim.transform.position);
+            Vector3 at = victim.transform.position;
+            SpawnRing(at);
+            SpecialNet.Send(m_character, this, kNetKnock, new[] { at.x, at.y, at.z });   // ネット対戦のクライアントにも同じ輪を出す
             if (m_log) Debug.Log($"[だるまおとし] 2段目を抜いた: {victim.name}（残り {(victim.IsEliminated ? "脱落" : (victim.Stack != null ? victim.Stack.Count : 0) + "段")}）", this);
         }
 
@@ -347,9 +380,11 @@ namespace Yurube
         void OnGUI()
         {
             if (Event.current.type != EventType.Repaint) return;
-            if (!Working || LevelHud.Suppress || !LevelParams.Instance.showLevel) return;
+            if (!Visible || LevelHud.Suppress || !LevelParams.Instance.showLevel) return;
             // OnGUI はどの画面よりも手前に描かれるので、必殺技のカットイン中は出さない(2026-12-23)
             if (IsCutInPlaying()) return;
+            // ネット対戦のメニュー・ステージの抽選の画面の上にも重ならないようにする(ローカルではどちらも false)
+            if (NetSessionMenu.IsOpen || NetStageLottery.IsPlaying) return;
             if (Time.unscaledTime - m_levelUpTime < kLevelUpPopTime) return;
             int need = NeededFor(Level());
             if (need <= 0) return;

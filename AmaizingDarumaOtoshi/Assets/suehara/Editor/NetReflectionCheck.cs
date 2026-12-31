@@ -63,10 +63,11 @@ public static class NetReflectionCheck
         Method(typeof(HammerHitEffect), "OnShotFired", new[] { typeof(HammerHitInfo) });
         Method(typeof(TumikiCatchEffect), "OnPickedUp", new[] { typeof(TumikiPickupInfo) });
         Method(typeof(RallyVfx), "OnHammerHit", new[] { typeof(HammerHitInfo) });
+        Method(typeof(DarumaotoshiDashVfx), "OnHammerHit", new[] { typeof(HammerHitInfo) });
         Method(typeof(KoBurstVfx), "OnEliminated", new[] { typeof(DarumaCharacter) });
         // NetResultFlow
-        foreach (var f in new[] { "done", "leaving", "autoReturnDelay" }) Field(typeof(ResultTowerScreen), f);
-        foreach (var f in new[] { "done", "leaving" }) Field(typeof(ResultScreen), f);
+        foreach (var f in new[] { "done", "leaving", "autoReturnDelay", "hintGroup" }) Field(typeof(ResultTowerScreen), f);
+        foreach (var f in new[] { "done", "leaving", "hintGroup" }) Field(typeof(ResultScreen), f);
 
         if (missing == 0) Debug.Log("[NetReflectionCheck] ネット対戦が読んでいる名前は、すべて見つかりました");
         else Debug.LogError($"[NetReflectionCheck] 見つからない名前が {missing} 個あります(ネット対戦の側を直す)\n{log}");

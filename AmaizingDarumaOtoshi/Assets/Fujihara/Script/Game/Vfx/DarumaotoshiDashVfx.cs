@@ -206,6 +206,14 @@ public class DarumaotoshiDashVfx : MonoBehaviour
             if (mf.sharedMesh == null || rend == null || rend is ParticleSystemRenderer) continue;
             r.parts.Add(new Part { mesh = mf.sharedMesh, t = mf.transform, r = rend });
         }
+        // ネット対戦用(suehara): 参加側の積み木は体の子になっていないので、積んでいる積み木を別に足す（ローカル・ホストでは通らない）
+        if (Yurube.SpecialNet.IsClient)
+            foreach (var b in Yurube.SpecialNet.StackBlocks(r.character))
+                foreach (var mf in b.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    var rend = mf.GetComponent<Renderer>();
+                    if (mf.sharedMesh != null && rend != null) r.parts.Add(new Part { mesh = mf.sharedMesh, t = mf.transform, r = rend });
+                }
     }
 
     void Step(Runner r, bool replace)
@@ -531,7 +539,9 @@ public class DarumaotoshiDashVfx : MonoBehaviour
         foreach (var kv in m_runners)
         {
             var r = kv.Value;
-            if (r.character == null || !ReferenceEquals(info.Owner, r.character) || !r.special.IsDashing) continue;
+            if (r.character == null || !ReferenceEquals(info.Owner, r.character)) continue;
+            // ネット対戦用(suehara): 参加側では、命中の知らせが突進の始まりの知らせと前後することがあるので、必殺技の間なら出す
+            if (!r.special.IsDashing && !(Yurube.SpecialNet.IsClient && r.special.IsActive)) continue;
             var h = new Hit { at = info.Point, color = ColorOf(r.character) };
             h.core = Color.Lerp(h.color, Color.white, 0.6f);
             h.flash = FlatQuad("DarumaotoshiHitFlash", VfxKit.SoftDot, 3f, out h.flashMat);

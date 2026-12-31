@@ -246,6 +246,20 @@ namespace Nakahira
             m_hitThisSwing.Clear();
         }
 
+        // ネット対戦用(suehara): 相殺で止まったハンマーの見た目を出す。restYaw: ホストで止まった角度(SweepYaw) / time: 下がり終わるまでの時間(秒)
+        // クライアントのキャラクターは止めてあって IsClashing が分からないので、時間は自分で数える(FixedUpdate)。ローカルでは呼ばれない
+        float m_clashViewTime;
+        public void PlayClashVisual(float restYaw, float time)
+        {
+            if (!ViewOnly) return;
+            m_restYaw = restYaw;
+            m_action = Action.Clash;
+            m_comboQueued = false;
+            m_snapped = false;
+            m_snapBlock = null;
+            m_clashViewTime = time;
+        }
+
         // 振っている途中なら、振り終わってから切り返す(振り始めから SweepComboWindow 秒まで受け付ける)
         // 振り終わりの位置で待っているなら、すぐに切り返す
         public bool TrySweep()
@@ -318,6 +332,8 @@ namespace Nakahira
             else if (m_action == Action.Clash)
             {
                 if (m_character != null && m_character.IsClashing) return;
+                // ネット対戦用(suehara): クライアントの見た目(PlayClashVisual)。ローカルでは通らない
+                if (ViewOnly && (m_clashViewTime -= Time.fixedDeltaTime) > 0.0f) return;
                 m_action = Action.SweepReturn;
                 m_returnTime = 0.0f;
             }

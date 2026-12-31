@@ -12,7 +12,8 @@ namespace Yurube
     // ステージ端 = その向きで、同じ高さの足場がある一番遠い所。移動・突進は壁・段差・穴があっても止まらず一直線に進む(2026-12-17)
     // 進む先に障害物があるときは、すり抜けずにその上を乗り越えて進む。穴の上は高さを保って飛び越える(2026-12-23。狙いの線も同じ道筋)
     // CPU は端に着いたら一番近い敵の方へ自動で撃つ
-    // 動きと当たり判定はホストだけ(ネット対戦のクライアントはカットインと線だけ)
+    // 動きと当たり判定はホストだけ。ネット対戦のクライアントには、技の区切り(狙い始めた・突進した・終わった)をホストから知らせて、
+    // カットイン・狙いの線・突進の演出(藤原さんの DarumaotoshiDashVfx が状態を読む)を同じように出す(2026-12-29)。体の位置と向きは NetworkTransform で届く
     [RequireComponent(typeof(DarumaCharacter))]
     public class DarumaotoshiSpecial : MonoBehaviour, ISpecialAbility, INetSpecial
     {
@@ -37,7 +38,11 @@ namespace Yurube
 
         enum State { Idle, ToEdge, Aim, Dash }
 
-        const int kNetActivate = 0;
+        // ネット対戦の知らせの番号(ホスト → クライアント)。発動のほかは、そのときの体の位置と残りの効果時間も送る
+        const int kNetActivate = 0;        // 発動した
+        const int kNetAim = 1;             // 端に着いて、狙い始めた
+        const int kNetDash = 2;            // 突進を始めた
+        const int kNetEnd = 3;             // 終わった
         const float kStep = 0.3f;          // 端を探すときの刻み(m)
         const float kMaxDistance = 80.0f;  // 端を探す最大の距離(m)
         const float kStepUp = 0.6f;        // 同じ高さの足場とみなす上の幅(m)
@@ -91,7 +96,11 @@ namespace Yurube
                 Finish();
                 return;
             }
-            if (SpecialNet.IsClient) return;   // クライアントは動かさない(位置はホストから届く)
+            if (SpecialNet.IsClient)
+            {
+                UpdateClient();   // クライアントは体を動かさない(位置はホストから届く)。届いた区切りで見た目だけ進める
+                return;
+            }
 
             float dt = Time.deltaTime;
             switch (m_state)
@@ -181,24 +190,103 @@ namespace Yurube
             return true;
         }
 
-        // カットイン・残像の線(ホストとクライアントで同じ)
-        void Play(float duration)
+        // カットイン・残像の線(ホストとクライアントで同じ)。cutIn: カットインを出すか(クライアントが途中から見始めたときは出さない)
+        void Play(float duration, bool cutIn = true)
         {
             m_endTime = Time.time + duration;
             int blocks = m_character.Stack != null ? m_character.Stack.Count : 0;
-            SpecialCutIn.Show(m_specialName, m_color, null, m_character, null, blocks);
+            if (cutIn) SpecialCutIn.Show(m_specialName, m_color, null, m_character, null, blocks);
             EnsureVisuals();
             if (m_trail != null)
             {
                 m_trail.Clear();
                 m_trail.emitting = true;
             }
-            if (SpecialNet.IsClient) m_state = State.Aim;   // クライアントは効果時間の表示だけ
+            // クライアントも端への移動から始める(ホストは TryActivate がこのあと入れる)
+            if (SpecialNet.IsClient) m_state = State.ToEdge;
         }
+
+        //========================================
+        // ネット対戦(2026-12-29)
+        //========================================
+
+        // ホスト: 技の区切りを、そのときの体の位置・残りの効果時間といっしょにクライアントへ知らせる(通信していなければ何もしない)
+        void SendStep(int ev)
+        {
+            Vector3 p = m_character.transform.position;
+            SpecialNet.Send(m_character, this, ev, new[] { p.x, p.y, p.z, Mathf.Max(0.0f, m_endTime - Time.time) });
+        }
+
+        // クライアント: 届いた区切り。体の位置はなめらかにつなぐぶん少し遅れて映るので、体がその場所に着いてから切り替える
+        // (突進は速く、2フレームずれただけで 3m ほど手前で止まったように見えてしまうため)
+        struct NetStep
+        {
+            public int ev;
+            public Vector3 pos;
+            public float time;      // 届いた時刻(実時間)
+        }
+        const float kNetReach = 0.8f;      // ここまで近づいたら着いたとみなす(m)
+        const float kNetStepWait = 0.2f;   // 着いたと分からなくても、届いてからこれだけたったら切り替える(秒)
+        const float kNetEndGrace = 3.0f;   // 効果時間がこれだけ過ぎても終わりが届かなければ、自分で終わらせる(秒)
+        readonly Queue<NetStep> m_netSteps = new Queue<NetStep>();
+        float m_netStepDist = float.MaxValue;   // 先頭の区切りの場所までの、前のフレームの距離
 
         public void NetReceive(int ev, float[] v, TumikiBlock[] blocks)
         {
-            if (ev == kNetActivate && v.Length >= 1 && m_state == State.Idle) Play(v[0]);
+            if (ev == kNetActivate)
+            {
+                if (v.Length < 1) return;
+                if (m_state != State.Idle) Finish();   // 前の技の終わりを待っている途中でも、新しい発動を優先する
+                Play(v[0]);
+                return;
+            }
+            if (v.Length < 4) return;
+            if (ev != kNetEnd)
+            {
+                // 残り時間は区切りごとにホストに合わせ直す。カットインで時間が止まる長さは端末ごとに違うことがあり
+                // (最初の1回だけ重いなど)、自分で数えるだけだと、ホストではまだ続いているのに終わったことにしてしまう
+                if (m_state != State.Idle) m_endTime = Time.time + v[3];
+                else Play(v[3], false);   // 発動を知らない(途中から見始めた人など): カットインなしで、ここから出す
+            }
+            else if (m_state == State.Idle) return;
+            m_netSteps.Enqueue(new NetStep { ev = ev, pos = new Vector3(v[0], v[1], v[2]), time = Time.unscaledTime });
+        }
+
+        void UpdateClient()
+        {
+            // 1フレームに1つずつ進める(端に着いてすぐ次の突進をしたときも、着いた・飛び出したの両方の演出が出るように)
+            if (m_netSteps.Count > 0)
+            {
+                NetStep step = m_netSteps.Peek();
+                // 突進は端にいるときに始まるので待たない。ほかは体がその場所に着くのを待つ
+                if (step.ev == kNetDash || Reached(step))
+                {
+                    m_netSteps.Dequeue();
+                    m_netStepDist = float.MaxValue;
+                    if (step.ev == kNetAim) BeginAim();
+                    else if (step.ev == kNetDash) EnterDash();
+                    else if (step.ev == kNetEnd) Finish();
+                    if (m_state == State.Idle) return;
+                }
+            }
+            if (Time.time >= m_endTime + kNetEndGrace)
+            {
+                Finish();
+                return;
+            }
+            // 狙いの線: ホストが体を狙いの向きへ向けているので、届いた向きから同じ道筋を調べて引く
+            if (m_state == State.Aim) ShowAim(m_character.transform.position, m_character.transform.forward);
+        }
+
+        // 体がその区切りの場所に着いたか(近づいていたのに離れ始めたら、着いて通り過ぎたとみなす)
+        bool Reached(NetStep step)
+        {
+            Vector3 d = m_character.transform.position - step.pos;
+            d.y = 0.0f;
+            float dist = d.magnitude;
+            bool passed = dist > m_netStepDist + 0.05f;
+            m_netStepDist = dist;
+            return dist <= kNetReach || passed || Time.unscaledTime - step.time >= kNetStepWait;
         }
 
         //========================================
@@ -214,6 +302,17 @@ namespace Yurube
             m_aimTime = 0.0f;
             m_hitThisDash.Clear();
             if (m_aimLine != null) m_aimLine.enabled = true;
+            SendStep(kNetAim);
+        }
+
+        // start から dir への道筋を調べて m_aimPath に入れ、狙いの線を引く。戻り値: 道筋の長さ(kMinDash より短ければ撃てない)
+        float ShowAim(Vector3 start, Vector3 dir)
+        {
+            TraceToEdge(start, dir, m_aimPath);
+            float length = PathLength(m_aimPath);
+            if (length >= kMinDash) OverObstacles(m_aimPath);
+            DrawAim(m_aimPath, length >= kMinDash);
+            return length;
         }
 
         void UpdateAim(float dt)
@@ -224,7 +323,6 @@ namespace Yurube
                 Finish();
                 return;
             }
-            if (SpecialNet.IsClient) return;
 
             bool cpu = IsCpu();
             Vector3 dir = m_inward;
@@ -250,10 +348,7 @@ namespace Yurube
             }
 
             Vector3 start = m_character.transform.position;
-            TraceToEdge(start, dir, m_aimPath);
-            float length = PathLength(m_aimPath);
-            if (length >= kMinDash) OverObstacles(m_aimPath);
-            DrawAim(m_aimPath, length >= kMinDash);
+            float length = ShowAim(start, dir);
             FaceTo(dir);
 
             if (!fire) return;
@@ -302,11 +397,18 @@ namespace Yurube
             m_dashDir = dir;
             m_dashCount++;
             m_hitThisDash.Clear();
-            m_state = State.Dash;
-            if (m_aimLine != null) m_aimLine.enabled = false;
+            EnterDash();
             // 端から端までの時間より効果時間が短くても、走り切るまで無敵を延ばす
             float travel = PathLength(m_path) / Mathf.Max(1.0f, m_dashSpeed);
             m_character.SetInvincible(Mathf.Max(m_endTime - Time.time, travel) + 1.0f);
+            SendStep(kNetDash);
+        }
+
+        // 突進中の状態にする(ホストとクライアントで同じ)
+        void EnterDash()
+        {
+            m_state = State.Dash;
+            if (m_aimLine != null) m_aimLine.enabled = false;
         }
 
         // 道筋に沿って distance だけ進む。端に着いたら true。hit: 通った線上の敵に当てるか
@@ -413,20 +515,24 @@ namespace Yurube
         // 終わり
         //========================================
 
-        void Finish()
+        // notify: ネット対戦のクライアントに終わりを知らせるか(部品が消えるときは知らせない)
+        void Finish(bool notify = true)
         {
             bool wasActive = m_state != State.Idle;
             m_state = State.Idle;
+            m_netSteps.Clear();
+            m_netStepDist = float.MaxValue;
             if (m_aimLine != null) m_aimLine.enabled = false;
             if (m_trail != null) m_trail.emitting = false;
             if (!wasActive || m_character == null || SpecialNet.IsClient) return;
+            if (notify) SendStep(kNetEnd);
             m_character.SetSuspended(false);
             if (m_character.Rigidbody != null && !m_character.Rigidbody.isKinematic) m_character.Rigidbody.linearVelocity = Vector3.zero;
             m_character.SetInvincible(0.5f);
             if (m_logSpecial) Debug.Log($"[だるまおとし] 必殺技おわり (突進 {m_dashCount}回)", this);
         }
 
-        void OnDisable() => Finish();
+        void OnDisable() => Finish(false);
 
         //========================================
         // ステージ端を探す

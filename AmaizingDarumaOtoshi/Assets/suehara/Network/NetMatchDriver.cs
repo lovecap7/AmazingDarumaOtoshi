@@ -1,3 +1,4 @@
+using Nakahira;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -17,5 +18,13 @@ public class NetMatchDriver : MonoBehaviour, INetMatchDriver
             return;
         }
         no.Spawn(true);
+    }
+
+    // 魂の出る所は、やられたキャラクターから決める(GhostAppearEffect.Play と同じ)。クライアントにはもう居ないことがあるので、位置で送る
+    public void OnGhostAppearing(DarumaGhost ghost, DarumaCharacter from)
+    {
+        if (!IsServer || ghost == null || from == null || !ghost.TryGetComponent<NetworkDarumaGhost>(out var net)) return;
+        float height = ghost.AppearParams != null ? ghost.AppearParams.StartHeight : 0.0f;
+        net.SendAppear(from.EliminationCause == EliminationCause.Fall ? from.EliminationPosition : from.transform.position + Vector3.up * height);
     }
 }

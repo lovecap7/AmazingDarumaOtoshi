@@ -101,16 +101,26 @@ public class NetEffects : NetworkBehaviour
     {
         if (!IsSpawned || !TryRef(info.A, out var a)) return;
         bool hasB = TryRef(info.B, out var b);
-        ClashRpc(a, b, hasB, info.Point);
+        ClashRpc(a, b, hasB, info.Point, ClashPose(info.A), ClashPose(info.B));
     }
 
-    // クライアント: DarumaHammer.Clash と同じエフェクト(A のハンマーの ClashEffectPrefab を、A から B への向きで出す)
+    // ホスト: 相殺で止まったハンマーの角度(x)と、下がり終わるまでの時間(y。奈落の上などで下がらなければ 0)
+    static Vector2 ClashPose(DarumaCharacter c)
+    {
+        var hammer = c != null ? c.Hammer : null;
+        if (hammer == null || hammer.Params == null) return Vector2.zero;
+        return new Vector2(hammer.SweepYaw, c.IsClashing ? hammer.Params.ClashHitStop + hammer.Params.ClashKnockbackTime : 0.0f);
+    }
+
+    // クライアント: DarumaHammer.Clash と同じエフェクト(A のハンマーの ClashEffectPrefab を、A から B への向きで出す)と、かち合った角度で止まるハンマー
     [Rpc(SendTo.NotServer)]
-    void ClashRpc(NetworkObjectReference aRef, NetworkObjectReference bRef, bool hasB, Vector3 point)
+    void ClashRpc(NetworkObjectReference aRef, NetworkObjectReference bRef, bool hasB, Vector3 point, Vector2 poseA, Vector2 poseB)
     {
         var a = Resolve(aRef, true, typeof(DarumaCharacter)) as DarumaCharacter;
         var b = Resolve(bRef, hasB, typeof(DarumaCharacter)) as DarumaCharacter;
         var hammer = a != null ? a.Hammer : null;
+        if (hammer != null) hammer.PlayClashVisual(poseA.x, poseA.y);
+        if (b != null && b.Hammer != null) b.Hammer.PlayClashVisual(poseB.x, poseB.y);
         GameObject prefab = hammer != null && hammer.Params != null ? hammer.Params.ClashEffectPrefab : null;
         if (prefab == null && b != null && b.Hammer != null && b.Hammer.Params != null) prefab = b.Hammer.Params.ClashEffectPrefab;
         if (prefab == null) return;
@@ -237,6 +247,8 @@ public class NetEffects : NetworkBehaviour
         Invoke<HammerHitEffect>("OnHammerHit", info);
         // 打ち返しの衝撃波・画面の色(藤原さんの RallyVfx。2026-11-26)
         Invoke<RallyVfx>("OnHammerHit", info);
+        // だるまおとしの突進が当たったときの閃光(藤原さんの DarumaotoshiDashVfx。突進の命中もハンマーの命中と同じ知らせで来る。2026-12-17)
+        Invoke<DarumaotoshiDashVfx>("OnHammerHit", info);
     }
 
     [Rpc(SendTo.NotServer)]

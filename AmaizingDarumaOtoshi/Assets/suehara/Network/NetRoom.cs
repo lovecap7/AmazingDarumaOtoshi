@@ -31,6 +31,10 @@ public class NetRoom : MonoBehaviour
     // さんか: へやばんごうで見つけてつないだへやの番号(IP アドレスでつないだときは 0)
     public static int JoinedRoom { get; set; }
 
+    // ドメインの再読み込みをしない設定でも、再生のたびに戻す
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() => JoinedRoom = 0;
+
     UdpClient m_udp;
     int m_room;
     ushort m_gamePort;

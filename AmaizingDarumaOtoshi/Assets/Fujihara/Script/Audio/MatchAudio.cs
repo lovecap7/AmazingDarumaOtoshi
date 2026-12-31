@@ -128,6 +128,17 @@ public class MatchAudio : MonoBehaviour
         m_bgm.Play();
     }
 
+    // ネット対戦用(suehara): 試合の途中で入ってきた人の画面で、BGM を鳴らし始める（開始の笛は鳴らさない）。ローカルでは呼ばれない
+    public void StartBgmMidMatch()
+    {
+        if (!enabled || m_finished || m_bgm == null || m_bgm.isPlaying) return;
+        foreach (var p in m_match.Players) AddWatch(p);
+        m_bgm.clip = m_sounds.Bgm;
+        m_bgmFade = 1f;
+        ApplyBgmVolume();
+        m_bgm.Play();
+    }
+
     void AddWatch(MatchPlayer p)
     {
         if (p == null || m_watches.Exists(w => w.player == p)) return;

@@ -72,6 +72,19 @@ namespace Nakagawa
             ApplyParticleSettings();
         }
 
+        // ネット対戦用(suehara): 有効になったとき、ホストと共有する時刻の位置にすぐ合わせる(試合が始まるときの出し直し・ステージの切り替え・途中参加)。
+        // 合わせないと、カウントダウンが終わった瞬間に位置が飛ぶ。ローカルでは何もしない
+        private void OnEnable()
+        {
+            float length = Vector3.Distance(m_a, m_b);
+            if (length < 0.001f || m_moveSpeed <= 0.0f || !GimmickClock.TryGetSharedTime(out _)) return;
+            float travel = length / m_moveSpeed;
+            m_time = GimmickClock.StartTime(0.0f, (travel + m_waitTime) * 2.0f);
+            Vector3 position = Vector3.Lerp(m_a, m_b, PositionAt(m_time, travel));
+            m_rb.position = position;
+            transform.position = position;
+        }
+
         private void OnValidate()
         {
             m_windLength = Mathf.Max(0.1f, m_windLength);

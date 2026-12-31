@@ -49,6 +49,15 @@ public class NetConnectScreen : MonoBehaviour
     // 次にこの画面を開いたときに出すお知らせ(試合のシーンで切断したときなど)
     public static string Message { get; set; }
 
+    // ドメインの再読み込みをしない設定でも、再生のたびに戻す
+    // (前の再生でこの画面を通っていると、NetStages を直接再生したときにこの画面へ移ってしまうため)
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics()
+    {
+        SceneName = null;
+        Message = null;
+    }
+
     static readonly Color[] kPlayerColors =
     {
         new Color(0.93f, 0.27f, 0.25f),   // 1P 赤

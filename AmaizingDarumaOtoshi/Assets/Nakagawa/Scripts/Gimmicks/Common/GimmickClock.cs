@@ -27,6 +27,11 @@ namespace Nakagawa
             }
         }
 
+        // ネット対戦用(suehara): 共有の時刻の始まり(ServerTime の秒。NetMatch が入れる。ローカルでは使わない)
+        // カウントダウンが終わる時刻を入れて、ローカルの試合と同じように、いつも最初の状態から動き始めるようにする。
+        // 撃墜のスローの間は後ろへずれていくので、壁なども一緒に遅くなる。開始待ちの間は 0(つないでからの時刻のまま動かす)
+        public static double NetStartTime { get; set; }
+
         // ギミックを止めておくか(セレクトから始めた試合の、開始のカウントダウン中)
         // 止めている間、ギミックは動かず・押し出さず・発射しない(時間も進めない)。止める条件はここだけで決める
         public static bool IsHeld
@@ -34,6 +39,9 @@ namespace Nakagawa
             get
             {
                 var match = Nakahira.DarumaMatch.Current;
+                // ネット対戦用(suehara): ネット対戦の試合(IsConfigured は false)でも、カウントダウン中は止める。
+                // 試合が終わったあとは時間(Time.timeScale)ごと止まるが、共有の時刻は進み続けるので、クライアントではここでも止める
+                if (match != null && match.IsNetworked) return match.IsCountingDown || (match.IsNetClient && match.IsFinished);
                 return match != null && match.IsConfigured && match.IsCountingDown;
             }
         }
@@ -44,7 +52,7 @@ namespace Nakagawa
             var nm = NetworkManager.Singleton;
             if (nm != null && (nm.IsServer || nm.IsConnectedClient))
             {
-                time = nm.ServerTime.Time;
+                time = Math.Max(0.0, nm.ServerTime.Time - NetStartTime);
                 return true;
             }
             time = 0.0;

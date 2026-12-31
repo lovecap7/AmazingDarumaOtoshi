@@ -185,6 +185,7 @@ namespace Nakagawa
             m_desired.Clear();
             CollectCharacters();
             if (m_includeHarmfulBlocks) CollectBlocks();
+            if (m_match.IsNetClient) CollectNetBlocks();   // ネット対戦用(suehara)
             CollectTargets();
 
             // 付ける・色を変える(他の処理でマテリアルが差し替えられていたら付け直す)
@@ -234,6 +235,26 @@ namespace Nakagawa
                 if (b == null || b.CurrentState != TumikiBlock.State.Flying || !b.IsHarmful) continue;
                 Applied a = new Applied { color = ColorForIndex(OwnerIndexOf(b)), width = m_blockWidth };
                 AddRenderers(b.transform, a, null);
+            }
+        }
+
+        // ネット対戦用(suehara): クライアントの積み木は TumikiBlock を止めてあって TumikiBlock.All に入らず、積まれていても体の子にならないので、
+        // ホストから届いた状態(NetworkTumiki)を見て、ローカルと同じ輪郭を付ける
+        private void CollectNetBlocks()
+        {
+            foreach (var b in NetworkTumiki.ClientBlocks)
+            {
+                if (b == null || !b.TryGetComponent<NetworkTumiki>(out var net)) continue;
+                if (net.IsStacked)
+                {
+                    var p = net.OwnerPlayer;
+                    if (!m_includeStackedBlocks || p == null || p.Character == null) continue;
+                    AddRenderers(b.transform, new Applied { color = ColorForIndex(p.Index), width = m_characterWidth, silhouette = m_characterSilhouetteOnly }, null);
+                }
+                else if (m_includeHarmfulBlocks && net.IsFlying && net.IsHarmful)
+                {
+                    AddRenderers(b.transform, new Applied { color = ColorForIndex(net.ShooterIndex), width = m_blockWidth }, null);
+                }
             }
         }
 
