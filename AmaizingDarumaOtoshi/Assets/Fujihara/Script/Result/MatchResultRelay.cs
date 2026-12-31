@@ -97,6 +97,7 @@ public static class ResultData
         IsTeamBattle = result.IsTeamBattle;
         WinnerTeam = result.WinnerTeam;
         Ranking.Clear();
+        ResultStage.Capture();   // 使ったステージの見た目を、リザルト画面の背景用に写しておく
         IsDraw = result.IsDraw;
         TimeUp = result.Reason == DarumaMatch.FinishReason.TimeUp;
         Mode = mode;

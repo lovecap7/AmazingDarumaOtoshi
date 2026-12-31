@@ -23,8 +23,17 @@ namespace Yurube
 
         public static bool WasPressed(DarumaCharacter character)
         {
-            return WasPressedInternal(character, ignorePause: false);
+            // 割り込み防止(Fujihara): だれかのカットイン中は撃てない。先に入力を読んで捨てるので、
+            // カットイン中に押したボタンが、終わったあとに遅れて効くこともない(ネット対戦は押した記録が残るため)
+            return WasPressedInternal(character, ignorePause: false) && !IsAnyCutInPlaying;
         }
+
+        // 割り込み防止(Fujihara): どれかのキャラの必殺技カットインが出ているか
+        // (差し替えたイナイレ風のカットインも、それぞれの IsPlaying に入っている)
+        public static bool IsAnyCutInPlaying =>
+            SpecialCutIn.IsPlaying || IwadaruCutIn.IsPlaying || HebidaruCutIn.IsPlaying
+            || DaruKingCutIn.IsPlaying || AodaruCutIn.IsPlaying || MidaruCutIn.IsPlaying
+            || KidaruCutIn.IsPlaying;
 
         // ストーリー用(Yurube): チュートリアルでゲームを止めている間（timeScale = 0）でも Y / L 入力を受ける
         public static bool WasPressedIgnoringPause(DarumaCharacter character)
@@ -112,7 +121,8 @@ namespace Yurube
         // 詠唱完了用。移動スティック／移動キーは除外し、行動ボタンだけを見る。
         public static bool WasAnyActionPressed(DarumaCharacter character)
         {
-            return WasAnyActionPressedInternal(character, exceptDash: false);
+            // 割り込み防止(Fujihara): 詠唱中のだるきんぐが、ほかの人のカットイン中に確定できないようにする
+            return WasAnyActionPressedInternal(character, exceptDash: false) && !IsAnyCutInPlaying;
         }
 
         // みだるの分身三角形用(suehara): ダッシュ(ゲームパッド R / キーボード左Shift)と Start(ポーズ)以外の行動ボタン

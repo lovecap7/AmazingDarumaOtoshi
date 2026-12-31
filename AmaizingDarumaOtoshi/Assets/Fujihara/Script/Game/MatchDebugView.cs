@@ -26,6 +26,10 @@ public class MatchDebugView : MonoBehaviour
     CanvasGroup m_finishGroup;
     GameObject m_finish;
     TextMeshProUGUI m_finishText, m_timerText;
+    Image m_timerPlate;
+    CanvasGroup m_hintGroup;
+    float m_hintTime;
+    const float HintShowTime = 8f;   // 「Select：…」の案内を出しておく時間（秒）
     TMP_FontAsset m_font;
     Material m_letterMat, m_popMat;
 
@@ -60,9 +64,12 @@ public class MatchDebugView : MonoBehaviour
         {
             int sec = Mathf.CeilToInt(m_director.TimeLeft);
             m_timerText.text = $"{sec / 60}:{sec % 60:00}";
-            m_timerText.color = sec <= 10 ? ToyKit.Palette[0] : Color.white;
+            m_timerPlate.color = sec <= 10 ? new Color(0.8f, 0.1f, 0.08f, 0.95f) : new Color(0.07f, 0.06f, 0.08f, 0.88f);   // 残り10秒は板を赤くする
             m_timerText.rectTransform.localScale = Vector3.one * (sec <= 10 && !m_director.IsFinished ? 1f + 0.12f * Mathf.Pow(1f - (m_director.TimeLeft % 1f), 4f) : 1f);
         }
+        // 操作の案内は始めだけ出して、試合の邪魔にならないように消す
+        m_hintTime += Time.unscaledDeltaTime;
+        m_hintGroup.alpha = Mathf.Clamp01(HintShowTime - m_hintTime);
         if (m_director.IsFinished) m_finishGroup.alpha = Mathf.MoveTowards(m_finishGroup.alpha, 1f, Time.unscaledDeltaTime * 3f);
     }
 
@@ -144,13 +151,24 @@ public class MatchDebugView : MonoBehaviour
             "Select：キャラクターセレクトに戻る", 24f, Color.white);
         hint.fontSharedMaterial = m_letterMat;
         ToyKit.Anchor(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(1800f, 40f));
+        // プレイヤーカードは下のふちまで使うので、案内は右上に出す
+        if (MatchSettings.Instance != null && MatchSettings.Instance.useHudCards)
+        {
+            ToyKit.Anchor(hint.rectTransform, new Vector2(1f, 1f), new Vector2(-330f, -34f), new Vector2(600f, 40f));
+            hint.alignment = TextAlignmentOptions.Right;
+        }
         // ストーリー用(Yurube): ストーリー中はセレクトに戻れないので、案内を出さない
+        m_hintGroup = hint.gameObject.AddComponent<CanvasGroup>();
         hint.gameObject.SetActive(!Yurube.Story.StorySession.IsRunning);
 
-        m_timerText = ToyKit.UIText("Timer", m_canvas, m_font, "", 72f, Color.white);
+        // 残り時間：ステージの色にまぎれないように、暗い板の上に出す
+        var plate = ToyKit.UIRounded("TimerPlate", m_canvas, Color.black, 22f);
+        ToyKit.Anchor(plate, new Vector2(0.5f, 1f), new Vector2(0f, -58f), new Vector2(230f, 84f));
+        m_timerPlate = plate.GetComponent<Image>();
+        plate.gameObject.SetActive(m_director.HasTimeLimit);
+        m_timerText = ToyKit.UIText("Timer", plate, m_font, "", 68f, Color.white);
         m_timerText.fontSharedMaterial = m_popMat;
-        ToyKit.Anchor(m_timerText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -60f), new Vector2(400f, 100f));
-        m_timerText.gameObject.SetActive(m_director.HasTimeLimit);
+        ToyKit.Stretch(m_timerText.rectTransform);
 
         var finish = ToyKit.UIImage("Finish", m_canvas, new Color(0f, 0f, 0f, 0.45f));
         ToyKit.Stretch(finish);

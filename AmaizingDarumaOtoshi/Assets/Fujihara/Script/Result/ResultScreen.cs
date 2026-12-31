@@ -124,6 +124,7 @@ public class ResultScreen : MonoBehaviour
         DarumaMatch.AutoReturnToSelect = true;
 
         if (font == null) font = PresentationSettings.DefaultFont;
+        ResultStage.Discard();   // この画面では試合のステージを背景に使わない
         LoadResult();
         BuildStage();
         BuildPodiums();
