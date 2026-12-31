@@ -13,7 +13,7 @@ namespace Yurube
         public const int MaxLevel = 5;
 
         [Header("レベルアップに必要な、積んだ数の合計（Lv2・Lv3・Lv4・Lv5）")]
-        public int[] stackedToLevel = { 3, 6, 10, 15 };
+        public int[] stackedToLevel = { 6, 12, 20, 30 };   // 前のレベルから +6・+6・+8・+10（2026-12-31 suehara）
 
         [Header("全員共通（1レベル上がるごとに足す割合。0.05 なら +5%）")]
         [Tooltip("攻撃速度（ハンマーの薙ぎ払い・股抜きショットの振りが速くなる）")]

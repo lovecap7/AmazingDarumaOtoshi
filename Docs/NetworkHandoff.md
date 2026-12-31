@@ -111,7 +111,7 @@
 | 撃墜の演出 | `NetEliminationSync`: 寄る・スローは試合が決まる撃墜だけ（EliminationCinematic の「最後の1人だけ」。ホストで決めて送る）。藤原さんの KoBurstVfx（ヒットストップ・やられた場所を画面に残す・爆発/稲妻/衝撃波/吹っ飛び）と即死の大爆発（KillExplosionVfx）もクライアントで出す。やられたキャラに `DarumaCharacter.NetSetElimination` で原因・向き・位置を入れてから渡す。スローを出すときは撃墜のヒットストップはかけない。打ち返しの RallyVfx は `NetEffects` から渡す |
 | 必殺技の部品 | 疾風連撃の斬撃（AodaruSpecial の kNetSlash）・震脚／烈震跳撃の輪（KidaruQuake）・落石の岩（IwaRockfall。番号で置く・沈む・砕ける）・マシンガンの弾（MidaruBullet）をクライアントにも出す（見た目だけ）。キャラの部品ではないものは `SpecialNet.SendKey` で送り、`SpecialNet.Register` で名前ごとに登録した係が受け取る。藤原さんの演出（KidaruQuakeVfx・IwadaruMeteorVfx・AodaruPlasmaVfx・MidaruTriangleVfx）はこれらを探して重ねるので、クライアントでもそのまま出る |
 | 分身三角形（ちえだる） | ダッシュ以外のボタンで発動（`SpecialNet.NetAnyActionExceptDashPressed`。ネット対戦でも R では発動しない）。2026-12-31: 頂点が本人・分身の位置の 1.5倍先まで伸びる（上限24m）。発動でスタミナ全回復（ホストで回復し、残りは今までどおり届く） |
-| 必殺技の強化版（`UltBoost`） | 2026-12-31: 積み木10段に加えて、レベル最大が条件。クライアントは届いた段数とレベルで虹色を出す |
+| 必殺技の強化版（`UltBoost`） | 2026-12-31: 積み木10段に加えて、レベル最大が条件。強化版があるのは紅蓮乱舞（あつだる）と疾風連撃（だるクール。斬撃の大きさ2倍・速さ1.5倍・飛距離無限・壁や障害物をすり抜ける。`kNetSlash` の6つ目の値で強化版かを送る）。クライアントは届いた段数とレベルで虹色を出す |
 | チーム戦の色 | 色の決め方（DarumaMatch.ColorFor・GameModelSettings.BandColorOf・リザルトの頭）が `MatchSetup.Rules.teams` を読むので、ネット対戦の間はネットのルールを入れる（`NetMatch.ApplyRules`。切断したら `NetSceneFlow` が `NetMatch.RestoreLocalRules` でつなぐ前の値に戻す）。開始待ちの間にチーム・チーム戦を変えたら、色を変えて体を出し直す（頭のモデル・鉢巻の色は体を出すときに決まるため） |
 | 木の積み木・頭のモデル | クライアントの積み木は TumikiBlock を止めていて TumikiBlock.All に入らないので、`GameModelSwapper.NetBlocks` で渡して木のモデルにする。木を染める色の持ち主（何P）は `NetworkTumiki` が配る（`GameModelSwapper.NetOwnerOf`）。頭は、ネット対戦の試合ではプレイヤーにつながってから付ける（名前から探して木の色で先に付けない）。割れた破片の色もホストと同じ色を送る |
 | キャラ・ステージを選ぶ画面 | 顔写真をプレイヤーの色のモデルに（キャラクターセレクトと同じ）。8人になったので、行ではなく列を増やす |

@@ -43,6 +43,11 @@ namespace Yurube
         [SerializeField] float m_slashHeight = 0.6f;
         [Tooltip("斬撃の厚み(進む向き。m)。厚いほどジャンプでよけにくい")]
         [SerializeField] float m_slashDepth = 0.4f;
+        [Header("疾風連撃の強化版(suehara 2026-12-31)。積み木10段・レベル最大で発動したとき(UltBoost)")]
+        [Tooltip("斬撃の大きさ(横幅・高さ・厚み)の倍率")]
+        [SerializeField] float m_boostSlashScale = 2.0f;
+        [Tooltip("斬撃の進む速さの倍率")]
+        [SerializeField] float m_boostSlashSpeedRatio = 1.5f;
         [SerializeField] Color m_galeCutInColor = new Color(0.35f, 0.75f, 1.0f);
 
         DarumaCharacter m_character;
@@ -52,6 +57,8 @@ namespace Yurube
         float m_galeUntil = -1.0f;
         // 最後に斬撃を出した振りの番号(DarumaHammer.SweepCount。切り返しで続けて振っても1振りに1本)
         int m_slashedSweep = -1;
+        // 今の疾風連撃が強化版か(発動した瞬間に決まる)
+        bool m_galeBoosted;
 
         public bool IsActive => m_arms != null || m_galeUntil >= 0.0f;
         // CPU 用(suehara): 疾風連撃を使うか / 斬撃が届く距離
@@ -144,12 +151,14 @@ namespace Yurube
             if (m_character == null || !m_character.CanBeAffected) return false;
             if (m_galeUntil >= 0.0f) return false;   // 発動中は重ねられない
 
+            // 積み木を10段積んでいて、レベルが最大なら強化版(suehara 2026-12-31)
+            m_galeBoosted = UltBoost.IsBoosted(m_character);
             m_gauge.Consume();
-            // ネット対戦用(suehara): クライアントにも発動を知らせる(斬撃の当たり判定はホストだけ)
+            // ネット対戦用(suehara): クライアントにも発動を知らせる(斬撃の当たり判定はホストだけ。強化版かは斬撃ごとに kNetSlash で送る)
             SpecialNet.Send(m_character, this, kNetGale, new[] { 0.0f });
             PlayGale();
 
-            if (m_logSpecial) Debug.Log($"[あおだる] 必殺技『{m_galeName}』発動", this);
+            if (m_logSpecial) Debug.Log($"[あおだる] 必殺技『{m_galeName}』発動{(m_galeBoosted ? "（強化版）" : "")}", this);
             return true;
         }
 
@@ -184,9 +193,17 @@ namespace Yurube
             if (dir.sqrMagnitude < 0.0001f) return;
             dir.Normalize();
             Vector3 from = m_character.transform.position + dir * (DarumaCharacter.kBodyRadius + 0.3f);
-            AodaruGaleSlash.Spawn(m_character, from, dir, m_slashSpeed, m_slashRange, m_slashWidth, m_slashHeight, m_slashDepth);
+            SpawnSlash(from, dir, m_galeBoosted);
             // ネット対戦用(suehara 2026-12-12): クライアントにも同じ斬撃の見た目を飛ばす(当たり判定はホストだけ)
-            SpecialNet.Send(m_character, this, kNetSlash, new[] { from.x, from.y, from.z, dir.x, dir.z });
+            SpecialNet.Send(m_character, this, kNetSlash, new[] { from.x, from.y, from.z, dir.x, dir.z, m_galeBoosted ? 1.0f : 0.0f });
+        }
+
+        // 斬撃を1本飛ばす(ホストとクライアントで同じ)。強化版は大きく・速く、壁や障害物をすり抜けてどこまでも飛ぶ
+        void SpawnSlash(Vector3 from, Vector3 dir, bool boosted)
+        {
+            float scale = boosted ? m_boostSlashScale : 1.0f;
+            float speed = m_slashSpeed * (boosted ? m_boostSlashSpeedRatio : 1.0f);
+            AodaruGaleSlash.Spawn(m_character, from, dir, speed, m_slashRange, m_slashWidth * scale, m_slashHeight * scale, m_slashDepth * scale, boosted);
         }
 
         //========================================
@@ -208,8 +225,7 @@ namespace Yurube
             {
                 // 見た目だけ(AodaruGaleSlash はクライアントでは当てない)
                 if (v.Length >= 5)
-                    AodaruGaleSlash.Spawn(m_character, new Vector3(v[0], v[1], v[2]), new Vector3(v[3], 0.0f, v[4]),
-                        m_slashSpeed, m_slashRange, m_slashWidth, m_slashHeight, m_slashDepth);
+                    SpawnSlash(new Vector3(v[0], v[1], v[2]), new Vector3(v[3], 0.0f, v[4]), v.Length >= 6 && v[5] > 0.5f);
                 return;
             }
             if (ev != kNetActivate || v.Length < 1 || m_arms != null) return;

@@ -160,17 +160,12 @@ namespace Yurube.Lab
             var slashes = FindObjectsByType<AodaruGaleSlash>(FindObjectsInactive.Exclude);
             if (slashes.Length == 0) return;
 
-            var character = m_lab.Character;
-            var special = character != null ? character.GetComponent<AodaruSpecial>() : null;
-            float width = special != null ? special.SlashWidth : 2.4f;
-            float height = special != null ? special.SlashHeight : 0.6f;
-            float depth = special != null ? special.SlashDepth : 0.4f;
-
             foreach (var slash in slashes)
             {
                 if (slash == null) continue;
-                Vector3 center = slash.transform.position + Vector3.up * (height * 0.5f);
-                PlaceBox(center, slash.transform.rotation, new Vector3(width, height, depth));
+                // 大きさは斬撃ごとに読む(強化版は大きい。suehara 2026-12-31)
+                Vector3 center = slash.transform.position + Vector3.up * (slash.Height * 0.5f);
+                PlaceBox(center, slash.transform.rotation, new Vector3(slash.Width, slash.Height, slash.Depth));
             }
         }
 

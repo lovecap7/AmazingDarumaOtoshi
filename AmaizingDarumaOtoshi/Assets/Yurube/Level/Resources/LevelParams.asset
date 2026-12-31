@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f5928dbd30fda4d4bb2d068721a6aba4, type: 3}
   m_Name: LevelParams
   m_EditorClassIdentifier: Assembly-CSharp::Yurube.LevelParams
-  stackedToLevel: 03000000060000000a0000000f000000i
+  stackedToLevel: 060000000c000000140000001e000000
   attackSpeedPerLevel: 0.05
   moveSpeedPerLevel: 0.05
   shotSpeedPerLevel: 0.05
