@@ -37,7 +37,7 @@ namespace Nakagawa.EditorTools
                 float k = 0.84f + (n - 0.5f) * 0.05f - fiber * 0.05f;
                 return new Color(k, k * 0.985f, k * 0.95f);
             });
-            var woodTex = d.Tex("ZatakuWood", 512, (u, v) => WoodGrain(u, v, 21, new Color(0.36f, 0.22f, 0.13f), new Color(0.24f, 0.14f, 0.08f)));
+            var woodTex = d.Tex("ZatakuWood", 512, (u, v) => WoodGrain(u, v, 21, new Color(0.36f, 0.22f, 0.13f), new Color(0.24f, 0.14f, 0.08f)), true, true);   // 左右の端がつながらない木目なので、折り返して並べる
             var feltTex = d.Tex("Felt", 256, (u, v) =>
             {
                 float n = Fbm(u * 64, v * 64, 64, 31) * 0.6f + Fbm(u * 8, v * 8, 8, 32) * 0.4f;
@@ -466,7 +466,7 @@ namespace Nakagawa.EditorTools
             }
 
             // つなぎ目の出ないテクスチャ(u, v は 0〜1)を PNG に保存して読み込む
-            public Texture2D Tex(string name, int size, Func<float, float, Color> pixel, bool repeat = true)
+            public Texture2D Tex(string name, int size, Func<float, float, Color> pixel, bool repeat = true, bool mirror = false)
             {
                 var tex = new Texture2D(size, size, TextureFormat.RGB24, false);
                 var px = new Color[size * size];
@@ -480,7 +480,7 @@ namespace Nakagawa.EditorTools
                 Object.DestroyImmediate(tex);
                 AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
                 var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-                importer.wrapMode = repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+                importer.wrapMode = mirror ? TextureWrapMode.Mirror : repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
                 importer.mipmapEnabled = true;
                 importer.sRGBTexture = true;
                 importer.anisoLevel = 4;

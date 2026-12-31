@@ -653,7 +653,7 @@ namespace Nakagawa.EditorTools
                     c.AreaRect(-12, -10.5f, 4, 3);
                     c.AreaRect(12, -10.5f, 4, 3);
                     c.Spawns(new Vector2(-11, 4), new Vector2(11, -4), new Vector2(-4, -9), new Vector2(4, 9));
-                }).Backdrop = kClubroomBackdrop;
+                }).Backdrop = BackdropBuilder.kHarborRealId;
 
             Add("加速サーキット", 26,
                 "中央の回転台を囲む周回路。各辺の中央に加速床、四隅に減速床が置かれている。",
@@ -679,7 +679,7 @@ namespace Nakagawa.EditorTools
                     c.AreaRect(-13, 0, 3, 6);
                     c.AreaCircle(7, 0, 1.5f);
                     c.Spawns(new Vector2(-6, 6), new Vector2(6, 6), new Vector2(-6, -6), new Vector2(6, -6));
-                }).Backdrop = kGroundBackdrop;
+                }).Backdrop = BackdropBuilder.kSchoolyardRealId;
 
             Add("渡し舟の大河", 24,
                 "南北に流れる大河(奈落)で東西の岸が分かれ、二艘の木のパレットが岸の間を往復する。河の中央に小島。両岸の扇風機が河へ向けて風を送る。",
@@ -2323,7 +2323,7 @@ namespace Nakagawa.EditorTools
                     c.AreaCircle(6, 0, 2.5f);
                     c.Spawns(new Vector2(-9, 6), new Vector2(9, -6), new Vector2(-9, -6), new Vector2(9, 6));
                 });
-            finalStage.Backdrop = kStadiumBackdrop;
+            finalStage.Backdrop = BackdropBuilder.kArenaRealId;
             // 床の縁の LED の帯と、四隅の照明トラス
             finalStage.Dress = c => c.DressFinalStage();
 
@@ -2345,7 +2345,7 @@ namespace Nakagawa.EditorTools
                     c.AreaRect(0, -11.5f, 8, 3);
                     c.Spawns(new Vector2(-6.5f, -6.5f), new Vector2(6.5f, -6.5f), new Vector2(-6.5f, 6.5f), new Vector2(6.5f, 6.5f));
                 });
-            sandbagStage.Backdrop = kClubroomBackdrop;
+            sandbagStage.Backdrop = BackdropBuilder.kClubroomRealId;
             sandbagStage.SpawnIntervalScale = 1.6f;
 
             // ミニゲーム由来のギミックの本編ステージ(Stage25〜26)。計画は MinigameStagePlans.md

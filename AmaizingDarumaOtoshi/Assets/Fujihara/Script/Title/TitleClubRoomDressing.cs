@@ -86,6 +86,34 @@ public class TitleClubRoomDressing : MonoBehaviour
         foreach (var r in root.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
     }
 
+#if UNITY_EDITOR
+    // ステージの背景用(Nakagawa)：部屋の素材だけを組み立てて返す（光・カメラ・作業台・ほこりは作らない）。
+    // エディタの BackdropBuilder（Stage24 の背景 ClubroomReal）が呼び、並べ替えてプレハブに保存する。ゲーム中は使わない
+    // 部員は素振り・走り込みの2人（BuildMembers と同じ）。部屋の子にして返す
+    public Transform BuildRoomForBackdrop(out Transform swingerRoot, out Transform runnerRoot)
+    {
+        root = new GameObject("ClubRoom").transform;
+        font = TitleDressingKit.TitleFont();
+        BuildOutside();
+        BuildRoom();
+        BuildWindows();
+        BuildBanners();
+        BuildLockers();
+        BuildWhiteboard();
+        BuildHammers();
+        BuildBlocks();
+        BuildBenchAndGear();
+        BuildMembers();
+        swingerRoot = swinger.root;
+        runnerRoot = runner.root;
+        swingerRoot.name = "Swinger";
+        runnerRoot.name = "Runner";
+        swingerRoot.SetParent(root, true);
+        runnerRoot.SetParent(root, true);
+        return root;
+    }
+#endif
+
     // ================= 光 =================
     void SetupLight()
     {
