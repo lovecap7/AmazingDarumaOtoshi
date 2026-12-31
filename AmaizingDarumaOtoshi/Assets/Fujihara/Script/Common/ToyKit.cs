@@ -767,7 +767,9 @@ public static class ToyKit
     {
         var go = GameObject.CreatePrimitive(type);
         go.name = name;
-        Object.Destroy(go.GetComponent<Collider>());
+        // エディタでステージの背景を組み立てるとき(Nakagawa)は再生中ではないので、すぐに消す
+        if (Application.isPlaying) Object.Destroy(go.GetComponent<Collider>());
+        else Object.DestroyImmediate(go.GetComponent<Collider>());
         if (parent != null) go.transform.SetParent(parent, false);
         return go.transform;
     }

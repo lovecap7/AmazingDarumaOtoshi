@@ -1,6 +1,6 @@
 # アメイジングだるま落とし — Antigravity 引き継ぎメモ
 
-最終更新: 2026-11-18
+最終更新: 2026-12-31（ステージの見た目の作り直しを §9 と §11 に追記。ほかの節は 2026-11-18 のまま）
 対象: Antigravity（これからメインで作業するAI）
 作成: DeepSeek（補助。このメモを書いた時点のリポジトリを実際に読んでまとめた）
 目的: **このプロジェクトを何も知らない状態から、安全に作業を始められるようにする。**
@@ -348,6 +348,16 @@ $git = Get-ChildItem "$env:LOCALAPPDATA\GitHubDesktop\app-*\resources\app\git\cm
 - ストーリー4章（序章・第1章・第2章・最終章）。会話・カットシーン・チュートリアル・新聞・エピローグ・リトライ。
 - ネット対戦の必殺技・パッシブ同期（末原さんの担当。クライアント側も確認済み）。
 
+### ステージの見た目の作り直し（2026-12-31。中川さんの担当分）
+
+- Stage18・19・20・23・24、DebugStage21・22 の背景と、台・ギミックの見た目を作り直した。遊びの内容は変えていない。
+  作り方と直し方は `Assets/Nakagawa/Stages/MinigameStagePlans.md` の「ほかのステージの見た目の作り直し」にある。
+- 藤原さんのスクリプトに足したもの（ゲーム中の動きは同じ）:
+  - `Fujihara/Script/Title/TitleClubRoomDressing.cs` … `BuildRoomForBackdrop`（エディタ専用）。部室の素材を Stage24 の背景に使うため。
+    この部室を直したら、`Nakagawa/Stages/見た目を作り直した背景に差し替える/Stage24 部室` を実行すると Stage24 にも入る。
+  - `Fujihara/Script/Common/ToyKit.cs` … `Primitive` を、再生していないエディタからも呼べるようにした。
+- `Fujihara/ステージ一覧を更新` と `Tools/ネット対戦/NetStages を AllStages から作り直す` も実行済み。
+
 ### 未対応・要確認
 
 - **だるまおとし（報酬キャラ）の実体**（プレハブ・モデル・パッシブ・必殺技が未設定）。
@@ -413,6 +423,8 @@ dotnet $csc @response.rsp
 16. **`MenuInput.Submit()` などは「このフレームで押されたか」を返す**（何回呼んでも同じフレームなら true）。
     コルーチンで「押したら次へ」を続けて書くと、1回の押下で何段も進む。押下を使ったフレームを覚えて二重に使わない
     （`DialogueRunner` の `AdvancePressed` / `SkipPressed` が例）。
+17. **`AllStages に … を作る` のメニューを、見た目を直すために使わない。** ステージ全体が作り直され、手で直した配置が消える。
+    見た目だけなら `Nakagawa/Stages/見た目を作り直した背景に差し替える/…` を使う。
 
 ---
 

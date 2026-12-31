@@ -150,6 +150,16 @@ namespace Nakagawa.EditorTools
 
         static List<BackdropDef> Definitions()
         {
+            var list = BaseDefinitions();
+            // 実際の場所として作り直した背景(BackdropBuilder.Realized.cs)
+            list.AddRange(RealizedDefinitions());
+            list.AddRange(PlaceDefinitions());
+            list.AddRange(ShopDefinitions());
+            return list;
+        }
+
+        static List<BackdropDef> BaseDefinitions()
+        {
             return new List<BackdropDef>
             {
                 new BackdropDef
