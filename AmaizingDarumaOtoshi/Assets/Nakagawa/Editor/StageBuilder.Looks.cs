@@ -62,6 +62,8 @@ namespace Nakagawa.EditorTools
             if (dressWalls) DressWalls(stage, stageId, backdrop.WallMaterial, wallRadius, wallPeriod);
             // 台・円盤が専用の作りのステージ(Stage19・20)以外は、ギミックの見た目も整える
             if (stageId != "Stage19" && stageId != "Stage20") DressGimmicks(entry, stageId, new Color(0.8f, 0.84f, 0.9f));
+            // ステージごとのギミックの見た目と、プレビュー用の文字(StageBuilder.GimmickLooks.cs)
+            DressGimmickLook(entry);
             EditorSceneManager.MarkSceneDirty(scene);
             Debug.Log($"[StageBuilder] {stageId} の見た目を {backdropId} にしました。シーンを保存してください");
             return entry;

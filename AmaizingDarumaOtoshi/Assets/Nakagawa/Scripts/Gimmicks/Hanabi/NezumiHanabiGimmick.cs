@@ -119,6 +119,9 @@ namespace Nakagawa
         [Tooltip("爆発直前に足元から床に広がる黄色の輪の大きさ(半径 m)")]
         [SerializeField] float m_warningPulseRadius = 3.0f;
 
+        [Tooltip("ねずみ花火の本体(紙の輪)。頭の上の火花の輪の中に付ける。ふだんは隠しておく。未設定なら火花の輪だけ")]
+        [SerializeField] Transform m_body;
+
         [Header("音")]
         [Tooltip("火種が燃えている間のシュルシュル音(ループ)の音量")]
         [SerializeField, Range(0.0f, 1.0f)] float m_fuseVolume = 0.25f;
@@ -163,6 +166,11 @@ namespace Nakagawa
             m_firework.SetParent(transform, false);
             m_wheel = EffectMeshes.Create("Wheel", m_firework, EffectMeshes.ZigzagRing(10, 0.25f), true);
             m_wheelGlow = EffectMeshes.Create("Glow", m_firework, EffectMeshes.Disc, true);
+            if (m_body != null)
+            {
+                m_body.SetParent(m_firework, false);
+                m_body.gameObject.SetActive(true);
+            }
             m_ring = EffectMeshes.Create("HolderRing", transform, EffectMeshes.Ring, false);
             m_beam = EffectMeshes.Create("WarningBeam", transform, EffectMeshes.Tube, true);
             m_pulseRing = EffectMeshes.Create("WarningPulse", transform, EffectMeshes.Ring, true);
@@ -465,6 +473,7 @@ namespace Nakagawa
             float size = Mathf.Lerp(0.35f, 0.6f, progress) * Mathf.Lerp(1.0f, 1.9f, warn01) * (1.0f + m_pulse * 0.35f);
             m_firework.rotation = Quaternion.Euler(0.0f, m_time * Mathf.Lerp(540.0f, 1440.0f, progress) * (warning ? 1.6f : 1.0f), 0.0f);
             m_wheel.transform.localScale = new Vector3(size, 1.0f, size);
+            if (m_body != null) m_body.localScale = Vector3.one * size;
             m_wheelGlow.transform.localScale = new Vector3(size * (warning ? 2.1f : 1.6f), 1.0f, size * (warning ? 2.1f : 1.6f));
             Color spark = Color.Lerp(m_sparkColorA, m_warningColor, blink);
             EffectMeshes.SetColor(m_wheel, spark);
@@ -523,6 +532,7 @@ namespace Nakagawa
             m_firework.rotation = Quaternion.Euler(0.0f, m_time * 1440.0f, 0.0f);
             const float size = 0.5f;
             m_wheel.transform.localScale = new Vector3(size, 1.0f, size);
+            if (m_body != null) m_body.localScale = Vector3.one * size;
             m_wheelGlow.transform.localScale = new Vector3(size * 1.8f, 1.0f, size * 1.8f);
             EffectMeshes.SetColor(m_wheel, m_sparkColorA);
             EffectMeshes.SetColor(m_wheelGlow, GimmickPalette.WithAlpha(m_sparkColorB, 0.45f));

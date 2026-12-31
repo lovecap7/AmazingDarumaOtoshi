@@ -160,13 +160,16 @@ Shader "Nakagawa/IceTile"
                 // 海面より下: 水の色に沈め、深いほど薄く(色は透けの割合を掛けた値なので、同じ割合で混ぜる)
                 // 海面の高さは、この位置の波の高さだけ上下する
                 float seaLevel = _SeaLevel + SeaWaveHeight(positionWS.xz, _Time.y, _WaveHeight, _WaveTimeScale);
-                half below = positionWS.y < seaLevel ? 1.0 : 0.0;
-                half under = saturate((seaLevel - positionWS.y) / max(_UnderwaterFade, 0.01));
+                // ステージセレクトのプレビューは y = -1000 に置かれるので、1000m 単位の置き場所のずれを除いた高さで比べる
+                // (試合中は ±500m の中なので、そのままの高さ)
+                float heightY = positionWS.y - 1000.0 * floor(positionWS.y / 1000.0 + 0.5);
+                half below = heightY < seaLevel ? 1.0 : 0.0;
+                half under = saturate((seaLevel - heightY) / max(_UnderwaterFade, 0.01));
                 color.rgb = lerp(color.rgb, _UnderwaterColor.rgb * color.a, below * (0.55 + 0.45 * under));
                 color *= lerp(1.0, 0.7, below * under);
 
                 // 海面の高さの泡の線(側面だけ)
-                half waterline = top ? 0.0 : saturate(1.0 - abs(positionWS.y - seaLevel) / max(_WaterlineWidth, 0.001));
+                half waterline = top ? 0.0 : saturate(1.0 - abs(heightY - seaLevel) / max(_WaterlineWidth, 0.001));
                 waterline *= 0.6 + 0.4 * frost;
                 color.rgb = lerp(color.rgb, _WaterlineColor.rgb, waterline * 0.85);
                 color.a = lerp(color.a, 1.0, waterline * 0.85);
