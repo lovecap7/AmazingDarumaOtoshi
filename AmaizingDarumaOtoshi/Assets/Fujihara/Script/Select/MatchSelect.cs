@@ -248,6 +248,10 @@ public class MatchSelect : MonoBehaviour
     // ---- UI ----
     RectTransform canvas, modeRoot, ruleRoot, charRoot, stageRoot, lotteryRoot, cursorLayer, readyBanner;
     CanvasGroup modeGroup, ruleGroup, charGroup, stageGroup, readyGroup, lotteryGroup;
+    [Header("ステージセレクトの表示")]
+    [Tooltip("ステージ名の下に説明文も出す。オフならステージ名だけ")]
+    [SerializeField] bool showStageDescription = false;
+
     TextMeshProUGUI hint, stageStatus, stageDescription, needMoreText, ruleSummary, ruleHeader;
     RectTransform ruleSummaryBg;
     Image fade;
@@ -420,7 +424,8 @@ public class MatchSelect : MonoBehaviour
         }
         cursorLayer.gameObject.SetActive(phase == Phase.Character || phase == Phase.Stage);
         stageStatus.gameObject.SetActive(phase == Phase.Stage);
-        stageDescription.gameObject.SetActive(phase == Phase.Stage);
+        // 投票のときは、この欄にステージ名も出しているので消さない
+        stageDescription.gameObject.SetActive(phase == Phase.Stage && (showStageDescription || stageVote));
 
         UpdateCursors();
         UpdatePanels();
@@ -1140,6 +1145,7 @@ public class MatchSelect : MonoBehaviour
         Tile hovered = null;
         foreach (var p in Humans()) { hovered = TileAt(stageTiles, p.cursor); if (hovered != null) break; }
         stageDescription.text = hovered == null ? ""
+            : !showStageDescription ? "<b>" + (hovered.random ? texts.randomStage : hovered.stage.displayName) + "</b>"
             : hovered.random ? texts.randomStageVoteDescription
             : "<b>" + hovered.stage.displayName + "</b>　" + hovered.stage.description;
     }
@@ -1709,7 +1715,7 @@ public class MatchSelect : MonoBehaviour
         // 名前・説明の後ろに敷く薄い板（背景の部室に文字が紛れないように）。一番後ろに置く
         var plate = ToyKit.UIImage("InfoPlate", stageRoot, new Color(1f, 0.98f, 0.94f, 0.78f), uiSprite);
         plate.GetComponent<Image>().pixelsPerUnitMultiplier = 0.4f;
-        ToyKit.Anchor(plate, new Vector2(0.5f, 0.5f), new Vector2(x, -300f), new Vector2(900f, 270f));
+        ToyKit.Anchor(plate, new Vector2(0.5f, 0.5f), new Vector2(x, showStageDescription ? -300f : -258f), new Vector2(900f, showStageDescription ? 270f : 186f));
         plate.SetAsFirstSibling();
 
         previewName = ToyKit.UIText("Name", stageRoot, font, "", 64f, ToyKit.Ink);
@@ -1718,7 +1724,7 @@ public class MatchSelect : MonoBehaviour
 
         ToyKit.Anchor(stageDescription.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, -300f), new Vector2(880f, 90f));
         stageDescription.fontSize = 30f;
-        ToyKit.Anchor(stageStatus.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, -385f), new Vector2(880f, 60f));
+        ToyKit.Anchor(stageStatus.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, showStageDescription ? -385f : -303f), new Vector2(880f, 60f));
         stageStatus.fontSize = 38f;
     }
 
