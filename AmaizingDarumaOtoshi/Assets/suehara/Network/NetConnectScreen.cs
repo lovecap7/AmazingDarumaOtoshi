@@ -9,13 +9,15 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-// ネット対戦(LAN)の入り口。メニューの「たたかう → オンライン」から来る(NetConnectScene)。
+// ネット対戦(LAN・インターネット)の入り口。メニューの「たたかう → オンライン」から来る(NetConnectScene)。
 // 見た目はセレクト画面(MatchSelect)に合わせている(部室の背景は同じ GameObject に付けた TitleClubRoomDressing)。
 //  ・はじめ  : 「ホスト」と「さんか」のカードから選ぶ(B でメニューへ)
 //  ・ホスト  : へやを開いて、へやばんごう(4けた。NetRoom)と集まった人を出す(IP アドレスは出さない)。A / Start で全員そろって試合のシーン(NetStages)へ
 //  ・さんか  : へやばんごう(LAN の中で NetRoom が探す)か IP アドレスをキーボードで入れてつなぐ。
 //              コントローラーでは、へやばんごうを ↑↓(数字)・←→(けた)で入れる(コントローラーの A で「さんか」を選ぶと、この形から始まる)。つながったらホストが始めるのを待つ
 //              (ホストが始めると、NGO のシーン管理で自動的に試合のシーンへ移る)
+//  ・つなぎ方: はじめの画面の ↑↓ で「おなじ Wi-Fi」と「インターネット」(Unity Relay。NetRelay)を切り替える。
+//              インターネットのときは、へやばんごうの代わりに「さんかコード」(6文字)を使う
 //  ・つながらなかった・切れたときはお知らせを出して、この画面に残る(切れた理由のエラーコードなどは出さない)
 // 試合のシーンで切断したとき(NetLobbyUI・NetSceneFlow)も、この画面に戻ってくる。
 public class NetConnectScreen : MonoBehaviour
@@ -23,6 +25,7 @@ public class NetConnectScreen : MonoBehaviour
     const string kAddressKey = "NetLobby.Address";   // NetLobbyUI と同じ(前回入れたアドレス)
     const int kMaxAddressLength = 15;
     const int kRoomDigits = 4;
+    const int kRelayConnections = 7;  // インターネット: ホスト以外に入れる人数(見るだけの人も入れて)
     const float kSearchTime = 5.0f;   // へやを探す時間(秒。これで見つからなければあきらめる)
 
     [Header("素材(セレクト画面と同じもの)")]
@@ -48,6 +51,8 @@ public class NetConnectScreen : MonoBehaviour
     public static string SceneName { get; private set; }
     // 次にこの画面を開いたときに出すお知らせ(試合のシーンで切断したときなど)
     public static string Message { get; set; }
+    // つなぎ方がインターネット(中継)か。試合から戻ってきても覚えている
+    static bool s_online;
 
     // ドメインの再読み込みをしない設定でも、再生のたびに戻す
     // (前の再生でこの画面を通っていると、NetStages を直接再生したときにこの画面へ移ってしまうため)
@@ -56,6 +61,7 @@ public class NetConnectScreen : MonoBehaviour
     {
         SceneName = null;
         Message = null;
+        s_online = false;
     }
 
     static readonly Color[] kPlayerColors =
@@ -86,6 +92,8 @@ public class NetConnectScreen : MonoBehaviour
     int m_digit;                  // さんか: コントローラーで選んでいるけた(0 = 左)
     string m_target;              // さんか: つなぎに行っている IP アドレス
     NetRoom.Search m_search;      // さんか: へやばんごうで探している途中
+    int m_request;                // インターネット: 頼んでいる番号(やめたら増やして、あとから来た返事を捨てる)
+    bool m_opening;               // インターネット: ホストの部屋を作っている途中
     string m_message;
     Color m_messageColor = kError;
 
@@ -95,13 +103,13 @@ public class NetConnectScreen : MonoBehaviour
     CanvasGroup[] m_groups;
     Material m_letterMat, m_popMat;
     Card[] m_cards;
-    TextMeshProUGUI m_chooseMessage, m_hint;
+    TextMeshProUGUI m_chooseMessage, m_hint, m_modeText;
     // ホスト
-    TextMeshProUGUI m_hostRoom, m_hostAddress, m_hostCount;
+    TextMeshProUGUI m_hostLabel, m_hostRoom, m_hostAddress, m_hostCount;
     Chip[] m_chips;
     Button m_startButton;
     // さんか
-    TextMeshProUGUI m_joinLabel, m_addressText, m_joinStatus;
+    TextMeshProUGUI m_joinLabel, m_addressText, m_joinExample, m_joinStatus;
     TextMeshProUGUI m_arrowUp, m_arrowDown;   // コントローラーで選んでいるけたの上下の ▲▼
     RectTransform m_addressBox;
     Button m_connectButton;
@@ -131,6 +139,12 @@ public class NetConnectScreen : MonoBehaviour
         BuildUI();
         SetupNetworkManager();
 
+        if (NetRelay.IsActive)
+        {
+            s_online = true;
+            m_address = NetRelay.Code;
+            m_target = "へや " + m_address;
+        }
         // つないだままこのシーンを読み直したとき(参加した直後にホストと同じシーンへそろえられたときなど)は、続きの画面から
         if (m_nm != null && m_nm.IsServer) GoTo(Screen.Host);
         else if (m_nm != null && m_nm.IsClient)
@@ -153,6 +167,7 @@ public class NetConnectScreen : MonoBehaviour
         var k = Keyboard.current;
         if (k != null) k.onTextInput -= OnTextInput;
         StopSearch();
+        m_request++;
         Unsubscribe();
     }
 
@@ -203,6 +218,7 @@ public class NetConnectScreen : MonoBehaviour
         if (!CanStart) return;
         // 部屋に入ったときは、あかだる・ステージおまかせから
         NetMatchPlayer.ResetChoices();
+        if (s_online) { StartHostOnline(); return; }
         // 同じ LAN の他の PC から来られるように、すべてのネットワークで待つ
         Transport.SetConnectionData("127.0.0.1", m_port, "0.0.0.0");
         if (m_nm.StartHost())
@@ -216,12 +232,76 @@ public class NetConnectScreen : MonoBehaviour
         SetMessage($"へやを ひらけませんでした(ポート {m_port} を ほかのアプリが 使っているかもしれません)", kError);
     }
 
-    // さんか: 入れたもの(へやばんごう か IP アドレス)でつなぐ
+    // ホスト(インターネット): 中継の席を取って、さんかコードをもらってから部屋を開く
+    async void StartHostOnline()
+    {
+        int request = ++m_request;
+        m_opening = true;
+        SetMessage("へやを つくっています・・・", ToyKit.Ink);
+        NetRelay.Ticket ticket = null;
+        string error = null;
+        try { ticket = await NetRelay.PrepareHost(kRelayConnections); }
+        catch (Exception e) { error = NetRelay.Explain(e); }
+        // 待っている間にやめた・画面を離れた
+        if (this == null || request != m_request) return;
+        m_opening = false;
+        if (error == null && CanStart)
+        {
+            NetRelay.Use(Transport, ticket);
+            if (m_nm.StartHost())
+            {
+                SetMessage(null, kError);
+                GoTo(Screen.Host);
+                return;
+            }
+            error = "へやを ひらけませんでした";
+        }
+        MenuSounds.Cancel();
+        SetMessage(error ?? "へやを ひらけませんでした", kError);
+    }
+
+    // さんか(インターネット): さんかコードの部屋を探してつなぐ
+    async void StartClientOnline(string code)
+    {
+        int request = ++m_request;
+        m_joinState = JoinState.Searching;
+        SetMessage(null, kError);
+        NetRelay.Ticket ticket = null;
+        string error = null;
+        try { ticket = await NetRelay.PrepareClient(code); }
+        catch (Exception e) { error = NetRelay.Explain(e); }
+        if (this == null || request != m_request) return;
+        if (error != null || !CanStart)
+        {
+            m_joinState = JoinState.Input;
+            MenuSounds.Cancel();
+            SetMessage(error ?? "さんかを 始められませんでした", kError);
+            return;
+        }
+        NetRoom.JoinedRoom = 0;
+        NetMatchPlayer.ResetChoices();
+        NetRelay.Use(Transport, ticket);
+        BeginClient("へや " + code);
+    }
+
+    // さんか: 入れたもの(へやばんごう か IP アドレス。インターネットではさんかコード)でつなぐ
     void Submit()
     {
         if (!CanStart) return;
         string input = m_address.Trim();
         m_address = input;
+        if (s_online)
+        {
+            if (!IsCode(input))
+            {
+                MenuSounds.Cancel();
+                SetMessage($"さんかコードは {NetRelay.kCodeLength}文字です", kError);
+                return;
+            }
+            MenuSounds.Decide();
+            StartClientOnline(input);
+            return;
+        }
         // 「.」が入っていれば IP アドレス、数字だけならへやばんごう
         if (input.Contains("."))
         {
@@ -290,8 +370,14 @@ public class NetConnectScreen : MonoBehaviour
         if (!CanStart) return;
         // 部屋に入ったときは、あかだる・ステージおまかせから
         NetMatchPlayer.ResetChoices();
-        m_target = address;
         Transport.SetConnectionData(address, port);
+        BeginClient(address);
+    }
+
+    // さんか: つなぎ先を Transport に入れたあと、つなぎ始める(target は画面に出す相手の名前)
+    void BeginClient(string target)
+    {
+        m_target = target;
         Transport.MaxConnectAttempts = m_connectAttempts;
         m_wasConnected = false;
         if (!m_nm.StartClient())
@@ -328,6 +414,11 @@ public class NetConnectScreen : MonoBehaviour
     void OnDisconnected(ulong clientId)
     {
         if (m_nm.IsServer) return;
+        if (!m_wasConnected && s_online)
+        {
+            SetMessage($"{m_target} に つながりませんでした。\nへやが まだ あるか、ホストに たしかめてね", kError);
+            return;
+        }
         if (!m_wasConnected)
         {
             SetMessage($"{m_target} に つながりませんでした。\nホストの IP アドレス・同じ LAN(Wi-Fi)にいるか・ファイアウォールを たしかめてね", kError);
@@ -350,6 +441,7 @@ public class NetConnectScreen : MonoBehaviour
     void BackToMenu()
     {
         m_leaving = true;
+        m_request++;
         MenuSounds.Cancel();
         Unsubscribe();
         // メニューではネット対戦を使わないので、NetworkManager ごと片付ける(次に来たら作り直す)
@@ -426,6 +518,19 @@ public class NetConnectScreen : MonoBehaviour
 
     void UpdateChoose()
     {
+        // インターネットの部屋を作っている途中: B でやめる
+        if (m_opening)
+        {
+            if (MenuInput.Cancel()) { m_request++; m_opening = false; MenuSounds.Cancel(); SetMessage(null, kError); }
+            return;
+        }
+        if (MenuInput.UpRepeat() || MenuInput.DownRepeat())
+        {
+            s_online = !s_online;
+            SetMessage(null, kError);
+            MenuSounds.Cursor();
+            return;
+        }
         if (MenuInput.Left() || MenuInput.Right()) { m_choice = 1 - m_choice; MenuSounds.Cursor(); }
         else if (MenuInput.Submit() || MenuInput.Start())
         {
@@ -435,6 +540,9 @@ public class NetConnectScreen : MonoBehaviour
                 MenuSounds.Decide();
                 SetMessage(null, kError);
                 m_joinState = JoinState.Input;
+                // つなぎ方が変わっていて、前に入れたものが形に合わなければ入れ直す
+                if (s_online) { if (!IsCode(m_address)) m_address = ""; }
+                else if (m_address.Length == 0 || !IsAddress(m_address)) m_address = PlayerPrefs.GetString(kAddressKey, "127.0.0.1");
                 // コントローラーで選んだら、へやばんごうもコントローラーで入れる形から始める
                 m_padMode = false;
                 if (PadPressed()) EnterPadMode();
@@ -479,7 +587,7 @@ public class NetConnectScreen : MonoBehaviour
                 // 切り替えた最初の1回は、いまのけたを見せるだけにする
                 if (!entered)
                 {
-                    if (dx != 0) m_digit = Mathf.Clamp(m_digit + dx, 0, kRoomDigits - 1);
+                    if (dx != 0) m_digit = Mathf.Clamp(m_digit + dx, 0, CodeLength - 1);
                     if (dy != 0) ChangeDigit(dy);
                 }
                 MenuSounds.Cursor();
@@ -491,7 +599,7 @@ public class NetConnectScreen : MonoBehaviour
         // 探している途中: B でやめる
         if (m_joinState == JoinState.Searching)
         {
-            if (cancel) { MenuSounds.Cancel(); StopSearch(); m_joinState = JoinState.Input; }
+            if (cancel) { MenuSounds.Cancel(); m_request++; StopSearch(); m_joinState = JoinState.Input; }
             return;
         }
         // つないでいる途中・つながったあと: B でやめる
@@ -503,7 +611,7 @@ public class NetConnectScreen : MonoBehaviour
     {
         if (m_padMode) return;
         m_padMode = true;
-        if (!IsRoomNumber(m_address)) m_address = new string('0', kRoomDigits);
+        if (!IsCode(m_address)) m_address = new string(CodeChars[0], CodeLength);
         m_digit = 0;
     }
 
@@ -511,15 +619,26 @@ public class NetConnectScreen : MonoBehaviour
     void ChangeDigit(int delta)
     {
         var chars = m_address.ToCharArray();
-        int d = chars[m_digit] - '0';
-        chars[m_digit] = (char)('0' + (d + 10 + delta) % 10);
+        int n = CodeChars.Length;
+        chars[m_digit] = CodeChars[(CodeChars.IndexOf(chars[m_digit]) + n + delta) % n];
         m_address = new string(chars);
     }
 
-    static bool IsRoomNumber(string s)
+    // 入れる番号の長さと文字(おなじ Wi-Fi はへやばんごう、インターネットはさんかコード)
+    static int CodeLength => s_online ? NetRelay.kCodeLength : kRoomDigits;
+    static string CodeChars => s_online ? NetRelay.kCodeChars : "0123456789";
+    static string CodeName => s_online ? "さんかコード" : "へやばんごう";
+
+    static bool IsCode(string s)
     {
-        if (s == null || s.Length != kRoomDigits) return false;
-        foreach (char c in s) if (c < '0' || c > '9') return false;
+        if (s == null || s.Length != CodeLength) return false;
+        foreach (char c in s) if (CodeChars.IndexOf(c) < 0) return false;
+        return true;
+    }
+
+    static bool IsAddress(string s)
+    {
+        foreach (char c in s) if ((c < '0' || c > '9') && c != '.') return false;
         return true;
     }
 
@@ -543,7 +662,8 @@ public class NetConnectScreen : MonoBehaviour
             if (m_address.Length > 0) { m_address = m_address.Substring(0, m_address.Length - 1); MenuSounds.Cursor(); }
             return;
         }
-        if (!IsAddressChar(c) || m_address.Length >= kMaxAddressLength) return;
+        c = char.ToUpperInvariant(c);
+        if (!IsInputChar(c) || m_address.Length >= MaxInputLength) return;
         m_address += c;
         MenuSounds.Cursor();
     }
@@ -552,9 +672,10 @@ public class NetConnectScreen : MonoBehaviour
     {
         if (string.IsNullOrEmpty(text)) return;
         var sb = new System.Text.StringBuilder();
-        foreach (char c in text.Trim())
+        foreach (char raw in text.Trim())
         {
-            if (IsAddressChar(c) && sb.Length < kMaxAddressLength) sb.Append(c);
+            char c = char.ToUpperInvariant(raw);
+            if (IsInputChar(c) && sb.Length < MaxInputLength) sb.Append(c);
         }
         if (sb.Length == 0) return;
         m_padMode = false;
@@ -562,19 +683,20 @@ public class NetConnectScreen : MonoBehaviour
         MenuSounds.Cursor();
     }
 
-    static bool IsAddressChar(char c) => (c >= '0' && c <= '9') || c == '.';
+    static int MaxInputLength => s_online ? NetRelay.kCodeLength : kMaxAddressLength;
+    static bool IsInputChar(char c) => s_online ? NetRelay.kCodeChars.IndexOf(c) >= 0 : (c >= '0' && c <= '9') || c == '.';
 
     string Hint()
     {
         switch (m_screen)
         {
-            case Screen.Choose: return "←→：選ぶ　A / Start：決定　B：メニューへ";
+            case Screen.Choose: return m_opening ? "B：やめる" : "←→：選ぶ　↑↓：つなぎ方　A / Start：決定　B：メニューへ";
             case Screen.Host: return "A / Start：はじめる　B：へやを とじる";
             default:
                 if (m_joinState != JoinState.Input) return "B：やめる";
                 return m_padMode
-                    ? "↑↓：数字を 変える　←→：けたを 選ぶ　A：つなぐ　B：戻る　(キーボードで 打っても 入れられます)"
-                    : "キーボード：へやばんごう か IP アドレスを入れる(Ctrl + V で はりつけ)　十字キー：コントローラーで入れる　Enter / A：つなぐ　Esc / B：戻る";
+                    ? "↑↓：文字を 変える　←→：けたを 選ぶ　A：つなぐ　B：戻る　(キーボードで 打っても 入れられます)"
+                    : $"キーボード：{(s_online ? CodeName : "へやばんごう か IP アドレス")}を入れる(Ctrl + V で はりつけ)　十字キー：コントローラーで入れる　Enter / A：つなぐ　Esc / B：戻る";
         }
     }
 
@@ -595,6 +717,9 @@ public class NetConnectScreen : MonoBehaviour
             c.title.color = sel ? Color.white : ToyKit.Ink;
             c.desc.color = sel ? Color.white : new Color(ToyKit.Ink.r, ToyKit.Ink.g, ToyKit.Ink.b, 0.75f);
         }
+        m_modeText.text = s_online ? "つなぎ方　▲ インターネット ▼" : "つなぎ方　▲ おなじ Wi-Fi(LAN) ▼";
+        m_cards[0].desc.text = $"へやを つくって\nみんなが くるのを まつ\n\n({CodeName}を\nさんかする人に つたえる)";
+        m_cards[1].desc.text = $"ホストの へやに\nはいる\n\n(ホストの {CodeName}を\n入れる)";
         m_chooseMessage.text = m_message ?? "";
         m_chooseMessage.color = m_messageColor;
     }
@@ -603,7 +728,9 @@ public class NetConnectScreen : MonoBehaviour
     {
         bool hosting = m_nm != null && m_nm.IsServer;
         int room = NetRoom.Current;
-        m_hostRoom.text = room > 0 && NetRoom.IsAnswering ? room.ToString() : "----";
+        string code = NetRelay.Code;
+        m_hostLabel.text = $"{CodeName}(さんかする人に つたえてね)";
+        m_hostRoom.text = code.Length > 0 ? code : room > 0 && NetRoom.IsAnswering ? room.ToString() : "----";
         // IP アドレスは出さない。へやばんごうが使えないときだけ知らせる
         m_hostAddress.text = room > 0 && !NetRoom.IsAnswering ? "へやばんごうが 使えません(ほかの アプリが 使っているかもしれません)" : "";
 
@@ -627,11 +754,11 @@ public class NetConnectScreen : MonoBehaviour
         bool input = m_joinState == JoinState.Input;
         // 入力中だけカーソルを点滅させる
         bool caret = input && Mathf.Repeat(Time.unscaledTime, 1.0f) < 0.55f;
-        if (input && m_padMode && IsRoomNumber(m_address))
+        if (input && m_padMode && IsCode(m_address))
         {
             // コントローラー: 4けたを間を空けて並べ、選んでいるけたに色、上下に ▲▼
             var sb = new System.Text.StringBuilder();
-            for (int i = 0; i < kRoomDigits; i++)
+            for (int i = 0; i < CodeLength; i++)
             {
                 if (i > 0) sb.Append("<space=0.6em>");
                 if (i == m_digit) sb.Append("<color=#E8735A>").Append(m_address[i]).Append("</color>");
@@ -648,7 +775,7 @@ public class NetConnectScreen : MonoBehaviour
         string dots = new string('・', 1 + (int)(Time.unscaledTime * 3.0f) % 3);
         if (m_joinState == JoinState.Searching)
         {
-            status = $"へやばんごう {m_address} を さがしています" + dots;
+            status = $"{CodeName} {m_address} を さがしています" + dots;
             color = ToyKit.Ink;
         }
         else if (m_joinState == JoinState.Connecting)
@@ -668,7 +795,10 @@ public class NetConnectScreen : MonoBehaviour
         }
         m_joinStatus.text = status;
         m_joinStatus.color = color;
-        m_joinLabel.text = m_joinState == JoinState.Input ? "ホストの へやばんごうを 入れてね" : "ホストの へや";
+        m_joinLabel.text = m_joinState == JoinState.Input ? $"ホストの {CodeName}を 入れてね" : "ホストの へや";
+        m_joinExample.text = s_online
+            ? "6文字の コード(ホストの 画面に 出ています)。十字キーでも 入れられます"
+            : "4けたの 数字(ホストの 画面に 出ています)。十字キーでも 入れられます。IP アドレスでも つなげます";
         Pulse(m_connectButton, input);
     }
 
@@ -756,6 +886,11 @@ public class NetConnectScreen : MonoBehaviour
             MakeCard(choose, "ホスト", ToyKit.Palette[1], new Vector2(-330.0f, 10.0f), "へやを つくって\nみんなが くるのを まつ\n\n(へやばんごうを\nさんかする人に つたえる)"),
             MakeCard(choose, "さんか", ToyKit.Palette[3], new Vector2(330.0f, 10.0f), "ホストの へやに\nはいる\n\n(ホストの へやばんごうを\n入れる)"),
         };
+        // つなぎ方(↑↓で切り替え)。見出しの右
+        var mode = ToyKit.UIImage("Mode", choose, new Color(1.0f, 0.98f, 0.94f, 0.92f), m_uiSprite);
+        ToyKit.Anchor(mode, new Vector2(0.5f, 0.5f), new Vector2(330.0f, 440.0f), new Vector2(860.0f, 84.0f));
+        m_modeText = ToyKit.UIText("Text", mode, m_font, "", 40.0f, ToyKit.Ink);
+        ToyKit.Stretch(m_modeText.rectTransform);
         m_chooseMessage = ToyKit.UIText("Message", choose, m_font, "", 36.0f, kError);
         m_chooseMessage.textWrappingMode = TextWrappingModes.Normal;
         ToyKit.Anchor(m_chooseMessage.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.0f, -400.0f), new Vector2(1600.0f, 110.0f));
@@ -764,8 +899,8 @@ public class NetConnectScreen : MonoBehaviour
         var host = m_roots[(int)Screen.Host];
         Header(host, "ホスト", ToyKit.Palette[1]);
         Plate(host, new Vector2(0.0f, 40.0f), new Vector2(1400.0f, 640.0f));
-        var hl = ToyKit.UIText("Label", host, m_font, "へやばんごう(さんかする人に つたえてね)", 40.0f, ToyKit.Ink);
-        ToyKit.Anchor(hl.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.0f, 310.0f), new Vector2(1300.0f, 60.0f));
+        m_hostLabel = ToyKit.UIText("Label", host, m_font, "", 40.0f, ToyKit.Ink);
+        ToyKit.Anchor(m_hostLabel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.0f, 310.0f), new Vector2(1300.0f, 60.0f));
         m_hostRoom = ToyKit.UIText("Room", host, m_font, "", 140.0f, ToyKit.Palette[4]);
         m_hostRoom.fontSharedMaterial = m_popMat;
         m_hostRoom.characterSpacing = 30.0f;
@@ -800,9 +935,9 @@ public class NetConnectScreen : MonoBehaviour
         ToyKit.Anchor(m_arrowUp.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(60.0f, 36.0f));
         m_arrowDown = ToyKit.UIText("ArrowDown", m_addressText.rectTransform, m_font, "▼", 30.0f, arrowColor);
         ToyKit.Anchor(m_arrowDown.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(60.0f, 36.0f));
-        var example = ToyKit.UIText("Example", join, m_font, "4けたの 数字(ホストの 画面に 出ています)。十字キーでも 入れられます。IP アドレスでも つなげます", 30.0f, new Color(ToyKit.Ink.r, ToyKit.Ink.g, ToyKit.Ink.b, 0.6f));
-        example.enableAutoSizing = true; example.fontSizeMin = 20.0f; example.fontSizeMax = 30.0f;
-        ToyKit.Anchor(example.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.0f, 10.0f), new Vector2(1300.0f, 50.0f));
+        m_joinExample = ToyKit.UIText("Example", join, m_font, "", 30.0f, new Color(ToyKit.Ink.r, ToyKit.Ink.g, ToyKit.Ink.b, 0.6f));
+        m_joinExample.enableAutoSizing = true; m_joinExample.fontSizeMin = 20.0f; m_joinExample.fontSizeMax = 30.0f;
+        ToyKit.Anchor(m_joinExample.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.0f, 10.0f), new Vector2(1300.0f, 50.0f));
         m_joinStatus = ToyKit.UIText("Status", join, m_font, "", 42.0f, ToyKit.Ink);
         m_joinStatus.textWrappingMode = TextWrappingModes.Normal;
         m_joinStatus.enableAutoSizing = true; m_joinStatus.fontSizeMin = 26.0f; m_joinStatus.fontSizeMax = 42.0f;

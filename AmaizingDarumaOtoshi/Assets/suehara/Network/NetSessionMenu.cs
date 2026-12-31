@@ -233,7 +233,7 @@ public class NetSessionMenu : MonoBehaviour
         m_infoTag.color = host ? ToyKit.Palette[1] : ToyKit.Palette[3];
         m_infoTagText.text = host ? "ホスト" : "さんか";
         int room = host ? NetRoom.Current : NetRoom.JoinedRoom;
-        m_infoRoom.text = room > 0 ? $"へやばんごう {room}" : "";
+        m_infoRoom.text = NetRelay.IsActive ? $"さんかコード {NetRelay.Code}" : room > 0 ? $"へやばんごう {room}" : "";
         m_infoRules.text = net != null ? RulesText(net.Rules) : "";
         string phase = net == null ? "" : !net.IsStarted ? "開始待ち" : net.Match != null && net.Match.IsFinished ? "試合終了" : "試合中";
         // 人数: 試合に出る(出ている)人と、観戦・待機の人
