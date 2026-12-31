@@ -348,10 +348,10 @@ namespace Nakagawa
             m_guideRoot.SetParent(transform.parent != null ? transform.parent : transform, false);
             for (int i = 0; i < m_guideDashes; i++)
             {
-                var dash = EffectMeshes.Create($"Dash_{i}", m_guideRoot, EffectMeshes.Disc, true);
+                var dash = EffectMeshes.Create($"Dash_{i}", m_guideRoot, GimmickFx.Dot, true);
                 m_dashes.Add(dash);
             }
-            m_ghostRing = EffectMeshes.Create("GhostRing", m_guideRoot, EffectMeshes.Ring, true);
+            m_ghostRing = EffectMeshes.Create("GhostRing", m_guideRoot, GimmickFx.Rim, true);
         }
 
         void UpdateGuide()

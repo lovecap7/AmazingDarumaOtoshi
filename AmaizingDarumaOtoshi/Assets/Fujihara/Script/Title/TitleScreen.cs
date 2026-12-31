@@ -203,7 +203,7 @@ public partial class TitleScreen : MonoBehaviour
     // ================= 演出の台本 =================
     IEnumerator Cinematic()
     {
-        while (held) yield return null;
+        while (held || Fader.Covered) yield return null;   // 画面が隠れている間（読み込み中）は始めない
         if (skipAfterHold)
         {
             SkipToEnd();

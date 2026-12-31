@@ -70,7 +70,7 @@ namespace Nakagawa
                 Pocket = pocket, Origin = origin, Center = table.Center,
                 Left = m_count, Timer = m_chargeTime, Charging = true,
             };
-            shot.Glow = EffectMeshes.Create("FountainGlow", transform, EffectMeshes.Disc, true);
+            shot.Glow = EffectMeshes.Create("FountainGlow", transform, GimmickFx.Halo, true);
             shot.Glow.transform.position = origin + Vector3.up * 0.05f;
             m_shots.Add(shot);
             GimmickBurst.Play(m_chargeEffect, origin + Vector3.up * 0.1f);
@@ -185,7 +185,7 @@ namespace Nakagawa
                 if (!s.Ok) return;
                 if (i >= m_shots.Count)
                 {
-                    var shot = new Shot { Glow = EffectMeshes.Create("FountainGlow", transform, EffectMeshes.Disc, true) };
+                    var shot = new Shot { Glow = EffectMeshes.Create("FountainGlow", transform, GimmickFx.Halo, true) };
                     m_shots.Add(shot);
                 }
                 var sh = m_shots[i];

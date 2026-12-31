@@ -153,8 +153,8 @@ MonoBehaviour:
   firstInterval: 0.45
   lastInterval: 0.16
   towerSpacing: 3
-  podium: 0
-  podiumHeights: 04000000030000000200000001000000i
+  podium: 1
+  podiumHeights: 03000000020000000100000000000000
   podiumSpacing: 2.4
   podiumTitle: "\u3051\u3063\u304B\u306F\u3063\u3074\u3087\u3046\uFF01"
   winText: "\u306E\u304B\u3061\uFF01"

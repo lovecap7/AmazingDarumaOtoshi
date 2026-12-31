@@ -42,12 +42,12 @@ public class ResultTowerScreen : MonoBehaviour
     [Tooltip("引き分けのとき、タワーどうしの間隔")]
     [SerializeField] float towerSpacing = 3f;
 
-    [Header("表彰台（オンなら、順位の高さの積み木の台に全員が乗る）")]
-    [Tooltip("オン：表彰台。左から 2位・1位・3位・4位 の順に並び、台の高さは順位で決まる。積み木はプレイヤーの色（チーム戦はチームの色）\n" +
+    [Header("表彰（オンなら、順位の数だけ積み木を積んで全員が乗る）")]
+    [Tooltip("オン：左から 2位・1位・3位・4位 の順に並び、積み木の数は順位で決まる。積み木はプレイヤーの色（チーム戦はチームの色）\n" +
              "オフ：前の「1位が持っていた積み木でタワーを積む」演出")]
     [SerializeField] bool podium = true;
-    [Tooltip("順位ごとの台の高さ（積み木の数。1位・2位・3位・4位）")]
-    [SerializeField] int[] podiumHeights = { 4, 3, 2, 1 };
+    [Tooltip("順位ごとの積み木の数（1位・2位・3位・4位）。0 なら積み木なしで床に立つ")]
+    [SerializeField] int[] podiumHeights = { 3, 2, 1, 0 };
     [Tooltip("台どうしの間隔")]
     [SerializeField] float podiumSpacing = 2.4f;
     [Tooltip("表彰台のときの、上の文字")]
@@ -56,9 +56,8 @@ public class ResultTowerScreen : MonoBehaviour
     [Header("背景（試合で使ったステージ）")]
     [Tooltip("オン：その試合で使ったステージを背景にする。オフ（またはこのシーンだけを再生したとき）は、いつもの淡い部屋")]
     [SerializeField] bool useMatchStage = true;
-    [Tooltip("表彰台を置く高さと奥行き（ステージの真ん中が 0。奥行きはマイナスほど手前）")]
-    [SerializeField] float stageHeight = 4f;
-    [SerializeField] float stageDepth = -14f;
+    [Tooltip("表彰する場所の微調整。場所はステージの平らな床から自動で選ぶ（xが左右、yが高さ、zが奥行き）")]
+    [SerializeField] Vector3 stageOffset = Vector3.zero;
     [Tooltip("引いて全体を見せるとき、カメラをどれだけ高くして見下ろすか（大きいほどステージの床がよく見える）")]
     [SerializeField] float stageLookDown = 2.5f;
 
@@ -165,10 +164,10 @@ public class ResultTowerScreen : MonoBehaviour
         LoadResult();
         BuildStage();
         BuildTowers();
-        BuildStand();
         BuildUI();
         // 解除した実績があるときだけ、勝敗表示のあとにカードで見せる
         m_achievements = AchievementResultPresenter.Create(uiRoot, font);
+        if (MatchSettings.Instance != null && MatchSettings.Instance.preloadAssets) Fader.AddHiddenWork(PrewarmAchievements());
         StartCoroutine(Ceremony());
     }
 
@@ -263,7 +262,7 @@ public class ResultTowerScreen : MonoBehaviour
         if (stage == null) { ToyKit.CreateEnvironment(blockMesh); return; }
 
         onStage = true;
-        origin = new Vector3(0f, stageHeight, stageDepth);
+        origin = FindPlace() + stageOffset;
         cam.farClipPlane = 1200f;   // ステージのまわりの部屋まで映す
         RenderSettings.fog = false;
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
@@ -272,39 +271,28 @@ public class ResultTowerScreen : MonoBehaviour
         RenderSettings.ambientGroundColor = new Color(0.62f, 0.52f, 0.5f);
     }
 
-    // 表彰台の足元の丸い台（赤い床に金のふち）。ステージの手前の高い所に浮かせるので、床の代わりになる
-    void BuildStand()
+    // ステージの床の上で、全員が並べる平らな場所。穴だらけで見つからなければ、少し狭くしてさがし直す
+    Vector3 FindPlace()
     {
-        if (!onStage) return;
-        float min = float.MaxValue, max = float.MinValue;
-        foreach (var list in new[] { towers, others })
-            foreach (var t in list)
-            {
-                min = Mathf.Min(min, t.root.position.x);
-                max = Mathf.Max(max, t.root.position.x);
-            }
-        if (min > max) return;
-        var center = origin + Vector3.right * (min + max) * 0.5f;
-        float w = max - min + 3.6f, d = 4.4f;
-        AddDisc(center + Vector3.down * 0.06f, new Vector3(w, 0.06f, d), ToyKit.Lit(new Color(0.72f, 0.1f, 0.12f), 0.3f));
-        AddDisc(center + Vector3.down * 0.3f, new Vector3(w + 0.5f, 0.2f, d + 0.5f), ToyKit.Lit(Gold, 0.8f));
-        AddDisc(center + Vector3.down * 4.5f, new Vector3(w - 0.3f, 4f, d - 0.3f), ToyKit.Lit(new Color(0.97f, 0.92f, 0.82f), 0.2f));
+        float left = 5f, right = 5f;
+        if (podium)
+        {
+            int first = Mathf.Min(1, entries.Count - 1);   // 1位が左から何番目か（BuildPodiums と同じ）
+            left = first * podiumSpacing + 1.7f;
+            right = (entries.Count - 1 - first) * podiumSpacing + 1.7f;
+        }
+        for (float depth = 1f; depth >= 0f; depth -= 0.5f)
+            if (ResultStage.FindRow(-left, right, depth, out var at)) return at;
+        Debug.LogWarning("[Result] ステージに平らな場所が見つからないので、真ん中で表彰します");
+        return Vector3.zero;
     }
 
-    static void AddDisc(Vector3 at, Vector3 scale, Material mat)
-    {
-        var t = ToyKit.Primitive(PrimitiveType.Cylinder, "Stand", null);
-        t.position = at;
-        t.localScale = scale;
-        t.GetComponent<Renderer>().sharedMaterial = mat;
-    }
-
-    // ---- 表彰台 ----
+    // ---- 表彰 ----
     //   2
-    //     1        ← 左から 2位・1位・3位・4位。台の高さは順位（podiumHeights）。1位がいちばん高い
+    //     1        ← 左から 2位・1位・3位・4位。積み木の数は順位（podiumHeights）。1位がいちばん高い
     //       3
     //         4
-    // 全員が、自分の台の横で待ち、台が積み上がったらてっぺんへ跳び乗る。1位（チーム戦は勝ったチーム全員）に王冠
+    // 積み木がある人は横で待ち、積み上がったらてっぺんへ跳び乗る。積み木なしの人は床に立ったまま。1位（チーム戦は勝ったチーム全員）に王冠
     void BuildPodiums()
     {
         int n = entries.Count;
@@ -318,10 +306,12 @@ public class ResultTowerScreen : MonoBehaviour
             var t = MakeTower(e, new Vector3(x, 0f, 0f));
             // 台の横（外側）で待つ。左端の人は左、それ以外は右
             float side = slot == 0 ? -1f : 1f;
-            t.face.root.localPosition = new Vector3(side * 1.2f, HeadR, 0f);
-
             int height = podiumHeights != null && podiumHeights.Length > 0 ? podiumHeights[Mathf.Clamp(e.rank - 1, 0, podiumHeights.Length - 1)] : 1;
-            AddPodiumBlocks(t, Mathf.Max(1, height), e.playerColor, e.rank);
+            if (height > 0)
+            {
+                t.face.root.localPosition = new Vector3(side * 1.2f, HeadR, 0f);
+                AddPodiumBlocks(t, height, e.playerColor, e.rank);
+            }
 
             if (e.rank == 1)
             {
@@ -610,7 +600,7 @@ public class ResultTowerScreen : MonoBehaviour
         float centerX = 0f;
         if (podium && towers.Count > 0)
         {
-            foreach (var t in towers) centerX += t.root.position.x;
+            foreach (var t in towers) centerX += t.root.position.x - origin.x;
             centerX /= towers.Count;
         }
         float spread = (towers.Count - 1) * towerSpacing;
@@ -733,6 +723,13 @@ public class ResultTowerScreen : MonoBehaviour
         head.localScale = Vector3.one;
     }
 
+    // 実績カードが出る瞬間に止まらないように、画面が隠れている間に用意する
+    IEnumerator PrewarmAchievements()
+    {
+        yield return null;
+        if (m_achievements != null) m_achievements.Prewarm();
+    }
+
     IEnumerator Finale()
     {
         float height = 0f;
@@ -742,7 +739,7 @@ public class ResultTowerScreen : MonoBehaviour
         float dist = Mathf.Max(9f, height * 1.5f + 3.5f) + spread * 0.7f;
         // 2位以下のタワーも横に入るように（横に一番離れた人まで）
         float width = 0f;
-        foreach (var o in others) if (o.blocks.Count > 0) width = Mathf.Max(width, Mathf.Abs(o.root.position.x) + 1.2f);
+        foreach (var o in others) if (podium || o.blocks.Count > 0) width = Mathf.Max(width, Mathf.Abs(o.root.position.x - origin.x) + 1.2f);
         dist = Mathf.Max(dist, width * 1.75f);
         // 下に文字を出すので、タワーは画面の少し上寄りに
         float lookY = height * 0.5f - 0.6f;

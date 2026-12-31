@@ -251,23 +251,10 @@ namespace Nakagawa.EditorTools
                 }
                 c.Box(g, "PitFloor", new Vector3(0, -8, 0), new Vector3(kHoleX * 2, 0.5f, kHoleZ * 2), 0, dark);
                 var pipe = new Merger();
-                var blue = new Merger();
-                var tip = new Merger();
-                var flame = BuildLathe(new[] { new Vector2(0, 0), new Vector2(0.2f, 0.12f), new Vector2(0.24f, 0.35f), new Vector2(0.13f, 0.75f), new Vector2(0, 1.1f) }, 8);
-                foreach (float x in new[] { -12.9f, 13.1f })
-                {
-                    pipe.Rod(new Vector3(x, -5.2f, -9), new Vector3(x, -5.2f, 9), 0.55f);
-                    for (int i = 0; i < 44; i++)
-                    {
-                        var p = new Vector3(x + (i % 2 - 0.5f) * 0.5f, -4.95f, -8.6f + i * 0.4f);
-                        float h = 0.5f + Hash01(i, Mathf.RoundToInt(x * 10), 1040) * 0.4f;
-                        blue.Add(flame, p, Quaternion.identity, new Vector3(0.8f, h, 0.8f));
-                        tip.Add(flame, p + new Vector3(0, h * 0.75f, 0), Quaternion.identity, new Vector3(0.35f, h * 0.55f, 0.35f));
-                    }
-                }
+                foreach (float x in s_burnerX) pipe.Rod(new Vector3(x, -5.2f, -9), new Vector3(x, -5.2f, 9), 0.55f);
                 d.Obj(g, "Pipe", d.Custom("BurnerPipe", () => pipe.Build()), Vector3.zero, Quaternion.identity, Vector3.one, c.Mat("BurnerPipe", new Color(0.25f, 0.23f, 0.22f), 0.4f, 0.5f));
-                NoShadow(d.Obj(g, "Flame", d.Custom("BurnerFlame", () => blue.Build()), Vector3.zero, Quaternion.identity, Vector3.one, GlowMat(c, "FlameBlue", new Color(0.16f, 0.32f, 0.72f))));
-                NoShadow(d.Obj(g, "FlameTip", d.Custom("BurnerFlameTip", () => tip.Build()), Vector3.zero, Quaternion.identity, Vector3.one, GlowMat(c, "FlameTip", new Color(0.75f, 0.5f, 0.35f))));
+                NoShadow(d.Obj(g, "Flame", d.Custom("BurnerFlame", () => BuildGasFlames(false)), Vector3.zero, Quaternion.identity, Vector3.one, GasFlameMat(c.Id, false)));
+                NoShadow(d.Obj(g, "FlameTip", d.Custom("BurnerFlameTip", () => BuildGasFlames(true)), Vector3.zero, Quaternion.identity, Vector3.one, GasFlameMat(c.Id, true)));
                 foreach (float x in new[] { -12.4f, 12.6f }) d.PointLight(g, "FireLight", new Vector3(x, -3.6f, 0), new Color(1.0f, 0.55f, 0.28f), 26, 9);
             }
 

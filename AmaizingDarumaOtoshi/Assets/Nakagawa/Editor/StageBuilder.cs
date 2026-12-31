@@ -656,8 +656,8 @@ namespace Nakagawa.EditorTools
                 }).Backdrop = BackdropBuilder.kHarborRealId;
 
             Add("加速サーキット", 26,
-                "中央の回転台を囲む周回路。各辺の中央に加速床、四隅に減速床が置かれている。",
-                "加速床で一気に速くなった体と弾は、隅の減速床でがくんと落ちる。速さの変わり目で相手との距離が急に縮まったり開いたりするので、周回の流れを読んで待ち伏せるのが強い。中央の回転台に飛び込んだ弾は曲がりながら飛び出し、思わぬ方向から飛んでくる。",
+                "中央の回転台を囲む周回路。各辺の中央に加速床が置かれている。",
+                "加速床を踏むと、体も弾も一気に速くなる。速さの変わり目で相手との距離が急に縮まったり開いたりするので、周回の流れを読んで待ち伏せるのが強い。中央の回転台に飛び込んだ弾は曲がりながら飛び出し、思わぬ方向から飛んでくる。",
                 c =>
                 {
                     c.MaxGimmickTypes = 3;
@@ -667,10 +667,6 @@ namespace Nakagawa.EditorTools
                     c.SpeedFloor(10, 0, new Vector2(3, 3), true);
                     c.SpeedFloor(0, -10, new Vector2(3, 3), true);
                     c.SpeedFloor(-10, 0, new Vector2(3, 3), true);
-                    c.SpeedFloor(10, 10, new Vector2(3, 3), false);
-                    c.SpeedFloor(-10, 10, new Vector2(3, 3), false);
-                    c.SpeedFloor(10, -10, new Vector2(3, 3), false);
-                    c.SpeedFloor(-10, -10, new Vector2(3, 3), false);
                     c.AreaCircle(0, 0, 2.5f);
                     // 各辺の壁にかぶせる
                     c.AreaRect(0, 13, 6, 3);

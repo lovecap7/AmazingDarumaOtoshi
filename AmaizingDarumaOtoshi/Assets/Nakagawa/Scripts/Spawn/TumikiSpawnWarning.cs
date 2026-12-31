@@ -5,7 +5,8 @@ using UnityEngine;
 
 namespace Nakagawa
 {
-    // 積み木を生成する前の予告。床に平らな印(積み木の色)を出し、時間が来たらその位置に積み木を生成して消える
+    // 積み木を生成する前の予告。床に平らな白い印を出し、時間が来たらその位置に積み木を生成して消える
+    //  ・印に積み木の色は使わない(どの色の積み木でも同じ白。明るい床でも見えるよう、下に薄い影を敷く)
     //  ・外周の輪が点滅しながら(終わりに近づくほど速く)、中の円が中心から広がり、広がり切ったら生成する
     //  ・予告中の位置は他の生成でも使わない(TumikiSpawnArea が Active を読んで避ける)
     //  ・生成するエリアが無効になったら(ステージの切り替えなど)、生成せずに消える
@@ -18,6 +19,9 @@ namespace Nakagawa
         const float kFloorOffset = 0.02f;
         // 出てくるときに輪が縮む時間
         const float kIntroTime = 0.15f;
+        // 印の色(積み木の色によらない)と、下に敷く影の色
+        static readonly Color s_markColor = new Color(0.96f, 0.96f, 0.96f);
+        static readonly Color s_shadowColor = new Color(0.1f, 0.1f, 0.1f);
 
         static readonly List<TumikiSpawnWarning> s_active = new List<TumikiSpawnWarning>();
 
@@ -39,7 +43,6 @@ namespace Nakagawa
         Quaternion m_rotation;
         float m_time;
         Renderer m_fill, m_ring, m_edge;
-        Color m_color;
         // ネット対戦用(suehara): 見た目だけ(CreateView)
         bool m_viewOnly;
 
@@ -81,11 +84,11 @@ namespace Nakagawa
             Position = pos;
             Color = color;
             Duration = Mathf.Max(0.0f, duration);
-            m_color = TumikiColorUtil.ToUnityColor(color);
 
-            m_fill = EffectMeshes.Create("Fill", transform, EffectMeshes.Disc, false);
             m_edge = EffectMeshes.Create("Edge", transform, EffectMeshes.Disc, false);
-            m_ring = EffectMeshes.Create("Ring", transform, EffectMeshes.Ring, true);
+            m_fill = EffectMeshes.Create("Fill", transform, EffectMeshes.Disc, false);
+            m_ring = EffectMeshes.Create("Ring", transform, EffectMeshes.Ring, false);
+            m_fill.transform.localPosition = Vector3.up * 0.0025f;
             m_ring.transform.localPosition = Vector3.up * 0.005f;
             Apply();
         }
@@ -135,20 +138,21 @@ namespace Nakagawa
             float size = TumikiBlock.kRadius * kSizeRate;
             float intro = Mathf.Clamp01(m_time / kIntroTime);
 
-            // 下地: 印の範囲をうっすら塗る
-            m_edge.transform.localScale = new Vector3(size, 1.0f, size);
-            EffectMeshes.SetColor(m_edge, WithAlpha(m_color, 0.18f * intro));
+            // 下地: 印の範囲より少し広く、うっすら影を敷く
+            float shadow = size * 1.08f;
+            m_edge.transform.localScale = new Vector3(shadow, 1.0f, shadow);
+            EffectMeshes.SetColor(m_edge, WithAlpha(s_shadowColor, 0.4f * intro));
 
             // 中の円: 中心から広がる(広がり切ったら生成)
             float fill = size * (1.0f - Mathf.Pow(1.0f - t, 2.0f));
             m_fill.transform.localScale = new Vector3(fill, 1.0f, fill);
-            EffectMeshes.SetColor(m_fill, WithAlpha(m_color, Mathf.Lerp(0.35f, 0.65f, t)));
+            EffectMeshes.SetColor(m_fill, WithAlpha(s_markColor, Mathf.Lerp(0.4f, 0.75f, t)));
 
             // 外周の輪: 外から縮んで現れ、終わりに近づくほど速く点滅する
             float ring = size * Mathf.Lerp(1.6f, 1.0f, 1.0f - (1.0f - intro) * (1.0f - intro));
             m_ring.transform.localScale = new Vector3(ring, 1.0f, ring);
             float blink = 0.5f + 0.5f * Mathf.Cos(m_time * Mathf.Lerp(8.0f, 30.0f, t));
-            EffectMeshes.SetColor(m_ring, WithAlpha(EffectMeshes.Brighten(m_color, 0.4f), intro * Mathf.Lerp(0.55f, 1.0f, blink)));
+            EffectMeshes.SetColor(m_ring, WithAlpha(s_markColor, intro * Mathf.Lerp(0.55f, 1.0f, blink)));
         }
 
         private static Color WithAlpha(Color c, float a)

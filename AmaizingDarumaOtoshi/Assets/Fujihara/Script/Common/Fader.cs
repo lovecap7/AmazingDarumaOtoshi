@@ -39,6 +39,37 @@ public class Fader : MonoBehaviour
     // フェード中（シーン遷移の途中・遷移後に明るくなるまで）か。開始演出などを明るくなってから始めるのに使う
     public static bool IsBusy => instance != null && instance.busy;
 
+    // 画面が完全に隠れているか（起動直後の黒・シーン遷移で覆いきってから、明け始めるまで）
+    public static bool Covered { get; private set; }
+
+    // 画面が隠れている間にやっておきたい重い準備（読み込み・画像作りなど）。全部終わるまで画面を明けない。
+    // Covered のときだけ頼めて、頼めたら true（見えているときは false。呼んだ側で StartCoroutine などにする）。
+    // 途中の yield return は、どれも「1フレーム待つ」になる
+    static readonly System.Collections.Generic.Queue<IEnumerator> s_hiddenWorks = new System.Collections.Generic.Queue<IEnumerator>();
+    public static bool AddHiddenWork(IEnumerator work)
+    {
+        if (!Covered || work == null) return false;
+        s_hiddenWorks.Enqueue(work);
+        return true;
+    }
+
+    // 頼まれた準備を順番に進める。1つが失敗しても、画面が隠れたままにならないように次へ進む
+    static IEnumerator RunHiddenWorks()
+    {
+        while (s_hiddenWorks.Count > 0)
+        {
+            var work = s_hiddenWorks.Dequeue();
+            while (true)
+            {
+                bool more = false;
+                try { more = work.MoveNext(); }
+                catch (System.Exception e) { Debug.LogException(e); }
+                if (!more) break;
+                yield return null;
+            }
+        }
+    }
+
     // 黒い画像で画面を隠している濃さ（0 = 見えている、1 = 真っ暗）。
     // OnGUI の IMGUI はオーバーレイのキャンバスより手前に描かれるため、
     // 必殺技ゲージなど OnGUI の UI を黒フェードと一緒に消すのに使う。
@@ -77,6 +108,8 @@ public class Fader : MonoBehaviour
     {
         if (instance != null) return;
 
+        s_hiddenWorks.Clear();
+        Covered = true;   // 起動直後は真っ黒
         var go = new GameObject("Fader");
         DontDestroyOnLoad(go);
         instance = go.AddComponent<Fader>();
@@ -189,6 +222,8 @@ public class Fader : MonoBehaviour
         busy = true;
         Current();   // 演出の部品は先に作っておく（起動直後は黒いフェード）
         yield return null;
+        yield return RunHiddenWorks();
+        Covered = false;
         yield return Fade(1f, 0f, InTime);
         if (m_fadeImage != null) m_fadeImage.color = s_fadeColor;
         busy = false;
@@ -221,6 +256,8 @@ public class Fader : MonoBehaviour
         }
         else yield return Fade(0f, 1f, OutTime);   // 暗くする
 
+        Covered = true;
+
         // 隠れて止まってから、読み込みと有効化をまとめて行う
         Application.backgroundLoadingPriority = ThreadPriority.High;
         var operation = LoadSceneAsync(sceneName);
@@ -232,6 +269,9 @@ public class Fader : MonoBehaviour
         yield return null;
         yield return null;
 
+        // 新しいシーンや AssetPreloader から頼まれた準備を、隠れている間に済ませる
+        yield return RunHiddenWorks();
+
         // シーンを切り替えると、エンジンが未使用アセットの解放（Resources.UnloadUnusedAssets）を自動で走らせる。
         // これがメインスレッドで数百 ms かかることがあり、しかも走るタイミングはエンジン任せ。
         // フェードイン中に当たると一瞬カクつくので、画面を隠している間に自分で走らせて終わりを待つ。
@@ -242,6 +282,7 @@ public class Fader : MonoBehaviour
         yield return null;
         yield return null;
 
+        Covered = false;
         if (t != null)
         {
             yield return t.Reveal();   // 見せる

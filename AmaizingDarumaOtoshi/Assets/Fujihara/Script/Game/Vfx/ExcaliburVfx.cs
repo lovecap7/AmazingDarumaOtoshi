@@ -498,14 +498,24 @@ public class ExcaliburVfx : MonoBehaviour
                 w * Random.Range(0.08f, 0.14f) * rockSize, life, Random.Range(0.03f, 0.1f));
     }
 
+    static void EnsureRockMeshes()
+    {
+        if (s_rockMeshes != null) return;
+        s_rockMeshes = new Mesh[4];
+        for (int i = 0; i < s_rockMeshes.Length; i++) s_rockMeshes[i] = RockMesh(31 + i * 17);
+    }
+
+    // 必殺技のときに止まらないように、岩の形と傷あとの画像を先に作っておく（AssetPreloader）
+    internal void Warmup()
+    {
+        EnsureRockMeshes();
+        EnsureScar();
+    }
+
     // 岩を1つ、地面から突き上がるように出す。outward：押しのけられた向き（岩はそちらへ傾く）。delay 秒あとに出はじめる
     void SpawnRock(Vector3 ground, Vector3 outward, float size, float life, float delay)
     {
-        if (s_rockMeshes == null)
-        {
-            s_rockMeshes = new Mesh[4];
-            for (int i = 0; i < s_rockMeshes.Length; i++) s_rockMeshes[i] = RockMesh(31 + i * 17);
-        }
+        EnsureRockMeshes();
         if (m_rockMat == null)
         {
             var shader = Shader.Find("Universal Render Pipeline/Lit");

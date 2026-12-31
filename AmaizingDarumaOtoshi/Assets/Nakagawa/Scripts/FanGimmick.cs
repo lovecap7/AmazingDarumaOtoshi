@@ -70,6 +70,7 @@ namespace Nakagawa
             m_b = m_pointB != null ? m_pointB.position : transform.position;
             transform.SetPositionAndRotation(m_a, Quaternion.LookRotation(WindDirection));
             ApplyParticleSettings();
+            if (m_windParticles != null) GimmickFx.StyleWind(m_windParticles);
         }
 
         // ネット対戦用(suehara): 有効になったとき、ホストと共有する時刻の位置にすぐ合わせる(試合が始まるときの出し直し・ステージの切り替え・途中参加)。
